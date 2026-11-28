@@ -1160,9 +1160,9 @@ if __name__ == '__main__':
 // 1. Ganti BLYNK_TEMPLATE_ID, BLYNK_TEMPLATE_NAME, & BLYNK_AUTH_TOKEN dari Dashboard Blynk Cloud.
 // 2. Ganti "RoboLab-WiFi" & "12345678" dengan nama dan sandi WiFi/Hotspot Anda (harus 2.4 GHz).
 // 3. Menggunakan port 80 resmi Blynk IoT Cloud (blynk.cloud).
-#define BLYNK_TEMPLATE_ID "TMPL69YI5UWvB"
-#define BLYNK_TEMPLATE_NAME "ESP32 Smart LED"
-#define BLYNK_AUTH_TOKEN "p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT"
+#define BLYNK_TEMPLATE_ID "TMPL6_74poyiq"
+#define BLYNK_TEMPLATE_NAME "rc"
+#define BLYNK_AUTH_TOKEN "RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0"
 
 #define BLYNK_PRINT Serial
 #include <WiFi.h>
@@ -1195,13 +1195,13 @@ void loop() {
     xml: `<xml xmlns="https://developers.google.com/blockly/xml">
   <block type="blynk_config" x="40" y="40">
     <value name="TEMPLATE_ID">
-      <shadow type="text"><field name="TEXT">TMPL69YI5UWvB</field></shadow>
+      <shadow type="text"><field name="TEXT">TMPL6_74poyiq</field></shadow>
     </value>
     <value name="TEMPLATE_NAME">
-      <shadow type="text"><field name="TEXT">ESP32 Smart LED</field></shadow>
+      <shadow type="text"><field name="TEXT">rc</field></shadow>
     </value>
     <value name="AUTH_TOKEN">
-      <shadow type="text"><field name="TEXT">p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT</field></shadow>
+      <shadow type="text"><field name="TEXT">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow>
     </value>
   </block>
   <block type="blynk_on_write" x="40" y="160">
@@ -1259,7 +1259,7 @@ void loop() {
         <next>
           <block type="blynk_begin">
             <value name="AUTH">
-              <shadow type="text"><field name="TEXT">p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT</field></shadow>
+              <shadow type="text"><field name="TEXT">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow>
             </value>
             <value name="SSID">
               <shadow type="text"><field name="TEXT">RoboLab-WiFi</field></shadow>
@@ -1284,7 +1284,7 @@ import robolab as robot
 
 def setup():
     robot.connect("COM4")
-    robot.blynk_begin("p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT", "RoboLab-WiFi", "12345678")
+    robot.blynk_begin("RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0", "RoboLab-WiFi", "12345678")
     print("ESP32 Blynk IoT Terhubung!")
 
 def loop():

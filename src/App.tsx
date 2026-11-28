@@ -3203,7 +3203,7 @@ if __name__ == '__main__':
     description: "Kontrol arah gerak robot mobil (V0: Maju, V1: Mundur, V2: Belok Kanan, V3: Belok Kiri) via WiFi menggunakan aplikasi Blynk IoT Cloud & driver motor L298N/L293D.",
     iconColor: "emerald",
     components: ['motorDC', 'led'],
-    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="blynk_config" x="40" y="40"><value name="TEMPLATE_ID"><shadow type="text"><field name="TEXT">TMPL69YI5UWvB</field></shadow></value><value name="TEMPLATE_NAME"><shadow type="text"><field name="TEXT">ESP8266 Motor Robot</field></shadow></value><value name="AUTH_TOKEN"><shadow type="text"><field name="TEXT">p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT</field></shadow></value></block><block type="blynk_on_write" x="40" y="160"><field name="VPIN">V0</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="480"><field name="VPIN">V1</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="800"><field name="VPIN">V2</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="1120"><field name="VPIN">V3</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="arduino_setup" x="40" y="1440"><statement name="STACK"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field><next><block type="blynk_begin"><value name="AUTH"><shadow type="text"><field name="TEXT">p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT</field></shadow></value><value name="SSID"><shadow type="text"><field name="TEXT">NamaWiFiAnda</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">PasswordWiFi</field></shadow></value></block></next></block></next></block></statement></block><block type="arduino_loop" x="40" y="1620"><statement name="STACK"><block type="blynk_run"></block></statement></block></xml>',
+    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="blynk_config" x="40" y="40"><value name="TEMPLATE_ID"><shadow type="text"><field name="TEXT">TMPL6_74poyiq</field></shadow></value><value name="TEMPLATE_NAME"><shadow type="text"><field name="TEXT">rc</field></shadow></value><value name="AUTH_TOKEN"><shadow type="text"><field name="TEXT">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value></block><block type="blynk_on_write" x="40" y="160"><field name="VPIN">V0</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="480"><field name="VPIN">V1</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="800"><field name="VPIN">V2</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="1120"><field name="VPIN">V3</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="arduino_setup" x="40" y="1440"><statement name="STACK"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field><next><block type="blynk_begin"><value name="AUTH"><shadow type="text"><field name="TEXT">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value><value name="SSID"><shadow type="text"><field name="TEXT">NamaWiFiAnda</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">PasswordWiFi</field></shadow></value></block></next></block></next></block></statement></block><block type="arduino_loop" x="40" y="1620"><statement name="STACK"><block type="blynk_run"></block></statement></block></xml>',
     ino: `// RoboLab Studio - ESP8266 Blynk IoT Kontrol Motor DC (Robot Car)
 // Pin Driver Motor (L298N / L293D):
 // - Pin 4 (D2) : Enable A (Motor Kiri)
@@ -3216,9 +3216,9 @@ if __name__ == '__main__':
 // - V1 : Mundur (Backward)
 // - V2 : Belok Kanan (Turn Right)
 // - V3 : Belok Kiri (Turn Left)
-#define BLYNK_TEMPLATE_ID "TMPL69YI5UWvB"
-#define BLYNK_TEMPLATE_NAME "ESP8266 Motor Robot"
-#define BLYNK_AUTH_TOKEN "p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT"
+#define BLYNK_TEMPLATE_ID "TMPL6_74poyiq"
+#define BLYNK_TEMPLATE_NAME "rc"
+#define BLYNK_AUTH_TOKEN "RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0"
 
 #define BLYNK_PRINT Serial
 #include <ESP8266WiFi.h>
@@ -3339,7 +3339,7 @@ def stop_motor():
     robot.digital_write(5, 0)
 
 def loop():
-    robot.blynk_begin("p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT", "RoboLab-WiFi", "12345678")
+    robot.blynk_begin("RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0", "RoboLab-WiFi", "12345678")
     while True:
         robot.blynk_run()
         time.sleep(0.05)
@@ -3353,12 +3353,12 @@ if __name__ == '__main__':
     description: "Kontrol LED Builtin (Pin 2) dan Relay Output ESP32 secara realtime via WiFi menggunakan Blynk IoT Cloud (Virtual Pin V0 - V3).",
     iconColor: "emerald",
     components: ['led'],
-    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="blynk_config" x="40" y="40"><value name="TEMPLATE_ID"><shadow type="text"><field name="TEXT">TMPL69YI5UWvB</field></shadow></value><value name="TEMPLATE_NAME"><shadow type="text"><field name="TEXT">ESP32 Smart LED</field></shadow></value><value name="AUTH_TOKEN"><shadow type="text"><field name="TEXT">p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT</field></shadow></value></block><block type="blynk_on_write" x="40" y="160"><field name="VPIN">V0</field><statement name="STACK"><block type="controls_if"><mutation else="1"></mutation><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="blynk_virtual_write"><field name="VPIN">V1</field><value name="VALUE"><block type="text"><field name="TEXT">Status: ON</field></block></value></block></next></block></statement><statement name="ELSE"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="blynk_virtual_write"><field name="VPIN">V1</field><value name="VALUE"><block type="text"><field name="TEXT">Status: OFF</field></block></value></block></next></block></statement></block></statement></block><block type="blynk_on_write" x="40" y="480"><field name="VPIN">V2</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="740"><field name="VPIN">V3</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></statement></block></next></block></statement></block><block type="arduino_setup" x="40" y="1000"><statement name="STACK"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field><next><block type="blynk_begin"><value name="AUTH"><shadow type="text"><field name="TEXT">p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT</field></shadow></value><value name="SSID"><shadow type="text"><field name="TEXT">NamaWiFiAnda</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">PasswordWiFi</field></shadow></value></block></next></block></next></block></next></block></statement></block><block type="arduino_loop" x="40" y="1220"><statement name="STACK"><block type="blynk_run"></block></statement></block></xml>',
+    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="blynk_config" x="40" y="40"><value name="TEMPLATE_ID"><shadow type="text"><field name="TEXT">TMPL6_74poyiq</field></shadow></value><value name="TEMPLATE_NAME"><shadow type="text"><field name="TEXT">rc</field></shadow></value><value name="AUTH_TOKEN"><shadow type="text"><field name="TEXT">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value></block><block type="blynk_on_write" x="40" y="160"><field name="VPIN">V0</field><statement name="STACK"><block type="controls_if"><mutation else="1"></mutation><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="blynk_virtual_write"><field name="VPIN">V1</field><value name="VALUE"><block type="text"><field name="TEXT">Status: ON</field></block></value></block></next></block></statement><statement name="ELSE"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="blynk_virtual_write"><field name="VPIN">V1</field><value name="VALUE"><block type="text"><field name="TEXT">Status: OFF</field></block></value></block></next></block></statement></block></statement></block><block type="blynk_on_write" x="40" y="480"><field name="VPIN">V2</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="740"><field name="VPIN">V3</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></statement></block></next></block></statement></block><block type="arduino_setup" x="40" y="1000"><statement name="STACK"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field><next><block type="blynk_begin"><value name="AUTH"><shadow type="text"><field name="TEXT">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value><value name="SSID"><shadow type="text"><field name="TEXT">NamaWiFiAnda</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">PasswordWiFi</field></shadow></value></block></next></block></next></block></next></block></statement></block><block type="arduino_loop" x="40" y="1220"><statement name="STACK"><block type="blynk_run"></block></statement></block></xml>',
     ino: `// RoboLab Studio - Generated Arduino Code
 // Blocks in workspace: blynk_config, blynk_on_write, arduino_setup, arduino_loop, blynk_run
-#define BLYNK_TEMPLATE_ID "TMPL69YI5UWvB"
-#define BLYNK_TEMPLATE_NAME "ESP32 Smart LED"
-#define BLYNK_AUTH_TOKEN "p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT"
+#define BLYNK_TEMPLATE_ID "TMPL6_74poyiq"
+#define BLYNK_TEMPLATE_NAME "rc"
+#define BLYNK_AUTH_TOKEN "RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0"
 
 #define BLYNK_PRINT Serial
 #include <WiFi.h>
@@ -3418,7 +3418,7 @@ import time
 import robolab as robot
 
 def loop():
-    robot.blynk_begin("p1QoM5C_nySynOw3gx8tnVhDfmOsZCcT", "RoboLab-WiFi", "12345678")
+    robot.blynk_begin("RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0", "RoboLab-WiFi", "12345678")
     while True:
         robot.blynk_run()
         time.sleep(0.1)
@@ -5118,26 +5118,16 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   }, [dispatchIncomingMqttMessage]);
 
   useEffect(() => {
-    const onMqttInject = (e: Event) => {
-      const detail = (e as CustomEvent).detail || {};
-      const broker = detail.broker || 'broker.hivemq.com';
-      const topic = detail.topic || 'robolab/control';
-      const payload = String(detail.payload ?? '');
-      updateSimulatorNetwork(true);
-      ensureRealMqttConnection(broker, `RoboLab_Panel_${Math.floor(Math.random() * 9000 + 1000)}`, (ws) => {
-        try {
-          ws.send(buildMqttPublishPacket(topic, payload));
-        } catch (_) {}
-      });
-      dispatchIncomingMqttMessage(topic, payload);
-    };
-    window.addEventListener('robolab-mqtt-inject', onMqttInject);
-    return () => window.removeEventListener('robolab-mqtt-inject', onMqttInject);
-  }, [ensureRealMqttConnection, dispatchIncomingMqttMessage]);
-
-  useEffect(() => {
     isRunningRef.current = isRunning;
     if (!isRunning) {
+      const prevToken = blynkAuthTokenRef.current;
+      if (prevToken && prevToken.length >= 15 && prevToken !== 'YourAuthToken' && prevToken !== 'AUTH_TOKEN') {
+        fetch('/api/blynk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'disconnect', token: prevToken }),
+        }).catch(() => {});
+      }
       setBlynkStatus('offline');
       setBlynkVirtualPins({});
       blynkAuthTokenRef.current = null;
@@ -5177,15 +5167,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   }, [isRunning]);
 
   const createBlynkTcpFrame = (msgType: number, msgId: number, body: string | Buffer) => {
-    let bodyBuf = Buffer.isBuffer(body) ? body : Buffer.from(body || '', 'utf-8');
-    if ((msgType === 2 || msgType === 29) && bodyBuf.length !== 32) {
-      const padded = Buffer.alloc(32);
-      bodyBuf.copy(padded, 0, 0, Math.min(32, bodyBuf.length));
-      bodyBuf = padded;
-    }
+    const bodyBuf = Buffer.isBuffer(body) ? body : Buffer.from(body || '', 'utf-8');
     const buf = Buffer.alloc(5 + bodyBuf.length);
     buf.writeUInt8(msgType, 0);
-    buf.writeUInt16BE(msgId, 1);
+    buf.writeUInt16BE(((msgId || 1) & 0xffff) || 1, 1);
     buf.writeUInt16BE(bodyBuf.length, 3);
     if (bodyBuf.length > 0) bodyBuf.copy(buf, 5);
     return buf;
@@ -5250,16 +5235,22 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     if (!cleanAuth || cleanAuth === 'YourAuthToken' || cleanAuth === 'AUTH_TOKEN' || cleanAuth.length < 15) {
       setTerminalLogs(prev => [
         ...prev,
-        { text: `[BLYNK CLOUD] ℹ️ To connect to REAL blynk.cloud dashboard, replace "YourAuthToken" with your 32-character Auth Token from blynk.cloud!`, type: 'stdout' }
+        { text: `[BLYNK CLOUD] ❌ Auth Token Blynk belum diisi atau tidak valid. Masukkan 32-karakter BLYNK_AUTH_TOKEN asli dari blynk.cloud.`, type: 'error' }
       ]);
-      setBlynkStatus('online');
+      setBlynkStatus('offline');
       return;
     }
 
+    setBlynkStatus('connecting');
     setTerminalLogs(prev => [
       ...prev,
       { text: `[BLYNK CLOUD] 🌐 Connecting Hardware Socket to blynk.cloud with Token: "${cleanAuth}"...`, type: 'stdout' }
     ]);
+
+    // Extract virtual pins referenced in code (default V0..V3)
+    const pinMatches = Array.from(activeCodeText.matchAll(/\b[vV](\d+)\b/g)).map(m => `v${m[1]}`);
+    const vpinsToPoll = Array.from(new Set(pinMatches.length > 0 ? [...pinMatches, 'v0', 'v1', 'v2', 'v3'] : ['v0', 'v1', 'v2', 'v3']));
+    const invalidVpins = new Set<string>();
 
     // Close any previous connections
     if (blynkTcpClientRef.current) {
@@ -5274,14 +5265,19 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       try { blynkWsRef.current.close(); } catch (e) {}
       blynkWsRef.current = null;
     }
+    if (blynkPollingTimerRef.current) {
+      clearInterval(blynkPollingTimerRef.current);
+      blynkPollingTimerRef.current = null;
+    }
 
-    // 1. Electron TCP & TLS Hardware Socket Engine
+    let useBackendTcpBridge = false;
+
+    // 1. Electron Direct TCP Hardware Socket Engine
     const req = (window as any).__electronRequire || (window as any).require;
     if (req) {
       try {
         const net = req('net');
-        // Connect to primary Blynk IoT Cloud server on port 80
-        const primaryTarget = { host: 'blynk.cloud', port: 80 };
+        const primaryTarget = { host: 'sgp1.blynk.cloud', port: 80 };
         const onConnect = () => {
           setTerminalLogs(prev => [
             ...prev,
@@ -5300,18 +5296,18 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             const pingFrame = createBlynkTcpFrame(17, pId++, '');
             socket.write(pingFrame);
           } catch (e) {}
-        }, 5000);
+        }, 6000);
         blynkPingIntervalRef.current = pingInterval;
 
         socket.on('data', (buf: Buffer) => {
           try {
             const rawStr = buf.toString('utf-8');
             const hexStr = buf.toString('hex');
-            
-            if (buf.length >= 5 && (buf.readUInt8(0) === 0 || buf.readUInt16BE(3) === 200)) {
+
+            if (buf.length >= 5 && buf.readUInt8(0) === 0 && buf.readUInt16BE(3) === 200) {
               setTerminalLogs(prev => [
                 ...prev,
-                { text: `[BLYNK HARDWARE TCP] ✅ Hardware Connected & Online 🟢 on ${primaryTarget.host}:${primaryTarget.port} Blynk Console!`, type: 'stdout' }
+                { text: `[BLYNK HARDWARE TCP] ✅ Hardware Connected & ONLINE 🟢 on ${primaryTarget.host}:${primaryTarget.port} Blynk Console!`, type: 'success' }
               ]);
               setBlynkStatus('online');
             }
@@ -5324,12 +5320,14 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                   const parts = m.split(/[\x00,\s]+/);
                   if (parts.length >= 3) {
                     const vpin = `V${parts[1]}`;
-                    const val = Number(parts[2]);
+                    const numVal = Number(parts[2]);
+                    const val = isNaN(numVal) ? parts[2] : numVal;
+                    lastRealBlynkValuesRef.current[vpin] = val;
                     setTerminalLogs(prev => [
                       ...prev,
-                      { text: `[BLYNK REAL-TIME 📱] Mobile App trigger via Hardware TCP (${primaryTarget.host}:${primaryTarget.port}): ${vpin} = ${val}`, type: 'stdout' }
+                      { text: `[BLYNK CLOUD 📱] Hardware TCP event (${primaryTarget.host}): ${vpin} = ${val}`, type: 'stdout' }
                     ]);
-                    handleBlynkVirtualWrite(vpin, val);
+                    handleBlynkVirtualWrite(vpin, Number(val), true);
                   }
                 });
               }
@@ -5343,17 +5341,43 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       } catch (err) {
         console.warn("Blynk TCP init error:", err);
       }
+    } else {
+      // 2. Web Browser -> Backend / Serverless Blynk Hardware TCP Bridge (/api/blynk)
+      fetch('/api/blynk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'connect', token: cleanAuth, pins: vpinsToPoll }),
+      })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (!isRunningRef.current || blynkAuthTokenRef.current !== cleanAuth) return;
+          if (data && data.success && data.connected) {
+            useBackendTcpBridge = true;
+            setBlynkStatus('online');
+            setTerminalLogs(prev => [
+              ...prev,
+              { text: `[BLYNK HARDWARE TCP] ✅ Device ONLINE 🟢 on ${data.host}:80 (Real Blynk Cloud Hardware Protocol Connected!)`, type: 'success' }
+            ]);
+            if (data.values && typeof data.values === 'object') {
+              Object.entries(data.values).forEach(([k, v]) => {
+                const upper = k.toUpperCase();
+                const numVal = Number(v);
+                const parsed = isNaN(numVal) ? String(v) : numVal;
+                lastRealBlynkValuesRef.current[upper] = parsed;
+                setBlynkVirtualPins(prev => ({ ...prev, [upper]: Number(v) || 0 }));
+                // Trigger initial BLYNK_WRITE state synchronization on connect
+                handleBlynkVirtualWrite(upper, Number(v) || 0, true);
+              });
+            }
+          } else if (data && data.error) {
+            setTerminalLogs(prev => [
+              ...prev,
+              { text: `[BLYNK CLOUD] ⚠️ ${data.error}`, type: 'error' }
+            ]);
+          }
+        })
+        .catch(() => {});
     }
-
-    // Always maintain Simulator Blynk Status as online in virtual mode
-    setBlynkStatus('online');
-
-    if (blynkPollingTimerRef.current) {
-      clearInterval(blynkPollingTimerRef.current);
-    }
-
-    const vpinsToPoll = ['v0', 'v1', 'v2', 'v3', 'v4', 'v5'];
-    const servers = ['https://blynk.cloud', 'https://sgp1.blynk.cloud'];
 
     blynkPollingTimerRef.current = setInterval(async () => {
       if (!isRunningRef.current || blynkAuthTokenRef.current !== cleanAuth) {
@@ -5361,33 +5385,85 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         return;
       }
 
-      for (const srv of servers) {
-        for (const vp of vpinsToPoll) {
-          try {
-            const response = await fetch(`${srv}/external/api/get?token=${cleanAuth}&${vp}`);
-            if (response.ok) {
-              const rawText = (await response.text()).trim();
-              if (rawText && !rawText.includes('error') && !rawText.includes('Invalid')) {
-                setBlynkStatus('online');
-                const numVal = Number(rawText);
-                const val = isNaN(numVal) ? rawText : numVal;
-                const upperVpin = vp.toUpperCase();
-                
-                const prevVal = lastRealBlynkValuesRef.current[upperVpin];
-                if (prevVal !== undefined && prevVal !== val) {
-                  setTerminalLogs(prev => [
-                    ...prev,
-                    { text: `[BLYNK REAL-TIME 📱] Phone App event from ${srv.replace('https://', '')}: ${upperVpin} = ${val}`, type: 'stdout' }
-                  ]);
-                  handleBlynkVirtualWrite(upperVpin, Number(val));
-                }
+      if (useBackendTcpBridge) {
+        try {
+          const activePins = vpinsToPoll.filter(p => !invalidVpins.has(p));
+          const res = await fetch(`/api/blynk?token=${encodeURIComponent(cleanAuth)}&pins=${encodeURIComponent(activePins.join(','))}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.connected) {
+              setBlynkStatus('online');
+            }
+            if (data && Array.isArray(data.events)) {
+              for (const ev of data.events) {
+                const upperVpin = String(ev.pin || '').toUpperCase();
+                const numVal = Number(ev.value);
+                const val = isNaN(numVal) ? String(ev.value) : numVal;
                 lastRealBlynkValuesRef.current[upperVpin] = val;
+                setTerminalLogs(prev => [
+                  ...prev,
+                  { text: `[BLYNK CLOUD 📱] Real-time event from ${data.host || 'blynk.cloud'}: ${upperVpin} = ${val}`, type: 'stdout' }
+                ]);
+                handleBlynkVirtualWrite(upperVpin, Number(val) || 0, true);
               }
             }
-          } catch (e) {}
-        }
+            if (data && data.values && typeof data.values === 'object') {
+              for (const [k, rawVal] of Object.entries(data.values)) {
+                const upperVpin = k.toUpperCase();
+                const numVal = Number(rawVal);
+                const val = isNaN(numVal) ? String(rawVal) : numVal;
+                const prevVal = lastRealBlynkValuesRef.current[upperVpin];
+                if (prevVal !== undefined && String(prevVal) !== String(val)) {
+                  lastRealBlynkValuesRef.current[upperVpin] = val;
+                  setTerminalLogs(prev => [
+                    ...prev,
+                    { text: `[BLYNK CLOUD 📱] Datastream update from ${data.host || 'blynk.cloud'}: ${upperVpin} = ${val}`, type: 'stdout' }
+                  ]);
+                  handleBlynkVirtualWrite(upperVpin, Number(val) || 0, true);
+                } else if (prevVal === undefined) {
+                  lastRealBlynkValuesRef.current[upperVpin] = val;
+                }
+              }
+            }
+            return;
+          }
+        } catch {}
       }
-    }, 400);
+
+      // Direct HTTPS fallback to sgp1.blynk.cloud / blynk.cloud
+      for (const vp of vpinsToPoll) {
+        if (invalidVpins.has(vp)) continue;
+        try {
+          const response = await fetch(`https://sgp1.blynk.cloud/external/api/get?token=${encodeURIComponent(cleanAuth)}&${vp}`);
+          if (response.status === 400) {
+            invalidVpins.add(vp);
+            continue;
+          }
+          if (response.ok) {
+            const rawText = (await response.text()).trim();
+            if (rawText && !rawText.toLowerCase().includes('error') && !rawText.toLowerCase().includes('invalid')) {
+              setBlynkStatus('online');
+              const numVal = Number(rawText);
+              const val = isNaN(numVal) ? rawText : numVal;
+              const upperVpin = vp.toUpperCase();
+
+              const prevVal = lastRealBlynkValuesRef.current[upperVpin];
+              if (prevVal !== undefined && String(prevVal) !== String(val)) {
+                lastRealBlynkValuesRef.current[upperVpin] = val;
+                setTerminalLogs(prev => [
+                  ...prev,
+                  { text: `[BLYNK CLOUD 📱] App event from sgp1.blynk.cloud: ${upperVpin} = ${val}`, type: 'stdout' }
+                ]);
+                handleBlynkVirtualWrite(upperVpin, Number(val) || 0, true);
+              } else if (prevVal === undefined) {
+                lastRealBlynkValuesRef.current[upperVpin] = val;
+                handleBlynkVirtualWrite(upperVpin, Number(val) || 0, true);
+              }
+            }
+          }
+        } catch (e) {}
+      }
+    }, 650);
   };
 
   const pinStatesRef = useRef(pinStates);
@@ -6554,18 +6630,55 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           continue;
         }
 
+        // 0b. Blockly inline HTTP GET / POST lambdas inside Serial.println(...) or if (...)
+        const blocklyInlineHttpMatch = trimmed.match(/\(\[\]\(\)\s*->\s*String\s*\{\s*(?:String\s+_u\s*=\s*([^;]+);\s*)?HTTPClient\s+http;\s*http\.begin\(([^)]+)\);/);
+        if (blocklyInlineHttpMatch) {
+          const rawUrlExpr = (blocklyInlineHttpMatch[1] || blocklyInlineHttpMatch[2] || '').trim();
+          const postMatch = trimmed.match(/http\.POST\((.*?)\);/);
+          const headerMatch = trimmed.match(/addHeader\(\s*"Content-Type"\s*,\s*"([^"]+)"\s*\)/);
+          queue.push({
+            type: 'http_fetch',
+            value: {
+              url: rawUrlExpr,
+              method: postMatch ? 'POST' : 'GET',
+              payload: postMatch?.[1],
+              contentType: headerMatch?.[1] || 'application/json',
+            },
+          });
+          // Replace the inline lambda in trimmed with `payload` so subsequent Serial.println or if (...) uses the real response!
+          const lambdaReplaced = trimmed.replace(/\(\[\]\(\)\s*->\s*String\s*\{[\s\S]*?return\s+payload;\s*\}\)\(\)/g, 'payload');
+          if (/^Serial\.print(ln)?\(/.test(lambdaReplaced)) {
+            const pm = lambdaReplaced.match(/^Serial\.print(ln)?\(\s*(.*)\s*\)\s*;?$/);
+            if (pm) {
+              queue.push({ type: 'print', value: { expr: pm[2].trim(), newline: pm[1] === 'ln' } });
+              continue;
+            }
+          }
+          // If it was an `if (([]() -> String { ... })() == "0")`, let it fall through with `trimmed` rewritten to use `payload`!
+          if (/^(?:if|\}\s*else\s+if|else\s+if)\s*\(/.test(lambdaReplaced)) {
+            clean = lambdaReplaced;
+          } else {
+            continue;
+          }
+        }
+        const normalizedTrimmed = clean.trim();
+        if (normalizedTrimmed !== trimmed) {
+          // Re-assign trimmed via local block below if needed
+        }
+
         // Check C++ / Python If statements
-        const pythonIfMatch = trimmed.match(/^if\s+(.+?)\s*:/);
+        const activeTrimmed = clean.trim();
+        const pythonIfMatch = activeTrimmed.match(/^if\s+(.+?)\s*:/);
         let isCppIf = false;
         let cppCondition = '';
-        if (/^(?:if|\}\s*else\s+if|else\s+if)\s*\(/.test(trimmed)) {
-          const openParenIdx = trimmed.indexOf('(');
+        if (/^(?:if|\}\s*else\s+if|else\s+if)\s*\(/.test(activeTrimmed)) {
+          const openParenIdx = activeTrimmed.indexOf('(');
           if (openParenIdx !== -1) {
             let depth = 0;
             let closeParenIdx = -1;
-            for (let cIdx = openParenIdx; cIdx < trimmed.length; cIdx++) {
-              if (trimmed[cIdx] === '(') depth++;
-              else if (trimmed[cIdx] === ')') {
+            for (let cIdx = openParenIdx; cIdx < activeTrimmed.length; cIdx++) {
+              if (activeTrimmed[cIdx] === '(') depth++;
+              else if (activeTrimmed[cIdx] === ')') {
                 depth--;
                 if (depth === 0) {
                   closeParenIdx = cIdx;
@@ -6575,12 +6688,20 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             }
             if (closeParenIdx !== -1) {
               isCppIf = true;
-              cppCondition = trimmed.substring(openParenIdx + 1, closeParenIdx).trim();
+              cppCondition = activeTrimmed.substring(openParenIdx + 1, closeParenIdx).trim();
             }
           }
         }
         if (pythonIfMatch || isCppIf) {
-          const condition = pythonIfMatch ? pythonIfMatch[1].trim() : cppCondition;
+          let condition = pythonIfMatch ? pythonIfMatch[1].trim() : cppCondition;
+          const httpBeginInIf = condition.match(/http\.begin\(\s*(?:[a-zA-Z_][a-zA-Z0-9_]*\s*,\s*)?["']([^"']+)["']\s*\)/);
+          if (httpBeginInIf) {
+            queue.push({ type: 'http_begin', value: { url: httpBeginInIf[1] } });
+            condition = 'true';
+          }
+          if (condition === '!client.connected()' || condition === 'httpCode > 0') {
+            condition = 'true';
+          }
           
           // Parse if body lines
           const ifBodyLines: string[] = [];
@@ -6735,10 +6856,23 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
         // 1. Assignments
         const assignMatch = trimmed.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(.*)$/) ||
-                            trimmed.match(/^(?:const\s+)?(?:int|float|double|char\*|String|bool|boolean|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|unsigned\s+int|unsigned\s+long|long|auto|byte)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(.*);$/);
+                            trimmed.match(/^(?:static\s+)?(?:const\s+)?(?:int|float|double|char\s*\*|String|bool|boolean|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|unsigned\s+int|unsigned\s+long|long|auto|byte)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(.*);$/);
         if (assignMatch) {
           const varName = assignMatch[1].trim();
           const expr = assignMatch[2].replace(/;$/, '').trim();
+          if (/^http\.GET\(\s*\)$/.test(expr)) {
+            queue.push({ type: 'http_get' });
+            continue;
+          }
+          const postAssignMatch = expr.match(/^http\.POST\(\s*(.*?)\s*\)$/);
+          if (postAssignMatch) {
+            queue.push({ type: 'http_post', value: { payload: postAssignMatch[1] } });
+            continue;
+          }
+          if (/^http\.getString\(\s*\)$/.test(expr)) {
+            queue.push({ type: 'assign', value: { varName, expr: 'payload' } });
+            continue;
+          }
           queue.push({ type: 'assign', value: { varName, expr } });
           continue;
         }
@@ -7127,7 +7261,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         }
 
         // 10. HTTPClient matches (C++ & Python requests)
-        const httpBeginMatch = trimmed.match(/http\.begin\(\s*["']?([^"']+)["']?\s*\)/);
+        const httpBeginMatch = trimmed.match(/http\.begin\(\s*(?:[a-zA-Z_][a-zA-Z0-9_]*\s*,\s*)?["']?([^"')\s]+)["']?\s*\)/);
         const httpGetMatch = trimmed.match(/http\.GET\(\s*\)/);
         const httpPostMatch = trimmed.match(/http\.POST\(\s*(.*?)\s*\)/);
         const pyGetMatch = trimmed.match(/requests\.get\(\s*["']?([^"']+)["']?\s*\)/);
@@ -7155,19 +7289,29 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         }
 
         // 11. MQTT (PubSubClient / umqtt) matches
-        const mqttServerMatch = trimmed.match(/client\.setServer\(\s*["']?([^"']+)["']?\s*,\s*(\d+)\s*\)/) ||
-                                trimmed.match(/MQTTClient\(\s*["']?([^"']+)["']?\s*,\s*["']?([^"']+)["']?\s*\)/);
-        const mqttConnectMatch = trimmed.match(/client\.connect\(\s*["']?([^"']+)["']?\s*\)/) ||
-                                 trimmed.match(/client\.connect\(\s*\)/);
-        const mqttPublishMatch = trimmed.match(/client\.publish\(\s*["']?([^"']+)["']?\s*,\s*(.+?)\)/);
-        const mqttSubscribeMatch = trimmed.match(/client\.subscribe\(\s*["']?([^"']+)["']?\s*\)/);
+        const mqttServerMatch = trimmed.match(/client\.setServer\(\s*["']?([^"',\s]+)["']?\s*,\s*(\d+)\s*\)/) ||
+                                trimmed.match(/MQTTClient\(\s*["']?([^"',\s]+)["']?\s*,\s*["']?([^"')\s]+)["']?\s*\)/);
+        const mqttConnectMatch = trimmed.match(/client\.connect\(\s*["']?([^"']*?)["']?\s*\)/) ||
+                                 trimmed.match(/^[a-zA-Z_][a-zA-Z0-9_]*\.connect\(\s*\)$/);
+        const mqttPublishMatch = trimmed.match(/(?:client|c|mqtt)\.publish\(\s*["']?([^"',]+)["']?\s*,\s*(.+?)\)\s*;?$/);
+        const mqttSubscribeMatch = trimmed.match(/(?:client|c|mqtt)\.subscribe\(\s*["']?([^"')\s]+)["']?\s*\)/);
 
         if (mqttServerMatch) {
-          queue.push({ type: 'mqtt_config', value: { server: mqttServerMatch[1], port: mqttServerMatch[2] || '1883' } });
+          const isUmqtt = trimmed.includes('MQTTClient(');
+          queue.push({
+            type: 'mqtt_config',
+            value: {
+              server: isUmqtt ? mqttServerMatch[2] : mqttServerMatch[1],
+              port: isUmqtt ? '1883' : (mqttServerMatch[2] || '1883'),
+            },
+          });
+          if (isUmqtt) {
+            queue.push({ type: 'mqtt_connect', value: { clientId: mqttServerMatch[1] || 'RoboLab_ESP32' } });
+          }
           continue;
         }
         if (mqttConnectMatch) {
-          queue.push({ type: 'mqtt_connect', value: { clientId: mqttConnectMatch[1] || 'ESP8266_Sim' } });
+          queue.push({ type: 'mqtt_connect', value: { clientId: mqttConnectMatch[1] || 'RoboLab_ESP32' } });
           continue;
         }
         if (mqttPublishMatch) {
@@ -7176,6 +7320,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         }
         if (mqttSubscribeMatch) {
           queue.push({ type: 'mqtt_subscribe', value: { topic: mqttSubscribeMatch[1] } });
+          continue;
+        }
+        if (/^reconnect\(\s*\)\s*;?$/.test(trimmed)) {
+          queue.push({ type: 'call_helper', value: { name: 'reconnect' } });
           continue;
         }
 
@@ -7203,9 +7351,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     let globalLines: string[] = [];
     let setupLines: string[] = [];
     let loopLines: string[] = [];
+    const helperFuncLines: Record<string, string[]> = {};
 
     if (hasArduinoStructure) {
-      let currentFunc = ''; // 'setup', 'loop', 'other', or ''
+      let currentFunc = ''; // 'setup', 'loop', or helper name
       let funcBraceCount = 0;
 
       for (let i = 0; i < lines.length; i++) {
@@ -7244,7 +7393,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
               if (funcBraceCount <= 0) currentFunc = '';
             }
           } else if (otherFuncMatch) {
-            currentFunc = 'other';
+            const fname = otherFuncMatch[1];
+            currentFunc = fname;
+            helperFuncLines[fname] = helperFuncLines[fname] || [];
             funcBraceCount = 0;
             const openIdx = trimmed.indexOf('{');
             if (openIdx >= 0) {
@@ -7289,11 +7440,18 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                 setupLines.push(rawLine);
               } else if (currentFunc === 'loop') {
                 loopLines.push(rawLine);
+              } else if (helperFuncLines[currentFunc]) {
+                helperFuncLines[currentFunc].push(rawLine);
               }
             }
           }
         }
       }
+    }
+
+    const helperQueues: Record<string, any[]> = {};
+    for (const [fname, flines] of Object.entries(helperFuncLines)) {
+      helperQueues[fname] = parseLines(flines, 0, flines.length - 1);
     }
 
     const globalQueue = hasArduinoStructure ? parseLines(globalLines, 0, globalLines.length - 1) : [];
@@ -7906,33 +8064,48 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         startRealBlynkCloudSync(creds.token);
         next();
       } else if (item.type === 'blynk_run') {
-        setBlynkStatus('online');
         next();
       } else if (item.type === 'blynk_virtual_write') {
         const { vpin, val } = item.value;
         const evaluatedVal = evalExpr(resolveSensorReads(String(val)), executionVars);
-        setBlynkVirtualPins(prev => ({ ...prev, [vpin]: Number(evaluatedVal) }));
+        const cleanVal = String(evaluatedVal ?? '').replace(/^['"]|['"]$/g, '');
+        const numVal = Number(cleanVal);
+        setBlynkVirtualPins(prev => ({ ...prev, [vpin]: isNaN(numVal) ? 0 : numVal }));
         setTerminalLogs(prev => [
           ...prev,
-          { text: `[BLYNK] Virtual Write ${vpin} -> ${evaluatedVal}`, type: 'stdout' }
+          { text: `[BLYNK] Virtual Write ${vpin} -> ${cleanVal}`, type: 'stdout' }
         ]);
 
-        // Real Blynk Cloud Sync Push (Multi-region)
+        // Real Blynk Cloud Sync Push via Hardware TCP Bridge & REST API
         const cleanAuth = blynkAuthTokenRef.current;
         if (cleanAuth && cleanAuth !== 'YourAuthToken' && cleanAuth !== 'AUTH_TOKEN') {
-          const servers = ['https://blynk.cloud', 'https://sgp1.blynk.cloud'];
-          servers.forEach(srv => {
-            fetch(`${srv}/external/api/update?token=${cleanAuth}&${vpin.toLowerCase()}=${evaluatedVal}`)
-              .then(res => {
-                if (res.ok) {
-                  setTerminalLogs(prev => [
-                    ...prev,
-                    { text: `[BLYNK REAL-TIME ☁️] Pushed to real Blynk App (${vpin} = ${evaluatedVal})`, type: 'stdout' }
-                  ]);
-                }
-              })
-              .catch(() => {});
-          });
+          lastRealBlynkValuesRef.current[vpin.toUpperCase()] = isNaN(numVal) ? cleanVal : numVal;
+          fetch('/api/blynk', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'write', token: cleanAuth, pin: vpin, value: cleanVal }),
+          })
+            .then(r => r.ok ? r.json() : null)
+            .then(data => {
+              if (data && data.success) {
+                setTerminalLogs(prev => [
+                  ...prev,
+                  { text: `[BLYNK CLOUD ☁️] Pushed to ${data.host || 'blynk.cloud'} (${vpin} = ${cleanVal})`, type: 'stdout' }
+                ]);
+              }
+            })
+            .catch(() => {
+              fetch(`https://sgp1.blynk.cloud/external/api/update?token=${encodeURIComponent(cleanAuth)}&${vpin.toLowerCase()}=${encodeURIComponent(cleanVal)}`).catch(() => {});
+            });
+        }
+        next();
+      } else if (item.type === 'call_helper') {
+        const helperName = item.value?.name;
+        const hq = helperQueues[helperName];
+        if (hq && hq.length > 0 && !executionVars[`__helper_ran_${helperName}`]) {
+          executionVars[`__helper_ran_${helperName}`] = true;
+          executeBlock(hq, 0, next, next, next, next);
+          return;
         }
         next();
       } else if (item.type === 'wifi_start') {
@@ -8175,25 +8348,33 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     }
   };
 
-  const handleBlynkVirtualWrite = (vpin: string, val: number) => {
+  const handleBlynkVirtualWrite = (vpin: string, val: number, fromRemote = false) => {
     setBlynkVirtualPins(prev => ({ ...prev, [vpin]: val }));
     
-    // Real Blynk Cloud Push on Simulator Widget click
+    // Real Blynk Cloud Push when triggered locally
     const cleanAuth = blynkAuthTokenRef.current;
-    if (cleanAuth && cleanAuth !== 'YourAuthToken' && cleanAuth !== 'AUTH_TOKEN') {
-      fetch(`https://blynk.cloud/external/api/update?token=${cleanAuth}&${vpin.toLowerCase()}=${val}`)
-        .catch(() => {});
+    if (!fromRemote && cleanAuth && cleanAuth !== 'YourAuthToken' && cleanAuth !== 'AUTH_TOKEN') {
+      lastRealBlynkValuesRef.current[vpin.toUpperCase()] = val;
+      fetch('/api/blynk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'write', token: cleanAuth, pin: vpin, value: val }),
+      }).catch(() => {
+        fetch(`https://sgp1.blynk.cloud/external/api/update?token=${encodeURIComponent(cleanAuth)}&${vpin.toLowerCase()}=${encodeURIComponent(String(val))}`)
+          .catch(() => {});
+      });
     }
 
     setTerminalLogs(prev => [
       ...prev,
-      { text: `[BLYNK CLOUD] Mobile App event: BLYNK_WRITE(${vpin}) = ${val}`, type: 'stdout' }
+      { text: `[BLYNK CLOUD] Executing BLYNK_WRITE(${vpin}) with param = ${val}`, type: 'stdout' }
     ]);
 
     const handlerQueue = blynkHandlersRef.current[vpin] || blynkHandlersRef.current[vpin.toUpperCase()];
     if (handlerQueue && handlerQueue.length > 0) {
       const blynkVars: Record<string, any> = {
         param: val,
+        param_val: val,
         'param.asInt()': val,
         'param.asInt': val,
         'param.asString()': String(val),
@@ -8203,17 +8384,31 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       const runHandlerBlock = (bq: any[], idx: number) => {
         if (idx >= bq.length) return;
         const item = bq[idx];
-        if (item.type === 'digitalWrite') {
+        if (item.type === 'assign') {
+          const { varName, expr } = item.value;
+          blynkVars[varName] = expr.includes('param') ? val : evalExpr(expr, blynkVars);
+        } else if (item.type === 'digitalWrite') {
           let { pin, state } = item.value;
           if (blynkVars[pin] !== undefined) pin = String(blynkVars[pin]);
           const evalState = blynkVars[state] !== undefined ? blynkVars[state] : state;
           const isHigh = evalState === 'HIGH' || evalState === '1' || evalState === 1 || evalState === 'true' || evalState === true;
           const finalState = isHigh ? 'HIGH' : 'LOW';
-          setPinStates(prev => ({ ...prev, [pin]: finalState }));
+          handlePinStateChange(String(pin), finalState);
           setTerminalLogs(prev => [
             ...prev,
             { text: `[GPIO] Pin ${pin} -> ${finalState}`, type: 'stdout' }
           ]);
+        } else if (item.type === 'blynk_virtual_write') {
+          const { vpin: targetVpin, val: rawV } = item.value;
+          const cleanV = String(evalExpr(String(rawV), blynkVars) ?? rawV).replace(/^['"]|['"]$/g, '');
+          if (cleanAuth && cleanAuth !== 'YourAuthToken' && cleanAuth !== 'AUTH_TOKEN') {
+            lastRealBlynkValuesRef.current[targetVpin.toUpperCase()] = cleanV;
+            fetch('/api/blynk', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'write', token: cleanAuth, pin: targetVpin, value: cleanV }),
+            }).catch(() => {});
+          }
         } else if (item.type === 'if') {
           const resolvedCond = item.value.condition;
           const condVal = evalExpr(resolvedCond, blynkVars);

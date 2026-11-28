@@ -14,6 +14,12 @@ const os = require('os');
 const crypto = require('crypto');
 const { spawn, execSync } = require('child_process');
 const { selectArduinoSketch } = require('./arduino-sketch.cjs');
+const {
+  connectBlynkHardware,
+  writeBlynkVirtualPin,
+  pollBlynkSession,
+  disconnectBlynkHardware,
+} = require('./blynk-bridge.cjs');
 
 const PORT = Number(process.env.PORT) || 3001;
 
@@ -1545,6 +1551,53 @@ function createApiMiddleware() {
         })
       );
       return;
+    }
+
+    if (parsedUrl.pathname === '/api/blynk') {
+      if (req.method === 'GET') {
+        try {
+          const token = parsedUrl.searchParams.get('token') || '';
+          const pins = (parsedUrl.searchParams.get('pins') || 'v0,v1,v2,v3').split(',');
+          const result = await pollBlynkSession(token, pins);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(result));
+        } catch (err) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: err.message || String(err) }));
+        }
+        return;
+      }
+      if (req.method === 'POST') {
+        let rawBody = '';
+        req.on('data', (c) => {
+          rawBody += c;
+        });
+        req.on('end', async () => {
+          try {
+            const body = JSON.parse(rawBody || '{}');
+            const action = body.action || parsedUrl.searchParams.get('action') || 'connect';
+            const token = body.token || parsedUrl.searchParams.get('token') || '';
+            let result;
+            if (action === 'connect') {
+              result = await connectBlynkHardware(token, body.pins || ['v0', 'v1', 'v2', 'v3']);
+            } else if (action === 'write') {
+              result = await writeBlynkVirtualPin(token, body.pin, body.value);
+            } else if (action === 'poll') {
+              result = await pollBlynkSession(token, body.pins || ['v0', 'v1', 'v2', 'v3']);
+            } else if (action === 'disconnect') {
+              result = disconnectBlynkHardware(token);
+            } else {
+              result = { success: false, error: `Unknown action: ${action}` };
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(result));
+          } catch (err) {
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: false, error: err.message || String(err) }));
+          }
+        });
+        return;
+      }
     }
 
     if (req.method === 'GET' && parsedUrl.pathname === '/api/ports') {
