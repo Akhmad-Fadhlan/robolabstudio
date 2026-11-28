@@ -1407,6 +1407,15 @@ const evalExpr = (exprStr: string, vars: { [key: string]: any }): any => {
       .replace(/\bLOW\b/g, '0')
       .replace(/\bTrue\b/g, 'true')
       .replace(/\bFalse\b/g, 'false')
+      .replace(/WiFi\.status\(\s*\)\s*!=\s*WL_CONNECTED/g, 'false')
+      .replace(/WiFi\.status\(\s*\)\s*==\s*WL_CONNECTED/g, 'true')
+      .replace(/WiFi\.localIP\(\s*\)\s*==\s*IPAddress\([^)]*\)/g, 'false')
+      .replace(/WiFi\.gatewayIP\(\s*\)\s*==\s*IPAddress\([^)]*\)/g, 'false')
+      .replace(/!Blynk\.connect\([^)]*\)/g, 'false')
+      .replace(/Blynk\.connect\([^)]*\)/g, 'true')
+      .replace(/Blynk\.connected\(\s*\)/g, 'true')
+      .replace(/\bWL_CONNECTED\b/g, '3')
+      .replace(/WiFi\.status\(\s*\)/g, '3')
       .replace(/\band\b/g, '&&')
       .replace(/\bor\b/g, '||')
       .replace(/\bnot\s+/g, '!')
@@ -5225,13 +5234,24 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     return { token, ssid, pass };
   };
 
-  const startRealBlynkCloudSync = (rawAuthToken: string) => {
-    const allFilesContent = Object.values(files).join('\n');
-    const activeCodeText = allFilesContent + '\n' + activePythonCode + '\n' + ((window as any).__lastGeneratedBlocklyCode || '');
+  const blynkStatusRef = useRef<'offline' | 'connecting' | 'online'>('offline');
+  useEffect(() => {
+    blynkStatusRef.current = blynkStatus;
+  }, [blynkStatus]);
+
+  const startRealBlynkCloudSync = (rawAuthToken: string, customCodeText?: string) => {
+    const allFilesContent = [
+      customCodeText || '',
+      ...Object.values(simFiles),
+      ...Object.values(files),
+      activePythonCode,
+      simActivePythonCode,
+      (window as any).__lastGeneratedBlocklyCode || '',
+    ].join('\n');
+    const activeCodeText = allFilesContent;
     const creds = extractBlynkCredentials(activeCodeText, rawAuthToken);
     const cleanAuth = creds.token;
-    blynkAuthTokenRef.current = cleanAuth;
-    
+
     if (!cleanAuth || cleanAuth === 'YourAuthToken' || cleanAuth === 'AUTH_TOKEN' || cleanAuth.length < 15) {
       setTerminalLogs(prev => [
         ...prev,
@@ -5240,6 +5260,12 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       setBlynkStatus('offline');
       return;
     }
+
+    // Avoid resetting an already active/online or in-flight connection for the same token
+    if (blynkAuthTokenRef.current === cleanAuth && (blynkStatusRef.current === 'online' || blynkPollingTimerRef.current)) {
+      return;
+    }
+    blynkAuthTokenRef.current = cleanAuth;
 
     setBlynkStatus('connecting');
     setTerminalLogs(prev => [
@@ -5271,6 +5297,23 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     }
 
     let useBackendTcpBridge = false;
+
+    // Immediate direct check to blynk.cloud / sgp1.blynk.cloud so UI turns ONLINE immediately even if serverless/local bridge takes a moment
+    (async () => {
+      for (const host of ['https://sgp1.blynk.cloud', 'https://blynk.cloud']) {
+        try {
+          const checkRes = await fetch(`${host}/external/api/isHardwareConnected?token=${encodeURIComponent(cleanAuth)}`);
+          if (checkRes.ok) {
+            const txt = (await checkRes.text()).trim();
+            if (txt === 'true' || txt === 'false') {
+              if (!isRunningRef.current || blynkAuthTokenRef.current !== cleanAuth) return;
+              setBlynkStatus('online');
+              break;
+            }
+          }
+        } catch {}
+      }
+    })();
 
     // 1. Electron Direct TCP Hardware Socket Engine
     const req = (window as any).__electronRequire || (window as any).require;
@@ -6854,7 +6897,14 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           continue;
         }
 
-        // 1. Assignments
+        // 1. Assignments & ++/-- increments
+        const incDecMatch = trimmed.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*(\+\+|--)\s*;?$/);
+        if (incDecMatch) {
+          const vName = incDecMatch[1].trim();
+          const op = incDecMatch[2] === '++' ? '+' : '-';
+          queue.push({ type: 'assign', value: { varName: vName, expr: `${vName} ${op} 1` } });
+          continue;
+        }
         const assignMatch = trimmed.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(.*)$/) ||
                             trimmed.match(/^(?:static\s+)?(?:const\s+)?(?:int|float|double|char\s*\*|String|bool|boolean|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|unsigned\s+int|unsigned\s+long|long|auto|byte)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(.*);$/);
         if (assignMatch) {
@@ -7475,7 +7525,13 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     setPinStates({});
 
     // Auto-detect Blynk code and initiate 3-layer sync immediately
-    const activeCodeText = (files[activeFile] || activePythonCode || '');
+    const activeCodeText = [
+      code,
+      simFiles[simActiveFile] || '',
+      files[activeFile] || '',
+      activePythonCode || '',
+      simActivePythonCode || '',
+    ].join('\n');
     if (activeCodeText.toLowerCase().includes('blynk') || activeCodeText.includes('BLYNK')) {
       const creds = extractBlynkCredentials(activeCodeText, '', '', '');
       const targetSsid = creds.ssid || 'Local_WiFi';
@@ -7484,7 +7540,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       setSelectedWifi(targetSsid);
       setWifiPassword(targetPass);
       if (creds.token && creds.token.length >= 15) {
-        startRealBlynkCloudSync(creds.token);
+        startRealBlynkCloudSync(creds.token, activeCodeText);
       }
     }
 
@@ -8044,7 +8100,13 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         next();
       } else if (item.type === 'blynk_begin') {
         const { auth, ssid, pass } = item.value;
-        const activeCodeText = (files[activeFile] || activePythonCode || '');
+        const activeCodeText = [
+          code,
+          simFiles[simActiveFile] || '',
+          files[activeFile] || '',
+          activePythonCode || '',
+          simActivePythonCode || '',
+        ].join('\n');
         const creds = extractBlynkCredentials(activeCodeText, auth, ssid, pass);
 
         const targetSsid = creds.ssid || 'Local_WiFi';
@@ -8053,15 +8115,16 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         updateSimulatorNetwork(true);
         setSelectedWifi(targetSsid);
         setWifiPassword(targetPass);
-        setBlynkStatus('connecting');
 
-        setTerminalLogs(prev => [
-          ...prev,
-          { text: `[WIFI SIMULATOR] 🌐 Virtual WiFi Auto-Connected to "${targetSsid}"`, type: 'stdout' },
-          { text: `[WIFI SIMULATOR] IP Address: 192.168.1.105 (Signal: -52 dBm)`, type: 'stdout' }
-        ]);
+        if (blynkStatusRef.current !== 'online') {
+          setTerminalLogs(prev => [
+            ...prev,
+            { text: `[WIFI SIMULATOR] 🌐 Virtual WiFi Auto-Connected to "${targetSsid}"`, type: 'stdout' },
+            { text: `[WIFI SIMULATOR] IP Address: 192.168.1.105 (Signal: -52 dBm)`, type: 'stdout' }
+          ]);
+        }
 
-        startRealBlynkCloudSync(creds.token);
+        startRealBlynkCloudSync(creds.token, activeCodeText);
         next();
       } else if (item.type === 'blynk_run') {
         next();
