@@ -1,6 +1,6 @@
 # RoboLab Studio — Local Compiler Bridge (Multiplatform)
 
-Bridge compiler lokal ultra-ringan untuk RoboLab Studio Web (https://robolabstudio.vercel.app).
+Bridge compiler lokal ultra-ringan untuk RoboLab Studio Web (https://robolabstudios.vercel.app).
 Memungkinkan Anda mengompilasi dan mengunggah kode C++ Arduino, ESP8266, dan ESP32
 secara 100% native dari browser dengan kecepatan penuh tanpa antrean cloud.
 

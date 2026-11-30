@@ -108,9 +108,13 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
     setTimeout(() => setCopiedCmd(null), 2500);
   };
 
-  const winTerminalCmd = `powershell -NoProfile -Command "$d = Join-Path $env:LOCALAPPDATA 'RoboLabCompilerBridge'; New-Item -ItemType Directory -Force $d | Out-Null; $z = Join-Path $env:TEMP 'robolab-bridge.zip'; Invoke-WebRequest -UseBasicParsing 'https://robolabstudio.vercel.app/downloads/RoboLab-Compiler-Bridge-Windows.zip' -OutFile $z; Expand-Archive -Force $z $d; Remove-Item $z -Force; Start-Process (Join-Path $d 'install-bridge.bat')"`;
-  const macTerminalCmd = `curl -fsSL https://robolabstudio.vercel.app/downloads/RoboLab-Compiler-Bridge-macOS.zip -o robolab-bridge.zip && unzip -q -o robolab-bridge.zip -d ~/RoboLabBridge && cd ~/RoboLabBridge && bash start-bridge.sh`;
-  const linuxTerminalCmd = `mkdir -p ~/RoboLabBridge && curl -fsSL https://robolabstudio.vercel.app/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz | tar -xz -C ~/RoboLabBridge && cd ~/RoboLabBridge && bash start-bridge.sh`;
+  const siteOrigin =
+    typeof window !== 'undefined' && window.location.origin.startsWith('http')
+      ? window.location.origin
+      : 'https://robolabstudios.vercel.app';
+  const winTerminalCmd = `powershell -NoProfile -Command "$d = Join-Path $env:LOCALAPPDATA 'RoboLabCompilerBridge'; New-Item -ItemType Directory -Force $d | Out-Null; $z = Join-Path $env:TEMP 'robolab-bridge.zip'; Invoke-WebRequest -UseBasicParsing '${siteOrigin}/downloads/RoboLab-Compiler-Bridge-Windows.zip' -OutFile $z; Expand-Archive -Force $z $d; Remove-Item $z -Force; Start-Process (Join-Path $d 'install-bridge.bat')"`;
+  const macTerminalCmd = `curl -fsSL ${siteOrigin}/downloads/RoboLab-Compiler-Bridge-macOS.zip -o robolab-bridge.zip && unzip -q -o robolab-bridge.zip -d ~/RoboLabBridge && cd ~/RoboLabBridge && bash start-bridge.sh`;
+  const linuxTerminalCmd = `mkdir -p ~/RoboLabBridge && curl -fsSL ${siteOrigin}/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz | tar -xz -C ~/RoboLabBridge && cd ~/RoboLabBridge && bash start-bridge.sh`;
 
   return (
     <div

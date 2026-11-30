@@ -218,10 +218,18 @@ for (const folder of ['bin', 'arduino-data', 'cloud-binaries', 'drivers']) {
   }
 }
 
+function createStandardZip(srcDir, destZip) {
+  if (fs.existsSync(destZip)) fs.unlinkSync(destZip);
+  const psScript = [
+    'Add-Type -AssemblyName System.IO.Compression.FileSystem;',
+    `[System.IO.Compression.ZipFile]::CreateFromDirectory('${srcDir.replace(/'/g, "''")}', '${destZip.replace(/'/g, "''")}', [System.IO.Compression.CompressionLevel]::Optimal, $false);`,
+  ].join(' ');
+  execSync(`powershell -NoProfile -Command "${psScript}"`, { stdio: 'inherit' });
+}
+
 const zipOutput = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Setup.zip');
 const winZipOutput = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Windows.zip');
-if (fs.existsSync(zipOutput)) fs.unlinkSync(zipOutput);
-execSync(`tar.exe -a -c -f "${zipOutput}" -C "${winStage}" .`, { stdio: 'inherit' });
+createStandardZip(winStage, zipOutput);
 if (fs.existsSync(winZipOutput)) fs.unlinkSync(winZipOutput);
 fs.copyFileSync(zipOutput, winZipOutput);
 const stats = fs.statSync(zipOutput);
@@ -271,8 +279,7 @@ if (fs.existsSync(libDest)) {
 
 const macZip = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-macOS.zip');
 try {
-  if (fs.existsSync(macZip)) fs.unlinkSync(macZip);
-  execSync(`tar.exe -a -c -f "${macZip}" -C "${unixTemp}" .`, { stdio: 'inherit' });
+  createStandardZip(unixTemp, macZip);
   const macStats = fs.statSync(macZip);
   console.log(`      * Created macOS ZIP: ${macZip} (${(macStats.size / 1024 / 1024).toFixed(2)} MB)`);
 } catch (err) {
@@ -291,8 +298,7 @@ try {
 }
 
 try {
-  if (fs.existsSync(linuxZip)) fs.unlinkSync(linuxZip);
-  execSync(`tar.exe -a -c -f "${linuxZip}" -C "${unixTemp}" .`, { stdio: 'inherit' });
+  createStandardZip(unixTemp, linuxZip);
   const lzipStats = fs.statSync(linuxZip);
   console.log(`      * Created Linux ZIP: ${linuxZip} (${(lzipStats.size / 1024 / 1024).toFixed(2)} MB)`);
 } catch (err) {
