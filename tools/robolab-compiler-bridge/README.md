@@ -7,9 +7,9 @@ secara 100% native dari browser dengan kecepatan penuh tanpa antrean cloud.
 ---
 
 ## 🪟 Windows (10 / 11)
-1. **Otomatis:** Jalankan installer `RoboLab-Compiler-Bridge-Setup.exe` (otomatis memasang shortcut dan driver CH340 / CP2102).
-2. **Manual:** Jalankan `start-bridge.bat` (atau `install-bridge.bat` untuk membuat pintasan Desktop).
-3. Status di RoboLab Web otomatis berwarna **HIJAU (Bridge Aktif)** di Port 3001.
+1. **Otomatis:** Ekstrak `RoboLab-Compiler-Bridge-Windows.zip` lalu jalankan **`install-bridge.bat`** (membuat pintasan Desktop & menjalankan bridge).
+2. **Langsung:** Atau klik ganda **`start-bridge.bat`** untuk langsung menyalakan server compiler lokal.
+3. Status di RoboLab Web otomatis berwarna **HIJAU (Compiler Lokal: Aktif)** pada Port 3001 (otomatis scan port 3001–3010).
 
 ---
 

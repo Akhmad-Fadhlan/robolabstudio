@@ -32,10 +32,35 @@ let _localBridgeCache: { available: boolean; checkedAt: number } = {
   checkedAt: 0,
 };
 
+// The bridge normally listens on 3001 but moves to 3002..3010 if another program already uses 3001.
+const BRIDGE_PORTS = [3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009, 3010];
+let _bridgePort = 3001;
+const bridgeBase = () => `http://127.0.0.1:${_bridgePort}`;
+const bridgeBaseLocalhost = () => `http://localhost:${_bridgePort}`;
+
 function isRemoteWebOrigin(): boolean {
   if (typeof window === 'undefined') return false;
   const h = window.location.hostname;
   return h !== 'localhost' && h !== '127.0.0.1' && !h.startsWith('192.168.');
+}
+
+async function probeBridgePort(host: string, port: number, stamp: number): Promise<boolean> {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const resp = await fetch(`http://${host}:${port}/api/health?t=${stamp}`, {
+      signal: ctrl.signal,
+      cache: 'no-store',
+    });
+    clearTimeout(timer);
+    if (!resp.ok) return false;
+    const data = await resp.json().catch(() => ({}));
+    if (data && (data.ok || data.status === 'ok') && !data.cloud) {
+      _bridgePort = port;
+      return true;
+    }
+  } catch {}
+  return false;
 }
 
 export async function checkLocalBridgeAvailable(forceRefresh: boolean = false): Promise<boolean> {
@@ -45,28 +70,42 @@ export async function checkLocalBridgeAvailable(forceRefresh: boolean = false): 
   if (!forceRefresh && now - _localBridgeCache.checkedAt < ttl) {
     return _localBridgeCache.available;
   }
-  const urls = [
-    `http://127.0.0.1:3001/api/health?t=${now}`,
-    `http://localhost:3001/api/health?t=${now}`,
-    `${COMPILE_SERVER_URL}/api/health?t=${now}`,
-  ];
-  for (const url of urls) {
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 2200);
-      const resp = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
-      clearTimeout(timer);
-      if (resp.ok) {
-        const data = await resp.json().catch(() => ({}));
-        if (data && (data.ok || data.status === 'ok') && !data.cloud) {
-          _localBridgeCache = { available: true, checkedAt: Date.now() };
-          return true;
-        }
-      }
-    } catch {}
+
+  // 1. Fast path: the port that worked last time (127.0.0.1 first, then localhost which may resolve to IPv6).
+  if (await probeBridgePort('127.0.0.1', _bridgePort, now) || await probeBridgePort('localhost', _bridgePort, now)) {
+    _localBridgeCache = { available: true, checkedAt: Date.now() };
+    return true;
   }
+
+  // 2. Scan the fallback ports in parallel (bridge moved because 3001 was busy).
+  const others = BRIDGE_PORTS.filter((p) => p !== _bridgePort);
+  const results = await Promise.all(others.map((p) => probeBridgePort('127.0.0.1', p, now)));
+  if (results.some(Boolean)) {
+    _localBridgeCache = { available: true, checkedAt: Date.now() };
+    return true;
+  }
+
+  // 3. Custom server URL (VITE_COMPILE_SERVER_URL).
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const resp = await fetch(`${COMPILE_SERVER_URL}/api/health?t=${now}`, { signal: ctrl.signal, cache: 'no-store' });
+    clearTimeout(timer);
+    if (resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      if (data && (data.ok || data.status === 'ok') && !data.cloud) {
+        _localBridgeCache = { available: true, checkedAt: Date.now() };
+        return true;
+      }
+    }
+  } catch {}
+
   _localBridgeCache = { available: false, checkedAt: Date.now() };
   return false;
+}
+
+export function getLocalBridgePort(): number {
+  return _bridgePort;
 }
 
 async function fetchCompilerApi(apiPath: string, init?: RequestInit): Promise<Response> {
@@ -88,12 +127,12 @@ async function fetchCompilerApi(apiPath: string, init?: RequestInit): Promise<Re
       throw new Error('Local bridge not active on remote origin');
     }
     candidates = remoteOrigin
-      ? [`http://127.0.0.1:3001${apiPath}`, `http://localhost:3001${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`]
-      : [`http://127.0.0.1:3001${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`, apiPath];
+      ? [`${bridgeBase()}${apiPath}`, `${bridgeBaseLocalhost()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`]
+      : [`${bridgeBase()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`, apiPath];
   } else if (hasLocalBridge) {
-    candidates = [`http://127.0.0.1:3001${apiPath}`, `http://localhost:3001${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`, apiPath];
+    candidates = [`${bridgeBase()}${apiPath}`, `${bridgeBaseLocalhost()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`, apiPath];
   } else {
-    candidates = [apiPath, `http://127.0.0.1:3001${apiPath}`, `http://localhost:3001${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`];
+    candidates = [apiPath, `${bridgeBase()}${apiPath}`, `${bridgeBaseLocalhost()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`];
   }
 
   let lastErr: any = null;
@@ -608,7 +647,7 @@ async function startLocalBridgeSerialMonitor(
   activeLocalStreamAbort = abortCtrl;
   activeMonitorKeepReading = true;
   const query = `/api/serial-monitor?port=${encodeURIComponent(portAddress || '')}&baud=${encodeURIComponent(String(baudRate || 115200))}`;
-  const urls = [query, `${COMPILE_SERVER_URL}${query}`, `http://127.0.0.1:3001${query}`];
+  const urls = [query, `${COMPILE_SERVER_URL}${query}`, `${bridgeBase()}${query}`];
 
   for (const url of urls) {
     try {

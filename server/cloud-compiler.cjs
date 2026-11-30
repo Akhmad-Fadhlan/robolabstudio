@@ -70,14 +70,21 @@ function postJsonHttps(urlStr, payload, timeoutMs = 25000) {
   });
 }
 
+// Strip C/C++ comments in a single pass while preserving string and character literals (so "http://..." is never truncated)
+function stripCppComments(code, blankLiterals = false) {
+  return String(code || '').replace(
+    /R"([A-Za-z0-9_]{0,16})\([\s\S]*?\)\1"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (tok) => {
+      if (tok.startsWith('R"') || tok.startsWith('"')) return blankLiterals ? '""' : tok;
+      if (tok.startsWith("'")) return blankLiterals ? "''" : tok;
+      return ' ';
+    }
+  );
+}
+
 // Validate C++ sketch basic syntax (balanced braces/parens, setup/loop presence)
 function validateCppSketchSyntax(code) {
-  // Strip comments and strings for brace/paren checking
-  const stripped = code
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '')
-    .replace(/"(?:\\.|[^"\\])*"/g, '""')
-    .replace(/'(?:\\.|[^'\\])*'/g, "''");
+  const stripped = stripCppComments(code, true);
 
   let braces = 0;
   let parens = 0;
@@ -138,9 +145,7 @@ function extractFunctionBody(code, funcName) {
 
 // Transpile Arduino C++ sketch into ROBOLAB_PROG_V1_SLOT instructions for ESP32 / ESP8266 runtime
 function transpileInoToRuntimeScript(rawCode) {
-  const code = rawCode
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '');
+  const code = stripCppComments(rawCode, false);
 
   const constMap = {};
   const servoPinMap = {};

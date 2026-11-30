@@ -1,6 +1,5 @@
 @echo off
-title Hentikan RoboLab Compiler Bridge
-echo Mengirim sinyal berhenti ke RoboLab Compiler Bridge pada port 3001...
-curl -s -X POST http://127.0.0.1:3001/api/shutdown >nul 2>&1
+echo Menghentikan RoboLab Compiler Bridge...
+powershell -NoProfile -Command "foreach ($p in 3001..3010) { try { Invoke-RestMethod -Uri \"http://127.0.0.1:$p/api/shutdown\" -Method Post -TimeoutSec 1 | Out-Null } catch {} }" >nul 2>&1
 echo Selesai.
-timeout /t 2 >nul
+timeout /t 2

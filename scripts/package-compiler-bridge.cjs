@@ -97,7 +97,7 @@ const iconPath = path.join(rootDir, 'scripts', 'robolab.ico');
 const manifestPath = path.join(rootDir, 'scripts', 'app.manifest');
 ensureWin32Icon(iconPath);
 
-// Copy compile-server.cjs, arduino-sketch.cjs, and cloud-compiler.cjs
+// Copy compile-server.cjs, arduino-sketch.cjs, blynk-bridge.cjs, and cloud-compiler.cjs
 fs.copyFileSync(
   path.join(rootDir, 'server', 'compile-server.cjs'),
   path.join(bridgeDir, 'compile-server.cjs')
@@ -106,6 +106,10 @@ fs.copyFileSync(
   path.join(rootDir, 'server', 'arduino-sketch.cjs'),
   path.join(bridgeDir, 'arduino-sketch.cjs')
 );
+const blynkBridgeSrc = path.join(rootDir, 'server', 'blynk-bridge.cjs');
+if (fs.existsSync(blynkBridgeSrc)) {
+  fs.copyFileSync(blynkBridgeSrc, path.join(bridgeDir, 'blynk-bridge.cjs'));
+}
 const cloudCompilerSrc = path.join(rootDir, 'server', 'cloud-compiler.cjs');
 if (fs.existsSync(cloudCompilerSrc)) {
   fs.copyFileSync(cloudCompilerSrc, path.join(bridgeDir, 'cloud-compiler.cjs'));
@@ -116,10 +120,12 @@ if (fs.existsSync(cloudBinSrc)) {
   fs.cpSync(cloudBinSrc, cloudBinDest, { recursive: true });
 }
 
-// Remove any legacy .vbs script so antivirus heuristics never flag the package as a VBS dropper
-const legacyVbsPath = path.join(bridgeDir, 'start-silent.vbs');
-if (fs.existsSync(legacyVbsPath)) {
-  try { fs.unlinkSync(legacyVbsPath); } catch (_) {}
+// Remove any legacy .vbs script or unsigned custom .exe wrappers so antivirus heuristics never flag the package
+for (const legacyFile of ['start-silent.vbs', 'RoboLabBridge.exe']) {
+  const lp = path.join(bridgeDir, legacyFile);
+  if (fs.existsSync(lp)) {
+    try { fs.unlinkSync(lp); } catch (_) {}
+  }
 }
 
 // Copy arduino-cli.exe
@@ -129,22 +135,6 @@ const cliSrc = path.join(rootDir, 'resources', 'bin', 'win32', 'arduino-cli.exe'
 if (fs.existsSync(cliSrc)) {
   console.log('      * Copying arduino-cli.exe...');
   fs.copyFileSync(cliSrc, path.join(binDir, 'arduino-cli.exe'));
-}
-
-// Compile RoboLabBridge.exe (System Tray companion app) with Win32 Manifest & Icon
-const cscPath = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe';
-const traySrc = path.join(rootDir, 'scripts', 'RoboLabBridgeTray.cs');
-const trayExe = path.join(bridgeDir, 'RoboLabBridge.exe');
-if (fs.existsSync(cscPath) && fs.existsSync(traySrc)) {
-  console.log('      * Compiling RoboLabBridge.exe (System Tray Companion with Win32 Manifest & Icon)...');
-  try {
-    execSync(
-      `"${cscPath}" /target:winexe /optimize+ /win32icon:"${iconPath}" /win32manifest:"${manifestPath}" /reference:System.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /out:"${trayExe}" "${traySrc}"`,
-      { stdio: 'inherit' }
-    );
-  } catch (err) {
-    console.error('Failed to compile RoboLabBridge.exe:', err.message);
-  }
 }
 
 // Recursively sanitize Arduino libraries: remove non-compilation folders (examples, extras, scripts, tests, doc, linux, travis)
@@ -204,10 +194,10 @@ const winStage = path.join(tmpDir, 'robolab-bridge-win');
 if (fs.existsSync(winStage)) fs.rmSync(winStage, { recursive: true, force: true });
 fs.mkdirSync(winStage, { recursive: true });
 
-// Copy only clean Windows files into winStage
+// Copy only clean Windows files into winStage (zero unsigned custom .exe droppers)
 const winRootFiles = [
-  'RoboLabBridge.exe',
   'compile-server.cjs',
+  'blynk-bridge.cjs',
   'arduino-sketch.cjs',
   'cloud-compiler.cjs',
   'install-bridge.bat',
@@ -237,49 +227,16 @@ fs.copyFileSync(zipOutput, winZipOutput);
 const stats = fs.statSync(zipOutput);
 console.log(`      * Created Windows ZIP: ${zipOutput} (${(stats.size / 1024 / 1024).toFixed(2)} MB)`);
 
-// Prepare pure EXE payload (zero .bat or shell scripts inside the .exe installer resource!)
-console.log('[4/6] Compiling standalone Windows Installer (.exe) with Win32 Manifest & Icon...');
-const exeStage = path.join(tmpDir, 'robolab-bridge-exe-payload');
-if (fs.existsSync(exeStage)) fs.rmSync(exeStage, { recursive: true, force: true });
-fs.mkdirSync(exeStage, { recursive: true });
-
-for (const ef of ['RoboLabBridge.exe', 'compile-server.cjs', 'arduino-sketch.cjs', 'cloud-compiler.cjs', 'README.md']) {
-  const src = path.join(bridgeDir, ef);
-  if (fs.existsSync(src)) {
-    fs.copyFileSync(src, path.join(exeStage, ef));
-  }
-}
-for (const folder of ['bin', 'arduino-data', 'cloud-binaries', 'drivers']) {
-  const src = path.join(bridgeDir, folder);
-  if (fs.existsSync(src)) {
-    fs.cpSync(src, path.join(exeStage, folder), { recursive: true });
-  }
-}
-const exePayloadZip = path.join(tmpDir, 'exe-payload.zip');
-if (fs.existsSync(exePayloadZip)) fs.unlinkSync(exePayloadZip);
-execSync(`tar.exe -a -c -f "${exePayloadZip}" -C "${exeStage}" .`, { stdio: 'inherit' });
-
+// Remove legacy unsigned Setup.exe dropper so Windows Defender / SmartScreen never flags downloads
+console.log('[4/6] Cleaning up legacy unsigned .exe dropper artifacts...');
 const exeOutput = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Setup.exe');
-const installerCs = path.join(rootDir, 'scripts', 'Installer.cs');
-if (fs.existsSync(cscPath) && fs.existsSync(installerCs) && fs.existsSync(exePayloadZip)) {
-  try {
-    if (fs.existsSync(exeOutput)) fs.unlinkSync(exeOutput);
-    execSync(
-      `"${cscPath}" /target:winexe /optimize+ /win32icon:"${iconPath}" /win32manifest:"${manifestPath}" /reference:System.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll /resource:"${exePayloadZip}",payload.zip /out:"${exeOutput}" "${installerCs}"`,
-      { stdio: 'inherit' }
-    );
-    const exeStats = fs.statSync(exeOutput);
-    console.log(`      * Created Windows EXE: ${exeOutput} (${(exeStats.size / 1024 / 1024).toFixed(2)} MB)`);
-  } catch (err) {
-    console.error('Failed to compile installer executable:', err.message);
-  }
+if (fs.existsSync(exeOutput)) {
+  try { fs.unlinkSync(exeOutput); } catch (_) {}
 }
 
 // Cleanup temporary Windows staging
 try {
   fs.rmSync(winStage, { recursive: true, force: true });
-  fs.rmSync(exeStage, { recursive: true, force: true });
-  if (fs.existsSync(exePayloadZip)) fs.unlinkSync(exePayloadZip);
 } catch (_) {}
 
 // macOS & Linux packaging
@@ -290,6 +247,7 @@ fs.mkdirSync(unixTemp, { recursive: true });
 
 const unixFiles = [
   'compile-server.cjs',
+  'blynk-bridge.cjs',
   'arduino-sketch.cjs',
   'cloud-compiler.cjs',
   'start-bridge.sh',

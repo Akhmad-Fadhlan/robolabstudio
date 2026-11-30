@@ -14,14 +14,24 @@ const os = require('os');
 const crypto = require('crypto');
 const { spawn, execSync } = require('child_process');
 const { selectArduinoSketch } = require('./arduino-sketch.cjs');
-const {
-  connectBlynkHardware,
-  writeBlynkVirtualPin,
-  pollBlynkSession,
-  disconnectBlynkHardware,
-} = require('./blynk-bridge.cjs');
+// Blynk bridge is optional: a missing/blocked file must never stop the compiler from starting.
+let blynkBridge = null;
+try {
+  blynkBridge = require('./blynk-bridge.cjs');
+} catch (err) {
+  console.warn('[RoboLab Local Compiler] blynk-bridge.cjs tidak dapat dimuat:', err && err.message);
+}
+const blynkUnavailable = async () => ({ success: false, connected: false, error: 'Blynk bridge tidak terpasang pada compiler lokal ini. Perbarui RoboLab Compiler Bridge.' });
+const connectBlynkHardware = blynkBridge ? blynkBridge.connectBlynkHardware : blynkUnavailable;
+const writeBlynkVirtualPin = blynkBridge ? blynkBridge.writeBlynkVirtualPin : blynkUnavailable;
+const pollBlynkSession = blynkBridge ? blynkBridge.pollBlynkSession : blynkUnavailable;
+const disconnectBlynkHardware = blynkBridge ? blynkBridge.disconnectBlynkHardware : () => ({ success: true, connected: false });
 
-const PORT = Number(process.env.PORT) || 3001;
+const BRIDGE_VERSION = '1.4.0';
+const PORT = Number(process.env.ROBOLAB_COMPILE_PORT || process.env.PORT) || 3001;
+// If the preferred port is taken by another program, the bridge moves to the next free port
+// (the browser scans 3001-3010 and finds it automatically).
+const PORT_FALLBACK_COUNT = 10;
 
 // Locate bundled arduino-cli.exe / binary (works across Windows, macOS, Linux)
 function getArduinoCliPath() {
@@ -1498,6 +1508,7 @@ function isAllowedOrigin(origin) {
   if (ALLOWED_ORIGINS.has(origin)) return true;
   try {
     const u = new URL(origin);
+    if (u.protocol === 'https:' && /^robolab[a-z0-9-]*\.vercel\.app$/i.test(u.hostname)) return true; // RoboLab production & preview deployments
     return (u.protocol === 'http:' || u.protocol === 'https:') &&
       (u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]');
   } catch {
@@ -1512,6 +1523,37 @@ function createApiMiddleware() {
       if (typeof next === 'function') return next();
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Not Found' }));
+      return;
+    }
+
+    // The health probe only reveals "a RoboLab bridge is running"; it is readable from any origin so
+    // detection never fails because of a custom domain / unknown origin (compile & upload stay protected).
+    if (rawUrl.startsWith('/api/health') && (req.method === 'GET' || req.method === 'OPTIONS')) {
+      res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Private-Network', 'true');
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+      const cliPath = getArduinoCliPath();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          ok: true,
+          service: 'RoboLab Studio Web Cloud Compiler',
+          bridge: true,
+          version: BRIDGE_VERSION,
+          port: global.__robolabBridgePort || PORT,
+          arduinoCliPath: cliPath,
+          arduinoCliExists: fs.existsSync(cliPath),
+          blynkBridge: Boolean(blynkBridge),
+        })
+      );
       return;
     }
 
@@ -1858,19 +1900,61 @@ function startCompileServer(port = PORT) {
   }
 
   const server = http.createServer((req, res) => middleware(req, res));
+  let attempt = 0;
 
-  server.on('error', (err) => {
-    if (err && err.code === 'EADDRINUSE') {
-      console.log(`[RoboLab Local Compiler] Port ${port} sudah aktif digunakan oleh instance compiler bridge yang berjalan.`);
-    } else {
-      console.warn(`[RoboLab Web Compiler] Server warning:`, err.message || err);
+  const isRoboLabOnPort = (p) =>
+    new Promise((resolve) => {
+      const probe = http.get({ host: '127.0.0.1', port: p, path: '/api/health', timeout: 1200 }, (r) => {
+        let body = '';
+        r.on('data', (c) => (body += c));
+        r.on('end', () => {
+          try {
+            const j = JSON.parse(body);
+            resolve(Boolean(j && j.ok && /RoboLab/i.test(String(j.service || ''))));
+          } catch {
+            resolve(false);
+          }
+        });
+      });
+      probe.on('timeout', () => { probe.destroy(); resolve(false); });
+      probe.on('error', () => resolve(false));
+    });
+
+  const tryListen = (p) => {
+    // SECURITY: bind to loopback only so other machines on the LAN cannot reach the bridge.
+    server.listen(p, '127.0.0.1');
+  };
+
+  server.on('listening', () => {
+    const p = server.address().port;
+    global.__robolabBridgePort = p;
+    console.log(`[RoboLab Local Compiler] Server aktif di http://127.0.0.1:${p} (CLI: ${getArduinoCliPath()})`);
+    if (p !== PORT) {
+      console.log(`[RoboLab Local Compiler] Port ${PORT} dipakai aplikasi lain, bridge berpindah ke port ${p}. Browser akan menemukannya otomatis.`);
     }
   });
 
-  // SECURITY: bind to loopback only so other machines on the LAN cannot reach the bridge.
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`[RoboLab Local Compiler] Server aktif di http://127.0.0.1:${port} (CLI: ${getArduinoCliPath()})`);
+  server.on('error', async (err) => {
+    if (err && (err.code === 'EADDRINUSE' || err.code === 'EACCES')) {
+      const busyPort = port + attempt;
+      if (err.code === 'EADDRINUSE' && (await isRoboLabOnPort(busyPort))) {
+        console.log(`[RoboLab Local Compiler] Port ${busyPort} sudah dipakai oleh RoboLab Compiler Bridge lain yang aktif.`);
+        global.__robolabBridgePort = busyPort;
+        return;
+      }
+      attempt += 1;
+      if (attempt < PORT_FALLBACK_COUNT) {
+        console.log(`[RoboLab Local Compiler] Port ${busyPort} dipakai aplikasi lain / diblokir. Mencoba port ${port + attempt}...`);
+        tryListen(port + attempt);
+        return;
+      }
+      console.error(`[RoboLab Local Compiler] Tidak ada port kosong pada ${port}-${port + PORT_FALLBACK_COUNT - 1}.`);
+      return;
+    }
+    console.warn(`[RoboLab Web Compiler] Server warning:`, err.message || err);
   });
+
+  tryListen(port);
 
   global.__robolabActiveCompileServer = server;
   return server;

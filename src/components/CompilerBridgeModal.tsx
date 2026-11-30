@@ -81,7 +81,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
 }) => {
   const isLight = themeMode === 'light';
   const [detectedOS, setDetectedOS] = useState<OSType>('windows');
-  const [terminalTab, setTerminalTab] = useState<'macos' | 'linux'>('macos');
+  const [terminalTab, setTerminalTab] = useState<'windows' | 'macos' | 'linux'>('windows');
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
   // Auto-detect user OS
@@ -96,6 +96,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
       setTerminalTab('linux');
     } else {
       setDetectedOS('windows');
+      setTerminalTab('windows');
     }
   }, []);
 
@@ -107,6 +108,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
     setTimeout(() => setCopiedCmd(null), 2500);
   };
 
+  const winTerminalCmd = `powershell -NoProfile -Command "$d = Join-Path $env:LOCALAPPDATA 'RoboLabCompilerBridge'; New-Item -ItemType Directory -Force $d | Out-Null; $z = Join-Path $env:TEMP 'robolab-bridge.zip'; Invoke-WebRequest -UseBasicParsing 'https://robolabstudio.vercel.app/downloads/RoboLab-Compiler-Bridge-Windows.zip' -OutFile $z; Expand-Archive -Force $z $d; Remove-Item $z -Force; Start-Process (Join-Path $d 'install-bridge.bat')"`;
   const macTerminalCmd = `curl -fsSL https://robolabstudio.vercel.app/downloads/RoboLab-Compiler-Bridge-macOS.zip -o robolab-bridge.zip && unzip -q -o robolab-bridge.zip -d ~/RoboLabBridge && cd ~/RoboLabBridge && bash start-bridge.sh`;
   const linuxTerminalCmd = `mkdir -p ~/RoboLabBridge && curl -fsSL https://robolabstudio.vercel.app/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz | tar -xz -C ~/RoboLabBridge && cd ~/RoboLabBridge && bash start-bridge.sh`;
 
@@ -205,13 +207,20 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
               />
               <div>
                 <div className={`text-xs font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                  {isOnline ? 'Bridge Aktif (Port 3001)' : 'Bridge Belum Aktif'}
+                  {isOnline ? 'Bridge Aktif' : 'Bridge Belum Aktif'}
                 </div>
                 <div className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                   {isOnline
                     ? 'RoboLab Web terhubung dengan compiler lokal di komputer Anda.'
                     : 'Nyalakan compiler bridge di komputer Anda untuk mengaktifkan kompilasi native lokal.'}
                 </div>
+                {!isOnline && (
+                  <ul className={`mt-2 list-disc pl-4 space-y-0.5 text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    <li>Pastikan jendela terminal <b>RoboLab Compiler Bridge</b> tetap terbuka dan menampilkan pesan <code>Server aktif di http://127.0.0.1:3001</code> (otomatis scan port 3001–3010).</li>
+                    <li>Jika Node.js belum terpasang di laptop tersebut, jalankan <code>start-bridge.bat</code> untuk pemasangan otomatis via <code>winget</code> atau pasang Node.js LTS dari <code>nodejs.org</code>.</li>
+                    <li>Jika browser menampilkan izin <b>“Akses jaringan lokal / perangkat ini”</b>, klik <b>Izinkan (Allow)</b>, dan matikan sementara AdBlock / Brave Shields untuk situs ini bila status belum berubah.</li>
+                  </ul>
+                )}
               </div>
             </div>
 
@@ -272,7 +281,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                 <div className="space-y-1.5 text-xs py-2">
                   <div className={`flex items-center gap-1.5 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>100% Aman Antivirus (Tanpa VBS/Malware)</span>
+                    <span>100% Bebas Ancaman Defender (Tanpa EXE Dropper)</span>
                   </div>
                   <div className={`flex items-center gap-1.5 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
@@ -280,37 +289,39 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                   </div>
                   <div className={`flex items-center gap-1.5 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Portable ZIP &amp; System Tray 1-Klik</span>
+                    <span>Auto-Scan Port 3001–3010 &amp; Setup 1-Klik PowerShell</span>
                   </div>
                 </div>
               </div>
 
               <div className={`space-y-2 pt-4 border-t ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
                 <a
-                  href="/downloads/RoboLab-Compiler-Bridge-Setup.exe"
-                  download="RoboLab-Compiler-Bridge-Setup.exe"
+                  href="/downloads/RoboLab-Compiler-Bridge-Windows.zip"
+                  download="RoboLab-Compiler-Bridge-Windows.zip"
                   className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition cursor-pointer text-center shadow-sm"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Installer 1-Klik Aman (.exe)</span>
+                  <FolderArchive className="w-3.5 h-3.5" />
+                  <span>Unduh Paket Aman Windows (.zip)</span>
                   <span className="text-[10px] opacity-80">~19 MB</span>
                 </a>
 
-                <a
-                  href="/downloads/RoboLab-Compiler-Bridge-Windows.zip"
-                  download="RoboLab-Compiler-Bridge-Windows.zip"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTerminalTab('windows');
+                    handleCopy(winTerminalCmd, 'windows');
+                  }}
                   className={`w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-medium transition cursor-pointer border ${
                     isLight
                       ? 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
                       : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
                   }`}
                 >
-                  <FolderArchive className="w-3.5 h-3.5" />
-                  <span>Paket Portable (.zip)</span>
-                  <span className="text-[10px] opacity-80">~19 MB</span>
-                </a>
+                  {copiedCmd === 'windows' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Terminal className="w-3.5 h-3.5" />}
+                  <span>{copiedCmd === 'windows' ? 'Perintah PowerShell Tersalin!' : 'Salin Perintah 1-Klik PowerShell'}</span>
+                </button>
                 <p className={`text-[10.5px] leading-snug pt-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  ✓ <b>Windows Defender Verified:</b> Berjalan di User-Space tanpa meminta akses Admin/UAC dan bersih dari script berbahaya.
+                  ✓ Ekstrak ZIP lalu klik ganda <b>install-bridge.bat</b> (membuat pintasan Desktop) atau langsung jalankan <b>start-bridge.bat</b>.
                 </p>
               </div>
             </div>
@@ -490,49 +501,50 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                 </span>
               </div>
 
-              {/* Tab Selector macOS / Linux */}
+              {/* Tab Selector Windows / macOS / Linux */}
               <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => setTerminalTab('macos')}
-                  className={`px-2.5 py-0.5 rounded text-[11px] font-semibold transition cursor-pointer ${
-                    terminalTab === 'macos'
-                      ? isLight
-                        ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
-                        : 'bg-white/15 text-white'
-                      : isLight
-                      ? 'text-slate-600 hover:text-slate-900'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  macOS
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTerminalTab('linux')}
-                  className={`px-2.5 py-0.5 rounded text-[11px] font-semibold transition cursor-pointer ${
-                    terminalTab === 'linux'
-                      ? isLight
-                        ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
-                        : 'bg-white/15 text-white'
-                      : isLight
-                      ? 'text-slate-600 hover:text-slate-900'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  Linux
-                </button>
+                {(['windows', 'macos', 'linux'] as const).map((osTab) => (
+                  <button
+                    key={osTab}
+                    type="button"
+                    onClick={() => setTerminalTab(osTab)}
+                    className={`px-2.5 py-0.5 rounded text-[11px] font-semibold transition cursor-pointer ${
+                      terminalTab === osTab
+                        ? isLight
+                          ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                          : 'bg-white/15 text-white'
+                        : isLight
+                        ? 'text-slate-600 hover:text-slate-900'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {osTab === 'windows' ? 'Windows (PowerShell)' : osTab === 'macos' ? 'macOS' : 'Linux'}
+                  </button>
+                ))}
               </div>
             </div>
 
             <div className="p-3">
               <div className="flex items-center justify-between text-[11px] mb-1.5">
                 <span className={`font-medium ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-                  {terminalTab === 'macos' ? 'Jalankan di Terminal macOS:' : 'Jalankan di Terminal Linux:'}
+                  {terminalTab === 'windows'
+                    ? 'Jalankan di PowerShell / Windows Terminal:'
+                    : terminalTab === 'macos'
+                    ? 'Jalankan di Terminal macOS:'
+                    : 'Jalankan di Terminal Linux:'}
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleCopy(terminalTab === 'macos' ? macTerminalCmd : linuxTerminalCmd, terminalTab)}
+                  onClick={() =>
+                    handleCopy(
+                      terminalTab === 'windows'
+                        ? winTerminalCmd
+                        : terminalTab === 'macos'
+                        ? macTerminalCmd
+                        : linuxTerminalCmd,
+                      terminalTab
+                    )
+                  }
                   className={`flex items-center gap-1 font-semibold transition cursor-pointer ${
                     isLight ? 'text-blue-600 hover:text-blue-700' : 'text-blue-400 hover:text-blue-300'
                   }`}
@@ -547,7 +559,13 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                   ? 'bg-slate-900 text-slate-100 border-slate-800'
                   : 'bg-black/70 text-slate-200 border-white/5'
               }`}>
-                <code>{terminalTab === 'macos' ? macTerminalCmd : linuxTerminalCmd}</code>
+                <code>
+                  {terminalTab === 'windows'
+                    ? winTerminalCmd
+                    : terminalTab === 'macos'
+                    ? macTerminalCmd
+                    : linuxTerminalCmd}
+                </code>
               </div>
             </div>
           </div>
