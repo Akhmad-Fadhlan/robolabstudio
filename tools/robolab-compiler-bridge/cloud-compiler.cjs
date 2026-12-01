@@ -6,7 +6,7 @@
 //    real-time C++ sketch transpilation & binary image patching (XOR + SHA256 / CRC32)
 // ============================================================================
 
-const { selectArduinoSketch } = require('./arduino-sketch.cjs');
+const { selectArduinoSketch, nativeEspCompilerRequired } = require('./arduino-sketch.cjs');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -666,6 +666,13 @@ async function compileWithCloudEngine({ board = 'ESP32 DevKit V1', files = {}, f
 
   // 3. ESP32 & ESP8266 Serverless Cloud Compilation + Binary Patching
   if (isEsp32 || isEsp8266) {
+    const usesNativeOnlyLibs = /#\s*include\s*<\s*(?:Preferences|WiFiClientSecure|OneWire|DallasTemperature|ArduinoJson|BluetoothSerial|SPIFFS|LittleFS|SD)\.h\s*>|\banalogReadMilliVolts\b/i.test(
+      finalCode
+    );
+    if (requireNative || usesNativeOnlyLibs) {
+      return nativeEspCompilerRequired(filename);
+    }
+
     const binDir = findCloudBinariesDir();
     logs.push({
       text: `Runtime kompatibilitas RoboLab untuk ${board}: ${filename}.`,

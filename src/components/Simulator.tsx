@@ -4545,10 +4545,10 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 </div>
                 <div>
                   <h3 className={`text-[11px] font-bold leading-tight ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>
-                    Wi-Fi Simulator
+                    Wi-Fi Simulator (Virtual Hotspot)
                   </h3>
                   <p className={`text-[9.5px] font-mono ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                    {isWifiConnected ? `${selectedWifi || 'Wokwi-GUEST'} • 10.13.37.2` : 'Disconnected'}
+                    {isWifiConnected ? `${selectedWifi || 'Wokwi-GUEST'} • 10.13.37.2` : 'Hotspot Disconnected'}
                   </p>
                 </div>
               </div>
@@ -4566,8 +4566,39 @@ export const Simulator: React.FC<SimulatorProps> = ({
                       : 'bg-sky-600 border-sky-500 text-white hover:bg-sky-500'
                 }`}
               >
-                {checkingNetwork ? 'Connecting…' : isWifiConnected ? '● Connected' : 'Connect Wi-Fi'}
+                {checkingNetwork ? 'Connecting…' : isWifiConnected ? '● Hotspot ON' : 'Nyalakan Wi-Fi'}
               </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <div>
+                <label className={`block text-[9px] font-semibold uppercase tracking-wider mb-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                  SSID Hotspot
+                </label>
+                <input
+                  type="text"
+                  value={selectedWifi}
+                  onChange={(e) => onSelectedWifiChange?.(e.target.value)}
+                  placeholder="Wokwi-GUEST"
+                  className={`w-full rounded-lg border px-2 py-1 text-[10.5px] font-mono outline-none ${
+                    isLight ? 'bg-slate-50 border-slate-200 text-slate-800 focus:border-sky-500' : 'bg-[#090c14] border-slate-800 text-slate-200 focus:border-sky-500'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className={`block text-[9px] font-semibold uppercase tracking-wider mb-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                  Password
+                </label>
+                <input
+                  type="text"
+                  value={wifiPassword}
+                  onChange={(e) => onWifiPasswordChange?.(e.target.value)}
+                  placeholder="(Kosong = Open)"
+                  className={`w-full rounded-lg border px-2 py-1 text-[10.5px] font-mono outline-none ${
+                    isLight ? 'bg-slate-50 border-slate-200 text-slate-800 focus:border-sky-500' : 'bg-[#090c14] border-slate-800 text-slate-200 focus:border-sky-500'
+                  }`}
+                />
+              </div>
             </div>
 
             {blynkStatus !== 'offline' && (

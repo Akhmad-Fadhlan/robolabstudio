@@ -1396,26 +1396,36 @@ const evalExpr = (exprStr: string, vars: { [key: string]: any }): any => {
 
   // Replace variables names with word boundaries
   for (const name of Object.keys(vars)) {
+    if (!name || name.startsWith('__')) continue;
     const regex = new RegExp(`\\b${name}\\b`, 'g');
-    replaced = replaced.replace(regex, vars[name]);
+    const val = vars[name];
+    const replacement = typeof val === 'string' && !/^["']/.test(val) && isNaN(Number(val)) && val !== 'true' && val !== 'false'
+      ? JSON.stringify(val)
+      : String(val);
+    replaced = replaced.replace(regex, replacement);
   }
 
   try {
-    // Safe evaluation for math and comparison expressions
+    const wifiUp = Boolean(vars && vars.__wifi_connected);
+    // Safe evaluation for math, ternary, and comparison expressions
     let cleaned = replaced
+      .replace(/([0-9]+\.?[0-9]*)f\b/g, '$1')
+      .replace(/\bNAN\b/g, 'NaN')
       .replace(/\bHIGH\b/g, '1')
       .replace(/\bLOW\b/g, '0')
       .replace(/\bTrue\b/g, 'true')
       .replace(/\bFalse\b/g, 'false')
-      .replace(/WiFi\.status\(\s*\)\s*!=\s*WL_CONNECTED/g, 'false')
-      .replace(/WiFi\.status\(\s*\)\s*==\s*WL_CONNECTED/g, 'true')
-      .replace(/WiFi\.localIP\(\s*\)\s*==\s*IPAddress\([^)]*\)/g, 'false')
-      .replace(/WiFi\.gatewayIP\(\s*\)\s*==\s*IPAddress\([^)]*\)/g, 'false')
+      .replace(/WiFi\.status\(\s*\)\s*!=\s*WL_CONNECTED/g, wifiUp ? 'false' : 'true')
+      .replace(/WiFi\.status\(\s*\)\s*==\s*WL_CONNECTED/g, wifiUp ? 'true' : 'false')
+      .replace(/WiFi\.localIP\(\s*\)\s*==\s*IPAddress\([^)]*\)/g, wifiUp ? 'false' : 'true')
+      .replace(/WiFi\.gatewayIP\(\s*\)\s*==\s*IPAddress\([^)]*\)/g, wifiUp ? 'false' : 'true')
+      .replace(/WiFi\.localIP\(\s*\)/g, wifiUp ? '"10.13.37.2"' : '"0.0.0.0"')
       .replace(/!Blynk\.connect\([^)]*\)/g, 'false')
       .replace(/Blynk\.connect\([^)]*\)/g, 'true')
       .replace(/Blynk\.connected\(\s*\)/g, 'true')
       .replace(/\bWL_CONNECTED\b/g, '3')
-      .replace(/WiFi\.status\(\s*\)/g, '3')
+      .replace(/WiFi\.status\(\s*\)/g, wifiUp ? '3' : '6')
+      .replace(/\bisfinite\(/g, 'Number.isFinite(')
       .replace(/\band\b/g, '&&')
       .replace(/\bor\b/g, '||')
       .replace(/\bnot\s+/g, '!')
@@ -1425,7 +1435,9 @@ const evalExpr = (exprStr: string, vars: { [key: string]: any }): any => {
       .replace(/\bmillis\(\s*\)/g, String(Date.now()))
       .replace(/\bmicros\(\s*\)/g, String(Date.now() * 1000));
 
-    if (/^[0-9+\-*/().\s|Math.floorabsmin&|!=<>truefals]+$/.test(cleaned)) {
+    // Allow quoted string literals inside safe ternary / comparison expressions (e.g. WiFi ? "CONNECTED" : "DISCONNECTED")
+    const withoutStrings = cleaned.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '0');
+    if (/^[0-9+\-*/().?:,\s|Math.floorabsminaxNumberisFiniteNaN&|!=<>truefals]+$/.test(withoutStrings)) {
       // eslint-disable-next-line no-eval
       return eval(cleaned);
     }
@@ -4233,8 +4245,16 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     window.addEventListener('offline', offline);
     return () => window.removeEventListener('offline', offline);
   }, []);
-  const [selectedWifi, setSelectedWifi] = useState<string>('');
+  const [selectedWifi, setSelectedWifi] = useState<string>('Wokwi-GUEST');
   const [wifiPassword, setWifiPassword] = useState<string>('');
+  const selectedWifiRef = useRef<string>('Wokwi-GUEST');
+  const wifiPasswordRef = useRef<string>('');
+  useEffect(() => {
+    selectedWifiRef.current = selectedWifi;
+  }, [selectedWifi]);
+  useEffect(() => {
+    wifiPasswordRef.current = wifiPassword;
+  }, [wifiPassword]);
 
   // Interactive simulator states for Learning page illustrations
   const [virtualPotVal, setVirtualPotVal] = useState(2048);
@@ -6444,8 +6464,41 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
   const startCodeInterpreter = (customCode?: string) => {
     isRunningRef.current = true;
-    const code = customCode !== undefined ? customCode : (simFiles[simActiveFile] || files[activeFile] || '');
-    const lines = code.split('\n');
+    const rawCode = customCode !== undefined ? customCode : (simFiles[simActiveFile] || files[activeFile] || '');
+    const isArduinoSketch = /void\s+setup\s*\(/.test(rawCode) || /void\s+loop\s*\(/.test(rawCode);
+
+    // Join multi-line C++ statements (e.g. Serial.printf(...,\n arg); or while (cond &&\n cond2) {)
+    const joinMultilineCppLines = (inputLines: string[]): string[] => {
+      if (!isArduinoSketch) return inputLines;
+      const out: string[] = [];
+      let buf = '';
+      let parenDepth = 0;
+      for (const rawLine of inputLines) {
+        let stripped = rawLine.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/.*$/g, (t) => (t.startsWith('//') ? '' : t)).trim();
+        if (!stripped) {
+          if (buf) { out.push(buf); buf = ''; parenDepth = 0; }
+          continue;
+        }
+        buf = buf ? `${buf} ${stripped}` : stripped;
+        for (const ch of stripped) {
+          if (ch === '(') parenDepth++;
+          else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+        }
+        const endsIncomplete =
+          parenDepth > 0 ||
+          /(?:&&|\|\||[=,+\-*/?:])\s*$/.test(stripped);
+        if (!endsIncomplete) {
+          out.push(buf);
+          buf = '';
+          parenDepth = 0;
+        }
+      }
+      if (buf) out.push(buf);
+      return out;
+    };
+
+    const lines = joinMultilineCppLines(rawCode.split('\n'));
+    const code = lines.join('\n');
 
     // Pre-scan: detect which pins are used as servo (Microbit MicroPython pattern)
     // Must be before parseLines so the closure can access servoPins
@@ -6491,9 +6544,14 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         const hashIdx = clean.indexOf('#');
         if (hashIdx >= 0) clean = clean.slice(0, hashIdx);
         const trimmed = clean.trim();
-        const wifiStart = trimmed.match(/^(?:WiFi\.begin|robot\.wifi_connect|(?:wlan|sta|station)\.connect)\(\s*([^,]+),/);
+        const wifiStart = trimmed.match(/^(?:WiFi\.begin|robot\.wifi_connect|(?:wlan|sta|station)\.connect)\(\s*([^,)]+)\s*(?:,\s*([^)]+))?\s*\)/);
         if (wifiStart && !trimmed.startsWith('client.connect')) {
-          queue.push({ type: 'wifi_start', value: wifiStart[1] });
+          queue.push({ type: 'wifi_start', value: { ssid: wifiStart[1].trim(), pass: (wifiStart[2] || '""').trim() } });
+          continue;
+        }
+        const adcResMatch = trimmed.match(/^analogReadResolution\(\s*(\d+)\s*\)/);
+        if (adcResMatch) {
+          queue.push({ type: 'assign', value: { varName: '__adc_bits', expr: adcResMatch[1] } });
           continue;
         }
         const pythonGet = trimmed.match(/robot\.http_get\(([^)]+)\)/);
@@ -6927,7 +6985,12 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           continue;
         }
 
-        // 2. Prints — support end="" and multiline args
+        // 2. Prints — support Serial.printf, Serial.print(ln), and Python print()
+        const cppPrintfMatch = trimmed.match(/^Serial\.printf\(\s*(.*)\s*\)\s*;?$/);
+        if (cppPrintfMatch) {
+          queue.push({ type: 'printf', value: cppPrintfMatch[1].trim() });
+          continue;
+        }
         const cppPrintMatch = trimmed.match(/^Serial\.print(ln)?\(\s*(.*)\s*\)\s*;?$/);
         if (trimmed.startsWith('print(')) {
           // Extract full argument string between the outer parentheses
@@ -7373,7 +7436,18 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           continue;
         }
         if (/^reconnect\(\s*\)\s*;?$/.test(trimmed)) {
-          queue.push({ type: 'call_helper', value: { name: 'reconnect' } });
+          queue.push({ type: 'call_helper', value: { name: 'reconnect', args: '' } });
+          continue;
+        }
+        const helperCallStmtMatch = trimmed.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\(\s*([^)]*)\s*\)\s*;?$/);
+        if (
+          helperCallStmtMatch &&
+          ![
+            'delay', 'delayMicroseconds', 'pinMode', 'digitalWrite', 'analogWrite', 'tone', 'noTone',
+            'analogReadResolution', 'analogSetPinAttenuation', 'analogReadMilliVolts', 'analogRead', 'digitalRead',
+          ].includes(helperCallStmtMatch[1])
+        ) {
+          queue.push({ type: 'call_helper', value: { name: helperCallStmtMatch[1], args: helperCallStmtMatch[2] || '' } });
           continue;
         }
 
@@ -7402,6 +7476,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     let setupLines: string[] = [];
     let loopLines: string[] = [];
     const helperFuncLines: Record<string, string[]> = {};
+    const helperFuncParams: Record<string, string[]> = {};
 
     if (hasArduinoStructure) {
       let currentFunc = ''; // 'setup', 'loop', or helper name
@@ -7416,7 +7491,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         if (!currentFunc) {
           const setupMatch = trimmed.match(/void\s+setup\s*\([^)]*\)\s*\{?/);
           const loopMatch = trimmed.match(/void\s+loop\s*\([^)]*\)\s*\{?/);
-          const otherFuncMatch = trimmed.match(/^(?:void|int|bool|String|float|double|uint8_t|uint16_t|uint32_t|byte|long)\s+([a-zA-Z0-9_]+)\s*\([^)]*\)\s*\{?/);
+          const otherFuncMatch = trimmed.match(/^(?:void|int|bool|String|float|double|uint8_t|uint16_t|uint32_t|byte|long)\s+([a-zA-Z0-9_]+)\s*\(([^)]*)\)\s*\{?/);
 
           if (setupMatch) {
             currentFunc = 'setup';
@@ -7444,6 +7519,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             }
           } else if (otherFuncMatch) {
             const fname = otherFuncMatch[1];
+            const rawParams = (otherFuncMatch[2] || '').trim();
+            helperFuncParams[fname] = rawParams
+              ? rawParams.split(',').map((p) => p.trim().split(/\s+/).pop() || '').filter(Boolean)
+              : [];
             currentFunc = fname;
             helperFuncLines[fname] = helperFuncLines[fname] || [];
             funcBraceCount = 0;
@@ -7521,52 +7600,68 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       }
     }
 
-    // Reset pinStates so no pins start HIGH prematurely
-    setPinStates({});
-
-    // Auto-detect Blynk code and initiate 3-layer sync immediately
-    const activeCodeText = [
-      code,
-      simFiles[simActiveFile] || '',
-      files[activeFile] || '',
-      activePythonCode || '',
-      simActivePythonCode || '',
-    ].join('\n');
-    if (activeCodeText.toLowerCase().includes('blynk') || activeCodeText.includes('BLYNK')) {
-      const creds = extractBlynkCredentials(activeCodeText, '', '', '');
-      const targetSsid = creds.ssid || 'Local_WiFi';
-      const targetPass = creds.pass || '12345678';
-      updateSimulatorNetwork(true);
-      setSelectedWifi(targetSsid);
-      setWifiPassword(targetPass);
-      if (creds.token && creds.token.length >= 15) {
-        startRealBlynkCloudSync(creds.token, activeCodeText);
+    // Preserve analog sensor pin readings (e.g. Potentiometer) while resetting digital outputs
+    setPinStates(prev => {
+      const kept: { [pin: string]: 'HIGH' | 'LOW' | number } = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (typeof v === 'number') kept[k] = v;
       }
-    }
+      pinStatesRef.current = { ...kept };
+      return kept;
+    });
 
-    const executionVars: { [key: string]: any } = {};
+    const executionVars: { [key: string]: any } = {
+      __wifi_connected: false,
+      __wifi_attempted: false,
+      __adc_bits: board.toLowerCase().includes('esp32') ? 12 : 10,
+    };
 
     const simulationStartedAt = performance.now();
+    let virtualMillisBonus = 0;
+
+    const readSimulatedAnalog = (rawPin: string): { adc: number; maxAdc: number } => {
+      let pin = rawPin.trim();
+      if (executionVars[pin] !== undefined) pin = String(executionVars[pin]);
+      const cleanPin = pin.replace(/^[ADP]/i, '');
+      const rawVal =
+        pinStatesRef.current[pin] ??
+        pinStatesRef.current[cleanPin] ??
+        pinStatesRef.current['A' + cleanPin] ??
+        pinStatesRef.current['D' + cleanPin] ??
+        pinStatesRef.current['G' + cleanPin];
+      const bits = Number(executionVars.__adc_bits) === 12 ? 12 : 10;
+      const maxAdc = bits === 12 ? 4095 : 1023;
+      if (rawVal === undefined || typeof rawVal !== 'number') {
+        return { adc: 0, maxAdc };
+      }
+      // Simulator.tsx emits 0..1023 for potentiometers/catalog analog sensors; scale to 12-bit when ESP32 12-bit mode is active
+      const scaled = bits === 12 && rawVal <= 1023 ? Math.round((rawVal / 1023) * 4095) : Math.round(rawVal);
+      return { adc: Math.max(0, Math.min(maxAdc, scaled)), maxAdc };
+    };
+
     const resolveSensorReads = (expr: string): string => {
-      const elapsed = performance.now() - simulationStartedAt;
+      const elapsed = performance.now() - simulationStartedAt + virtualMillisBonus;
       let replaced = expr
         .replace(/\b(?:millis|time\.ticks_ms)\(\s*\)/g, String(Math.floor(elapsed)))
         .replace(/\b(?:micros|time\.ticks_us)\(\s*\)/g, String(Math.floor(elapsed * 1000)));
-      
-      // 1. analogRead / analog_read / micro:bit pin.read_analog / ESP32 ADC.read
+
+      // 1a. analogReadMilliVolts(pin) -> ESP32 0..3300 mV
+      while (replaced.includes('analogReadMilliVolts')) {
+        const match = replaced.match(/analogReadMilliVolts\(\s*([a-zA-Z0-9_]+)\s*\)/);
+        if (!match) break;
+        const { adc, maxAdc } = readSimulatedAnalog(match[1]);
+        const mv = Math.round((adc / maxAdc) * 3300);
+        replaced = replaced.replace(match[0], String(mv));
+      }
+
+      // 1b. analogRead / analog_read / micro:bit pin.read_analog / ESP32 ADC.read
       while (replaced.includes('analogRead') || replaced.includes('analog_read') || replaced.includes('read_analog') || replaced.includes('ADC(')) {
         let match = replaced.match(/(?:analogRead|analog_read)\(\s*([a-zA-Z0-9_]+)\s*\)/) ||
                     replaced.match(/(?:microbit\.)?pin(\d+)\.read_analog\(\s*\)/) ||
                     replaced.match(/ADC\(\s*Pin\(\s*([a-zA-Z0-9_]+)\s*\)\s*\)\.read\(\s*\)/);
         if (!match) break;
-        let pin = match[1];
-        if (executionVars[pin] !== undefined) {
-          pin = String(executionVars[pin]);
-        }
-        const cleanPin = pin.replace(/^[ADP]/, '');
-        const rawVal = pinStatesRef.current[pin] ?? pinStatesRef.current[cleanPin] ?? pinStatesRef.current['A' + cleanPin] ?? pinStatesRef.current['D' + cleanPin];
-        const val = rawVal !== undefined ? Number(rawVal) : 512;
-        replaced = replaced.replace(match[0], String(val));
+        const { adc } = readSimulatedAnalog(match[1]);
+        replaced = replaced.replace(match[0], String(adc));
       }
 
       // 2. digitalRead / digital_read / micro:bit pin.read_digital / ESP32 Pin.value / pinN.value()
@@ -7611,9 +7706,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         replaced = replaced.replace(match[0], String(val));
       }
 
-      // 4. dht.readTemperature / dht_read_temp
-      while (replaced.includes('readTemperature') || replaced.includes('dht_read_temp')) {
-        const match = replaced.match(/(?:dht\.readTemperature|robot\.dht_read_temp)\(\s*\)/) || replaced.match(/(?:readTemperature|dht_read_temp)\(\s*\)/);
+      // 4. dht.readTemperature / dht_read_temp / DallasTemperature getTempCByIndex
+      while (replaced.includes('readTemperature') || replaced.includes('dht_read_temp') || replaced.includes('getTempCByIndex')) {
+        const match = replaced.match(/(?:dht\.readTemperature|robot\.dht_read_temp|[a-zA-Z_][a-zA-Z0-9_]*\.getTempCByIndex)\(\s*[^)]*\)/) || replaced.match(/(?:readTemperature|dht_read_temp)\(\s*\)/);
         if (!match) break;
         const val = sensorDataRef.current.temp;
         replaced = replaced.replace(match[0], String(val));
@@ -7742,6 +7837,57 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         if (pinObjMatch) {
           executionVars[varName] = pinObjMatch[1];
         } else {
+          // Support assigning results from built-in sensor/helper calls in sketches (e.g. readVoltage(EC_PIN), readTemperature())
+          const helperAssignMatch = expr.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\(\s*([^)]*)\s*\)$/);
+          if (helperAssignMatch && ['readVoltage', 'readTemperature', 'calculatePPM', 'calculatePH', 'applyEMA', 'getECStatus', 'phCalibrated'].includes(helperAssignMatch[1])) {
+            const fn = helperAssignMatch[1];
+            const fnArgs = helperAssignMatch[2]
+              ? helperAssignMatch[2].split(',').map((a) => evalExpr(resolveSensorReads(a.trim()), executionVars))
+              : [];
+            if (fn === 'readVoltage') {
+              const { adc, maxAdc } = readSimulatedAnalog(String(fnArgs[0] ?? '35'));
+              executionVars[varName] = Number(((adc / maxAdc) * 3.3).toFixed(4));
+            } else if (fn === 'readTemperature') {
+              executionVars[varName] = Number(sensorDataRef.current.temp ?? 25.0);
+            } else if (fn === 'applyEMA') {
+              const cur = Number(fnArgs[0]);
+              const prevVal = Number(fnArgs[1]);
+              const alpha = Number(executionVars.ALPHA ?? 0.15);
+              executionVars[varName] = !Number.isFinite(cur)
+                ? NaN
+                : !Number.isFinite(prevVal)
+                ? cur
+                : alpha * cur + (1 - alpha) * prevVal;
+            } else if (fn === 'calculatePPM') {
+              const v = Number(fnArgs[0]);
+              if (!Number.isFinite(v) || v < 0.1 || v > 3.1) {
+                executionVars[varName] = NaN;
+              } else {
+                const vLow = Number(executionVars.V_LOW ?? 1.4265);
+                const vHigh = Number(executionVars.V_HIGH ?? 1.9060);
+                const pLow = Number(executionVars.PPM_LOW ?? 500);
+                const pHigh = Number(executionVars.PPM_HIGH ?? 1380);
+                executionVars[varName] = Math.max(0, pLow + ((v - vLow) / (vHigh - vLow)) * (pHigh - pLow));
+              }
+            } else if (fn === 'calculatePH') {
+              const v = Number(fnArgs[0]);
+              if (!Number.isFinite(v) || v < 0.1 || v > 3.1) {
+                executionVars[varName] = NaN;
+              } else {
+                const mv = v * 1000;
+                const ph7 = Number(executionVars.ph7Voltage ?? 1597.614);
+                const ph4 = Number(executionVars.ph4Voltage ?? 2076.810);
+                const resPh = ph4 - ph7 >= 100 ? 7.0 - (3.0 * (mv - ph7)) / (ph4 - ph7) : NaN;
+                executionVars[varName] = resPh >= 0 && resPh <= 14 ? resPh : NaN;
+              }
+            } else if (fn === 'phCalibrated') {
+              executionVars[varName] = Boolean(executionVars.ph7Saved && executionVars.ph4Saved);
+            } else {
+              executionVars[varName] = 'NORMAL';
+            }
+            next();
+            return;
+          }
           const resolvedExpr = resolveSensorReads(expr);
           const val = evalExpr(resolvedExpr, executionVars);
           executionVars[varName] = val;
@@ -7786,6 +7932,66 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           }
         };
         runWhileLoop();
+      } else if (item.type === 'printf') {
+        const rawArgsStr = String(item.value || '');
+        const splitTopLevelArgs = (src: string): string[] => {
+          const res: string[] = [];
+          let cur = '';
+          let inQ = false;
+          let qC = '';
+          let depth = 0;
+          for (let k = 0; k < src.length; k++) {
+            const ch = src[k];
+            if ((ch === '"' || ch === "'") && (k === 0 || src[k - 1] !== '\\')) {
+              if (inQ && ch === qC) inQ = false;
+              else if (!inQ) { inQ = true; qC = ch; }
+              cur += ch;
+            } else if (!inQ) {
+              if (ch === '(') depth++;
+              else if (ch === ')') depth = Math.max(0, depth - 1);
+              if (ch === ',' && depth === 0) {
+                res.push(cur.trim());
+                cur = '';
+                continue;
+              }
+              cur += ch;
+            } else {
+              cur += ch;
+            }
+          }
+          if (cur.trim()) res.push(cur.trim());
+          return res;
+        };
+
+        const parts = splitTopLevelArgs(rawArgsStr);
+        let fmt = (parts[0] || '').replace(/^["']|["']$/g, '').replace(/\\n/g, '\n');
+        let argIdx = 1;
+        const formatted = fmt.replace(/%(\.\d+)?([dfs])/g, (_, prec, spec) => {
+          const rawArg = parts[argIdx++] || '';
+          const resolved = resolveSensorReads(rawArg);
+          let val = evalExpr(resolved, executionVars);
+          if (spec === 'd') {
+            const n = Number(val);
+            return Number.isFinite(n) ? String(Math.trunc(n)) : '0';
+          }
+          if (spec === 'f') {
+            const n = Number(val);
+            if (!Number.isFinite(n)) return 'nan';
+            const digits = prec ? Number(prec.slice(1)) : 2;
+            return n.toFixed(digits);
+          }
+          return String(val ?? '').replace(/^["']|["']$/g, '');
+        });
+
+        const hasTrailingNewline = formatted.endsWith('\n');
+        const outLines = (hasTrailingNewline ? formatted.slice(0, -1) : formatted).split('\n');
+        setSerialRawOutput(prev => (prev + formatted.replace(/\n/g, '\r\n')).slice(-50000));
+        outLines.forEach((lineText) => {
+          setTerminalLogs(prev => [...prev, { text: lineText, type: 'stdout' }]);
+          setInteractiveTerminalLogs(prev => [...prev, { text: lineText, type: 'output' }]);
+        });
+        hasOpenLine = !hasTrailingNewline;
+        next();
       } else if (item.type === 'print') {
         const { expr, newline } = item.value as { expr: string, newline: boolean };
         const resolvedExpr = resolveSensorReads(expr);
@@ -8165,29 +8371,60 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       } else if (item.type === 'call_helper') {
         const helperName = item.value?.name;
         const hq = helperQueues[helperName];
-        if (hq && hq.length > 0 && !executionVars[`__helper_ran_${helperName}`]) {
-          executionVars[`__helper_ran_${helperName}`] = true;
+        if (hq && hq.length > 0) {
+          if (helperName === 'reconnect' && executionVars.__helper_ran_reconnect) {
+            next();
+            return;
+          }
+          if (helperName === 'reconnect') executionVars.__helper_ran_reconnect = true;
           executeBlock(hq, 0, next, next, next, next);
           return;
         }
         next();
       } else if (item.type === 'wifi_start') {
-        const ssidVal = String(evalExpr(item.value, executionVars) || 'Wokwi-GUEST').replace(/^['"]|['"]$/g, '');
-        setSelectedWifi(ssidVal);
-        updateSimulatorNetwork(true);
-        setTerminalLogs(prev => [
-          ...prev,
-          { text: `[WiFi] Connecting to "${ssidVal}"...`, type: 'stdout' },
-          { text: `[WiFi] Connected! IP Address: 10.13.37.2 (Gateway: 10.13.37.1, DNS: 8.8.8.8)`, type: 'success' }
-        ]);
+        const rawSsid = typeof item.value === 'object' ? item.value.ssid : item.value;
+        const rawPass = typeof item.value === 'object' ? item.value.pass : '""';
+        const ssidVal = String(evalExpr(rawSsid, executionVars) || '').replace(/^['"]|['"]$/g, '').trim();
+        const passVal = String(evalExpr(rawPass, executionVars) || '').replace(/^['"]|['"]$/g, '');
+        executionVars['__wifi_attempted'] = true;
+
+        const apEnabled = Boolean(networkEnabled.current && navigator.onLine);
+        const apSsid = (selectedWifiRef.current || 'Wokwi-GUEST').trim();
+        const apPass = wifiPasswordRef.current || '';
+        const credsMatch = apEnabled && ssidVal === apSsid && passVal === apPass;
+
+        if (credsMatch) {
+          executionVars['__wifi_connected'] = true;
+          setTerminalLogs(prev => [
+            ...prev,
+            { text: `[WiFi] Terhubung ke hotspot "${ssidVal}"! IP: 10.13.37.2`, type: 'success' }
+          ]);
+        } else {
+          executionVars['__wifi_connected'] = false;
+          setTerminalLogs(prev => [
+            ...prev,
+            {
+              text: `[WiFi] Gagal terhubung ke "${ssidVal}" — ${
+                !apEnabled
+                  ? 'Hotspot Wi-Fi Simulator tidak dinyalakan.'
+                  : `SSID/Password tidak cocok dengan Wi-Fi Simulator ("${apSsid}").`
+              }`,
+              type: 'error'
+            }
+          ]);
+        }
         next();
       } else if (['http_get','http_post','http_fetch'].includes(item.type) && !navigator.onLine) {
         executionVars.httpCode = -1;
         executionVars.payload = '';
         setTerminalLogs(prev => [...prev, {text: 'Perangkat komputer sedang offline.', type: 'error'}]);
         next();
+      } else if (['http_get','http_post','http_fetch'].includes(item.type) && executionVars.__wifi_attempted && !executionVars.__wifi_connected) {
+        executionVars.httpCode = -1;
+        executionVars.payload = '';
+        setTerminalLogs(prev => [...prev, {text: '[HTTPClient] Dibatalkan: Wi-Fi ESP32 belum terhubung ke hotspot.', type: 'error'}]);
+        next();
       } else if (item.type === 'http_begin') {
-        if (!networkEnabled.current) updateSimulatorNetwork(true);
         executionVars['__http_url'] = item.value.url;
         setTerminalLogs(prev => [
           ...prev,
@@ -8364,8 +8601,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         ]);
         next();
       } else if (item.type === 'delay') {
-        const ms = item.value as number;
-        const t = setTimeout(next, ms);
+        const ms = Number(item.value) || 0;
+        virtualMillisBonus += ms;
+        const t = setTimeout(next, Math.min(ms, 2500));
         simulationTimeouts.current.push(t);
       }
     };
@@ -8855,7 +9093,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       clearSimulationTimeouts();
       setIsRunning(true);
       isRunningRef.current = true;
-      setPinStates({});
       setTerminalTab('terminal');
       setTerminalLogs([{ text: '🚀 [SIMULATOR] Memulai simulasi rangkaian...', type: 'info' }]);
       startCodeInterpreter(codeStr);
@@ -9367,10 +9604,15 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       rfid: { x: 160, y: 640 }
     });
 
-    // Auto-enable Virtual WiFi if project uses WiFi/Blynk/HTTP/MQTT
+    // Auto-configure Virtual Hotspot only when loading a built-in WiFi/Blynk/HTTP/MQTT project template
     if (/WiFi\.begin|Blynk\.|HTTPClient|PubSubClient|wifi_connect|http_get|http_post/i.test(initialIno + '\n' + initialPy)) {
+      const creds = extractBlynkCredentials(initialIno + '\n' + initialPy, '', '', '');
+      const wifiMatch = (initialIno || '').match(/WiFi\.begin\(\s*["']([^"']+)["']\s*,\s*["']([^"']*)["']/);
+      const apSsid = creds.ssid || wifiMatch?.[1] || 'Wokwi-GUEST';
+      const apPass = creds.pass ?? wifiMatch?.[2] ?? '';
+      setSelectedWifi(apSsid);
+      setWifiPassword(apPass);
       updateSimulatorNetwork(true);
-      if (!selectedWifi) setSelectedWifi('Wokwi-GUEST');
     }
 
     setTerminalLogs((prev: any) => [...prev, { text: `✓ Template '${name}' dimuat ke IDE & Simulator Rangkaian (${normalizedComps.length} komponen siap uji).`, type: 'success' }]);
