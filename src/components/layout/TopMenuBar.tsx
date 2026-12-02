@@ -64,6 +64,7 @@ interface TopMenuBarProps {
   onRequestWebPort?: () => void;
   isLocalBridgeOnline?: boolean;
   onOpenCompilerBridge?: () => void;
+  currentTab?: string;
 }
 
 export const TopMenuBar: React.FC<TopMenuBarProps> = ({
@@ -105,6 +106,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onRequestWebPort,
   isLocalBridgeOnline = false,
   onOpenCompilerBridge,
+  currentTab = 'ide',
 }) => {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
@@ -142,6 +144,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   const isMicrobit = board === 'BBC micro:bit';
   const isDark = themeMode === 'dark';
   const isFileModified = files[activeFile] !== savedFiles[activeFile];
+  const isIdeTab = currentTab === 'ide';
 
   // Helper: get translation for topBar section
   const tb = (key: string) => t(language, 'topBar', key);
@@ -192,76 +195,80 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
               )}
             </button>
 
-            <div className="w-px h-4 bg-white/10 mx-0.5 sm:mx-1 flex-shrink-0" />
-
-            {/* Primary Action Buttons: Context-aware (Python vs Arduino/C++) */}
-            {isMicrobit ? (
-              <button type="button" onClick={() => handleArduinoHardwareAction('upload')}
-                className="flex items-center gap-1.5 rounded-lg bg-sky-800 px-3 py-1 text-xs font-bold text-white"
-                title="Upload MicroPython ke BBC micro:bit">
-                <Upload className="h-4 w-4" /> Upload
-              </button>
-            ) : isPythonSourceFile(activeFile) ? (
-              <button
-                onClick={handleRunPython}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-md ${
-                  isDark ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold shadow-amber-400/30 border border-amber-400'
-                }`}
-                title="Jalankan Kode Python"
-              >
-                <PythonLogo className="w-3.5 h-3.5" />
-                <span className="font-bold hidden sm:inline">{tb('runPython')}</span>
-              </button>
-            ) : (
+            {isIdeTab && (
               <>
-                <button
-                  onClick={() => handleArduinoHardwareAction('verify')}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-sm ${
-                    isDark ? 'hover:bg-white/10 text-emerald-300' : 'bg-emerald-100/70 hover:bg-emerald-200/80 text-emerald-900 border border-emerald-200/90'
-                  }`}
-                  title="Verify / Compile Firmware"
-                >
-                  <Check className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
-                  <span className="hidden 2xl:inline">{tb('verify')}</span>
-                </button>
+                <div className="w-px h-4 bg-white/10 mx-0.5 sm:mx-1 flex-shrink-0" />
 
-                <button
-                  onClick={() => handleArduinoHardwareAction('upload')}
-                  className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-md ${
-                    isDark ? 'bg-purple-600/40 hover:bg-purple-600/60 text-purple-200 border border-purple-500/40' : 'bg-purple-600 hover:bg-purple-700 !text-white text-white-force shadow-purple-500/30 border border-purple-600'
-                  }`}
-                  title="Upload to Hardware"
-                >
-                  <Upload className={`w-3.5 h-3.5 flex-shrink-0 ${isDark ? 'text-purple-200' : '!text-white text-white-force'}`} />
-                  <span className={`hidden 2xl:inline font-bold ${isDark ? 'text-purple-200' : '!text-white text-white-force'}`}>{tb('upload')}</span>
-                </button>
-
-                {!isLocalBridgeOnline ? (
+                {/* Primary Action Buttons: Context-aware (Python vs Arduino/C++) */}
+                {isMicrobit ? (
+                  <button type="button" onClick={() => handleArduinoHardwareAction('upload')}
+                    className="flex items-center gap-1.5 rounded-lg bg-sky-800 px-3 py-1 text-xs font-bold text-white"
+                    title="Upload MicroPython ke BBC micro:bit">
+                    <Upload className="h-4 w-4" /> Upload
+                  </button>
+                ) : isPythonSourceFile(activeFile) ? (
                   <button
-                    type="button"
-                    onClick={onOpenCompilerBridge}
-                    className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-sm border ${
-                      isDark
-                        ? 'bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border-amber-500/40'
-                        : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300'
+                    onClick={handleRunPython}
+                    className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-md ${
+                      isDark ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold shadow-amber-400/30 border border-amber-400'
                     }`}
-                    title="Pasang RoboLab Compiler Bridge (Windows, macOS, Linux) untuk kompilasi lokal instan (Blynk IoT & ESP)"
+                    title="Jalankan Kode Python"
                   >
-                    <span className="text-amber-400 font-extrabold text-xs">⚡</span>
-                    <span className="hidden 2xl:inline font-bold">Compiler Bridge</span>
-                    <span className="hidden sm:inline 2xl:hidden font-bold">Compiler</span>
-                    <span className="sm:hidden font-bold">Bridge</span>
+                    <PythonLogo className="w-3.5 h-3.5" />
+                    <span className="font-bold hidden sm:inline">{tb('runPython')}</span>
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={onOpenCompilerBridge}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer flex-shrink-0"
-                    title="RoboLab Compiler Bridge Aktif di Port 3001 (Kompilasi C++ & Blynk 100% Native Lokal)"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span className="hidden sm:inline">Bridge Aktif</span>
-                  </button>
+                  <>
+                    <button
+                      onClick={() => handleArduinoHardwareAction('verify')}
+                      className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-sm ${
+                        isDark ? 'hover:bg-white/10 text-emerald-300' : 'bg-emerald-100/70 hover:bg-emerald-200/80 text-emerald-900 border border-emerald-200/90'
+                      }`}
+                      title="Verify / Compile Firmware"
+                    >
+                      <Check className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
+                      <span className="hidden 2xl:inline">{tb('verify')}</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleArduinoHardwareAction('upload')}
+                      className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-md ${
+                        isDark ? 'bg-purple-600/40 hover:bg-purple-600/60 text-purple-200 border border-purple-500/40' : 'bg-purple-600 hover:bg-purple-700 !text-white text-white-force shadow-purple-500/30 border border-purple-600'
+                      }`}
+                      title="Upload to Hardware"
+                    >
+                      <Upload className={`w-3.5 h-3.5 flex-shrink-0 ${isDark ? 'text-purple-200' : '!text-white text-white-force'}`} />
+                      <span className={`hidden 2xl:inline font-bold ${isDark ? 'text-purple-200' : '!text-white text-white-force'}`}>{tb('upload')}</span>
+                    </button>
+
+                    {!isLocalBridgeOnline ? (
+                      <button
+                        type="button"
+                        onClick={onOpenCompilerBridge}
+                        className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-sm border ${
+                          isDark
+                            ? 'bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border-amber-500/40'
+                            : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300'
+                        }`}
+                        title="Pasang RoboLab Compiler Bridge (Windows, macOS, Linux) untuk kompilasi lokal instan (Blynk IoT & ESP)"
+                      >
+                        <span className="text-amber-400 font-extrabold text-xs">⚡</span>
+                        <span className="hidden 2xl:inline font-bold">Compiler Bridge</span>
+                        <span className="hidden sm:inline 2xl:hidden font-bold">Compiler</span>
+                        <span className="sm:hidden font-bold">Bridge</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={onOpenCompilerBridge}
+                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer flex-shrink-0"
+                        title="RoboLab Compiler Bridge Aktif di Port 3001 (Kompilasi C++ & Blynk 100% Native Lokal)"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        <span className="hidden sm:inline">Bridge Aktif</span>
+                      </button>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -372,154 +379,157 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         <button className="studio-disclosure" aria-expanded={toolsOpen} aria-controls="studio-tools" onClick={() => setToolsOpen(!toolsOpen)}>{language === "id" ? "Alat proyek" : "Project tools"} {toolsOpen ? "−" : "+"}</button>
         {/* Right: Mode Switchers, Selectors & Command Palette Trigger */}
         <div id="studio-tools" data-open={toolsOpen} className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0">
-          
-          {/* Mode Switcher: Student Mode 🎓 vs Professional Mode ⚡ */}
-          <div className={`flex items-center p-0.5 rounded-xl border flex-shrink-0 ${
-            isDark ? 'bg-black/40 border-purple-500/20' : 'bg-slate-100 border-slate-200'
-          }`}>
-            <button
-              onClick={() => setUiMode('student')}
-              className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                uiMode === 'student'
-                  ? (isDark ? 'bg-purple-600 text-white shadow-sm' : 'bg-purple-600 !text-white text-white-force shadow-sm')
-                  : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
-              }`}
-              title="Student Mode: Tampilan sederhana untuk pemula"
-            >
+          {isIdeTab && (
+            <>
+              {/* Mode Switcher: Student Mode 🎓 vs Professional Mode ⚡ */}
+              <div className={`flex items-center p-0.5 rounded-xl border flex-shrink-0 ${
+                isDark ? 'bg-black/40 border-purple-500/20' : 'bg-slate-100 border-slate-200'
+              }`}>
+                <button
+                  onClick={() => setUiMode('student')}
+                  className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    uiMode === 'student'
+                      ? (isDark ? 'bg-purple-600 text-white shadow-sm' : 'bg-purple-600 !text-white text-white-force shadow-sm')
+                      : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
+                  }`}
+                  title="Student Mode: Tampilan sederhana untuk pemula"
+                >
 
-              <span >{tb('student')}</span>
-            </button>
-            <button
-              onClick={() => setUiMode('pro')}
-              className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                uiMode === 'pro'
-                  ? (isDark ? 'bg-purple-600 text-white shadow-sm' : 'bg-purple-600 !text-white text-white-force shadow-sm')
-                  : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
-              }`}
-              title="Professional Mode: Tampilan lengkap dengan Explorer & Multi-editor"
-            >
+                  <span >{tb('student')}</span>
+                </button>
+                <button
+                  onClick={() => setUiMode('pro')}
+                  className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    uiMode === 'pro'
+                      ? (isDark ? 'bg-purple-600 text-white shadow-sm' : 'bg-purple-600 !text-white text-white-force shadow-sm')
+                      : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
+                  }`}
+                  title="Professional Mode: Tampilan lengkap dengan Explorer & Multi-editor"
+                >
 
-              <span >{tb('pro')}</span>
-            </button>
-          </div>
+                  <span >{tb('pro')}</span>
+                </button>
+              </div>
 
-          {/* If in Student Mode, show Sub-toggle: Block vs Code */}
-          {uiMode === 'student' && (
-            <div className={`flex items-center p-0.5 rounded-xl border flex-shrink-0 ${
-              isDark ? 'bg-black/40 border-cyan-500/20' : 'bg-slate-100 border-slate-200'
-            }`}>
-              <button
-                onClick={() => setStudentSubMode('block')}
-                className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                  studentSubMode === 'block'
-                    ? (isDark ? 'bg-cyan-600 text-white shadow-sm' : 'bg-cyan-600 !text-white text-white-force shadow-sm')
-                    : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
-                }`}
-                title="Tampilan Visual Block"
-              >
-                <Sliders className="w-3 h-3 flex-shrink-0" />
-                <span className="hidden md:inline">{tb('block')}</span>
-              </button>
-              <button
-                onClick={() => setStudentSubMode('code')}
-                className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                  studentSubMode === 'code'
-                    ? (isDark ? 'bg-cyan-600 text-white shadow-sm' : 'bg-cyan-600 !text-white text-white-force shadow-sm')
-                    : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
-                }`}
-                title="Tampilan Kode Program"
-              >
-                <Code className="w-3 h-3 flex-shrink-0" />
-                <span className="hidden md:inline">{tb('code')}</span>
-              </button>
-            </div>
-          )}
-
-          {/* Board Selector */}
-          <div className={`flex items-center gap-1.5 rounded-full px-2 sm:px-2.5 py-1 border flex-shrink-0 shadow-sm ${
-            isDark ? 'bg-white/5 border-white/10' : 'bg-[var(--theme-pill-bg,#e0f2fe)] hover:opacity-90 border-[var(--theme-pill-border,#bae6fd)] text-[var(--theme-pill-text,#075985)]'
-          }`}>
-            <span className="text-[10px] font-bold uppercase tracking-wide text-purple-400 hidden 2xl:inline">{tb('boardLabel')}</span>
-            <select 
-              value={board} 
-              onChange={(e) => setBoard(e.target.value)}
-              className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[75px] sm:max-w-[95px] md:max-w-[110px] lg:max-w-[125px] 2xl:max-w-[150px] truncate"
-            >
-              <option value="ESP32 DevKit V1" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>ESP32 DevKit V1</option>
-              <option value="NodeMCU / ESP8266" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>NodeMCU / ESP8266</option>
-              <option value="Arduino Uno" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Arduino Uno</option>
-              <option value="Arduino Nano" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Arduino Nano</option>
-              <option value="Arduino Mega" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Arduino Mega</option>
-              <option value="ATmega128 (MegaCore)" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>ATmega128 (MegaCore)</option>
-              <option value="Raspberry Pi Pico" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Raspberry Pi Pico</option>
-              <option value="STM32 Boards" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>STM32 Boards</option>
-              <option value="BBC micro:bit" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>BBC micro:bit</option>
-            </select>
-          </div>
-
-          {/* Port Selector */}
-          <div className={`flex items-center gap-1.5 rounded-full px-2 sm:px-2.5 py-1 border flex-shrink-0 shadow-sm ${
-            isDark ? 'bg-white/5 border-white/10' : 'bg-[var(--theme-pill-bg,#e0f2fe)] hover:opacity-90 border-[var(--theme-pill-border,#bae6fd)] text-[var(--theme-pill-text,#075985)]'
-          }`}>
-            <span className="text-[10px] font-bold uppercase tracking-wide text-cyan-400 hidden 2xl:inline">{tb('portLabel')}</span>
-            <select 
-              value={port} 
-              onChange={(e) => {
-                if (e.target.value === '__request_web_serial__') {
-                  onRequestWebPort?.();
-                } else {
-                  setPort(e.target.value);
-                }
-              }}
-              className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[65px] sm:max-w-[80px] md:max-w-[95px] lg:max-w-[110px] 2xl:max-w-[145px] truncate"
-            >
-              {availablePorts.map((p) => (
-                <option key={p.address} value={p.address} className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>
-                  {p.address}
-                </option>
-              ))}
-              {onRequestWebPort && (
-                <option value="__request_web_serial__" className={isDark ? 'bg-[#0e0f16] text-cyan-400 font-bold' : 'bg-white text-cyan-700 font-bold'}>
-                  ➕ Pilih USB (Web Serial)...
-                </option>
+              {/* If in Student Mode, show Sub-toggle: Block vs Code */}
+              {uiMode === 'student' && (
+                <div className={`flex items-center p-0.5 rounded-xl border flex-shrink-0 ${
+                  isDark ? 'bg-black/40 border-cyan-500/20' : 'bg-slate-100 border-slate-200'
+                }`}>
+                  <button
+                    onClick={() => setStudentSubMode('block')}
+                    className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      studentSubMode === 'block'
+                        ? (isDark ? 'bg-cyan-600 text-white shadow-sm' : 'bg-cyan-600 !text-white text-white-force shadow-sm')
+                        : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
+                    }`}
+                    title="Tampilan Visual Block"
+                  >
+                    <Sliders className="w-3 h-3 flex-shrink-0" />
+                    <span className="hidden md:inline">{tb('block')}</span>
+                  </button>
+                  <button
+                    onClick={() => setStudentSubMode('code')}
+                    className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      studentSubMode === 'code'
+                        ? (isDark ? 'bg-cyan-600 text-white shadow-sm' : 'bg-cyan-600 !text-white text-white-force shadow-sm')
+                        : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
+                    }`}
+                    title="Tampilan Kode Program"
+                  >
+                    <Code className="w-3 h-3 flex-shrink-0" />
+                    <span className="hidden md:inline">{tb('code')}</span>
+                  </button>
+                </div>
               )}
-              <option value="none" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>None</option>
-            </select>
-            {onRefreshPorts && (
-              <button
-                onClick={() => {
-                  if (onRequestWebPort) {
-                    onRequestWebPort();
-                  } else {
-                    onRefreshPorts();
-                  }
-                }}
-                title={onRequestWebPort ? 'Pilih / Hubungkan Port USB (CH340 / CP2102)' : 'Refresh Port USB'}
-                className={`p-0.5 rounded transition-colors hover:text-cyan-400 cursor-pointer ${
-                  isDark ? 'text-slate-400 hover:bg-white/10' : 'text-slate-500 hover:bg-slate-200'
-                }`}
-                style={{ lineHeight: 0 }}
-              >
-                <RefreshCw className="w-3 h-3" />
-              </button>
-            )}
-          </div>
 
-          {/* Connected Indicator */}
-          {isSerialConnected && connectedPort === port && port !== 'none' ? (
-            <div className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 border flex-shrink-0 shadow-sm font-extrabold ${
-              isDark ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400' : 'bg-emerald-100 border-emerald-200 text-emerald-700'
-            }`} title={`Connected to ${connectedPort}`}>
-              <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse flex-shrink-0" />
-              <span className="text-[11px] uppercase tracking-wide hidden 2xl:inline">{tb('connected')}</span>
-            </div>
-          ) : (
-            <div className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 border flex-shrink-0 shadow-sm font-extrabold ${
-              isDark ? 'bg-rose-500/15 border-rose-500/30 text-rose-400' : 'bg-rose-100 border-rose-200 text-rose-700'
-            }`} title="Disconnected">
-              <span className="w-2 h-2 bg-rose-500 rounded-full flex-shrink-0" />
-              <span className="text-[11px] uppercase tracking-wide hidden 2xl:inline">{tb('disconnected')}</span>
-            </div>
+              {/* Board Selector */}
+              <div className={`flex items-center gap-1.5 rounded-full px-2 sm:px-2.5 py-1 border flex-shrink-0 shadow-sm ${
+                isDark ? 'bg-white/5 border-white/10' : 'bg-[var(--theme-pill-bg,#e0f2fe)] hover:opacity-90 border-[var(--theme-pill-border,#bae6fd)] text-[var(--theme-pill-text,#075985)]'
+              }`}>
+                <span className="text-[10px] font-bold uppercase tracking-wide text-purple-400 hidden 2xl:inline">{tb('boardLabel')}</span>
+                <select 
+                  value={board} 
+                  onChange={(e) => setBoard(e.target.value)}
+                  className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[75px] sm:max-w-[95px] md:max-w-[110px] lg:max-w-[125px] 2xl:max-w-[150px] truncate"
+                >
+                  <option value="ESP32 DevKit V1" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>ESP32 DevKit V1</option>
+                  <option value="NodeMCU / ESP8266" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>NodeMCU / ESP8266</option>
+                  <option value="Arduino Uno" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Arduino Uno</option>
+                  <option value="Arduino Nano" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Arduino Nano</option>
+                  <option value="Arduino Mega" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Arduino Mega</option>
+                  <option value="ATmega128 (MegaCore)" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>ATmega128 (MegaCore)</option>
+                  <option value="Raspberry Pi Pico" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Raspberry Pi Pico</option>
+                  <option value="STM32 Boards" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>STM32 Boards</option>
+                  <option value="BBC micro:bit" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>BBC micro:bit</option>
+                </select>
+              </div>
+
+              {/* Port Selector */}
+              <div className={`flex items-center gap-1.5 rounded-full px-2 sm:px-2.5 py-1 border flex-shrink-0 shadow-sm ${
+                isDark ? 'bg-white/5 border-white/10' : 'bg-[var(--theme-pill-bg,#e0f2fe)] hover:opacity-90 border-[var(--theme-pill-border,#bae6fd)] text-[var(--theme-pill-text,#075985)]'
+              }`}>
+                <span className="text-[10px] font-bold uppercase tracking-wide text-cyan-400 hidden 2xl:inline">{tb('portLabel')}</span>
+                <select 
+                  value={port} 
+                  onChange={(e) => {
+                    if (e.target.value === '__request_web_serial__') {
+                      onRequestWebPort?.();
+                    } else {
+                      setPort(e.target.value);
+                    }
+                  }}
+                  className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[65px] sm:max-w-[80px] md:max-w-[95px] lg:max-w-[110px] 2xl:max-w-[145px] truncate"
+                >
+                  {availablePorts.map((p) => (
+                    <option key={p.address} value={p.address} className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>
+                      {p.address}
+                    </option>
+                  ))}
+                  {onRequestWebPort && (
+                    <option value="__request_web_serial__" className={isDark ? 'bg-[#0e0f16] text-cyan-400 font-bold' : 'bg-white text-cyan-700 font-bold'}>
+                      ➕ Pilih USB (Web Serial)...
+                    </option>
+                  )}
+                  <option value="none" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>None</option>
+                </select>
+                {onRefreshPorts && (
+                  <button
+                    onClick={() => {
+                      if (onRequestWebPort) {
+                        onRequestWebPort();
+                      } else {
+                        onRefreshPorts();
+                      }
+                    }}
+                    title={onRequestWebPort ? 'Pilih / Hubungkan Port USB (CH340 / CP2102)' : 'Refresh Port USB'}
+                    className={`p-0.5 rounded transition-colors hover:text-cyan-400 cursor-pointer ${
+                      isDark ? 'text-slate-400 hover:bg-white/10' : 'text-slate-500 hover:bg-slate-200'
+                    }`}
+                    style={{ lineHeight: 0 }}
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              {/* Connected Indicator */}
+              {isSerialConnected && connectedPort === port && port !== 'none' ? (
+                <div className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 border flex-shrink-0 shadow-sm font-extrabold ${
+                  isDark ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400' : 'bg-emerald-100 border-emerald-200 text-emerald-700'
+                }`} title={`Connected to ${connectedPort}`}>
+                  <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse flex-shrink-0" />
+                  <span className="text-[11px] uppercase tracking-wide hidden 2xl:inline">{tb('connected')}</span>
+                </div>
+              ) : (
+                <div className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 border flex-shrink-0 shadow-sm font-extrabold ${
+                  isDark ? 'bg-rose-500/15 border-rose-500/30 text-rose-400' : 'bg-rose-100 border-rose-200 text-rose-700'
+                }`} title="Disconnected">
+                  <span className="w-2 h-2 bg-rose-500 rounded-full flex-shrink-0" />
+                  <span className="text-[11px] uppercase tracking-wide hidden 2xl:inline">{tb('disconnected')}</span>
+                </div>
+              )}
+            </>
           )}
 
           {/* Command Palette / Search Button */}

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { TopMenuBar } from './components/layout/TopMenuBar';
 import { Sidebar } from './components/layout/Sidebar';
+import { ExplorerPanel } from './components/layout/ExplorerPanel';
 import { CommandPalette } from './components/layout/CommandPalette';
 import { TerminalPanel } from './components/layout/TerminalPanel';
 import { CompilerBridgeModal } from './components/CompilerBridgeModal';
@@ -4220,15 +4221,17 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   const [simulatorButtonPressed, setSimulatorButtonPressed] = useState(false);
   const [simulatorActiveComponents, setSimulatorActiveComponents] = useState<string[]>([]);
   const [simulatorPositions, setSimulatorPositions] = useState<{ [key: string]: { x: number; y: number } }>({
-    board: { x: 85, y: 15 },
-    breadboard: { x: 18, y: 380 },
-    led: { x: 15, y: 420 },
-    servo: { x: 110, y: 420 },
-    ultrasonic: { x: 15, y: 520 },
-    pot: { x: 15, y: 630 },
-    button: { x: 120, y: 530 },
-    lcd: { x: 210, y: 530 },
-    dht11: { x: 120, y: 640 }
+    board: { x: 95, y: 24 },
+    breadboard: { x: 24, y: 345 },
+    led: { x: 24, y: 345 },
+    pot: { x: 200, y: 345 },
+    button: { x: 375, y: 345 },
+    servo: { x: 24, y: 505 },
+    ultrasonic: { x: 200, y: 505 },
+    lcd: { x: 375, y: 505 },
+    motor: { x: 24, y: 650 },
+    dht11: { x: 200, y: 650 },
+    rfid: { x: 375, y: 650 }
   });
   const [simulatorWires, setSimulatorWires] = useState<Wire[]>([]);
   const [microbitFrames, setMicrobitFrames] = useState<string[]>([]);
@@ -5872,6 +5875,57 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       setActiveFile('');
     }
     setTerminalLogs(prev => [...prev, { text: `✓ Berkas '${filenameToClose}' ditutup.`, type: 'info' }]);
+  };
+
+  const handleRenameFile = (oldName: string, newName: string) => {
+    const cleanNew = newName.trim().replace(/^\/+|\/+$/g, '');
+    if (!cleanNew || cleanNew === oldName) return;
+    if (files[cleanNew] !== undefined) {
+      setTerminalLogs(prev => [...prev, { text: `⚠ Berkas '${cleanNew}' sudah ada.`, type: 'error' }]);
+      return;
+    }
+    setFiles(prev => {
+      const next = { ...prev };
+      next[cleanNew] = next[oldName] ?? '';
+      delete next[oldName];
+      return next;
+    });
+    setSavedFiles(prev => {
+      const next = { ...prev };
+      if (oldName in next) {
+        next[cleanNew] = next[oldName];
+        delete next[oldName];
+      }
+      return next;
+    });
+    setFilePaths(prev => {
+      const next = { ...prev };
+      if (oldName in next) {
+        next[cleanNew] = next[oldName];
+        delete next[oldName];
+      }
+      return next;
+    });
+    setWorkspaceXmls(prev => {
+      const next = { ...prev };
+      if (oldName in next) {
+        next[cleanNew] = next[oldName];
+        delete next[oldName];
+      }
+      return next;
+    });
+    setSyncStatuses(prev => {
+      const next = { ...prev };
+      if (oldName in next) {
+        next[cleanNew] = next[oldName];
+        delete next[oldName];
+      }
+      return next;
+    });
+    if (activeFile === oldName) {
+      setActiveFile(cleanNew);
+    }
+    setTerminalLogs(prev => [...prev, { text: `✓ Berkas diubah namanya: '${oldName}' → '${cleanNew}'.`, type: 'info' }]);
   };
 
   const handleCreateFile = async () => {
@@ -9591,17 +9645,17 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     };
     setSimResetKey(prev => prev + 1);
     setSimulatorPositions({
-      board: { x: 85, y: 15 },
-      breadboard: { x: 18, y: 380 },
-      led: { x: 15, y: 420 },
-      servo: { x: 110, y: 420 },
-      ultrasonic: { x: 215, y: 420 },
-      pot: { x: 15, y: 530 },
-      button: { x: 120, y: 530 },
-      lcd: { x: 210, y: 530 },
-      motor: { x: 330, y: 420 },
-      dht11: { x: 15, y: 640 },
-      rfid: { x: 160, y: 640 }
+      board: { x: 95, y: 24 },
+      breadboard: { x: 24, y: 345 },
+      led: { x: 24, y: 345 },
+      pot: { x: 200, y: 345 },
+      button: { x: 375, y: 345 },
+      servo: { x: 24, y: 505 },
+      ultrasonic: { x: 200, y: 505 },
+      lcd: { x: 375, y: 505 },
+      motor: { x: 24, y: 650 },
+      dht11: { x: 200, y: 650 },
+      rfid: { x: 375, y: 650 }
     });
 
     // Auto-configure Virtual Hotspot only when loading a built-in WiFi/Blynk/HTTP/MQTT project template
@@ -10003,6 +10057,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         onLanguageChange={handleLanguageChange}
         isLocalBridgeOnline={isLocalBridgeOnline}
         onOpenCompilerBridge={() => setShowCompilerBridgeModal(true)}
+        currentTab={currentTab}
       />
 
       {pxtWorkspace && <MicrobitPxtWorkspace key={pxtWorkspace.scope} scope={pxtWorkspace.scope}
@@ -10545,182 +10600,28 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           {currentTab === 'ide' && (
             <div className="absolute inset-0 flex gap-3 bg-transparent">
               
-              {/* SIDEBAR PANEL (Explorer / Files list) */}
+              {/* SIDEBAR PANEL (Unified ExplorerPanel with nested folders, collapse, search, rename, resize) */}
               {((!isMobile && showExplorer) || (isMobile && mobileProjectFiles)) && (
-                <div className={`lab-surface panel-explorer w-48 2xl:w-56 ${isMobile ? 'absolute inset-y-0 left-0 z-[60] max-w-[90vw] shadow-xl' : ''} flex flex-col flex-shrink-0 select-none overflow-hidden`}>
-                  {/* Panel Title */}
-                  <div className="h-10 flex items-center justify-between px-4 border-b border-white/5">
-                    <span className="text-xs font-bold">Berkas proyek</span>
-                    {isMobile && <button type="button" aria-label="Tutup berkas proyek" className="lab-control rounded-md p-1" onClick={() => setMobileProjectFiles(false)}><X className="size-4" /></button>}
-                    <div className="flex items-center gap-1.5">
-                      <button 
-                        onClick={handleNativeOpenFolder}
-                        className="p-1 text-slate-600 hover:text-slate-300 rounded-md hover:bg-white/5 transition cursor-pointer"
-                        title="Buka Folder Lokal"
-                      >
-                        <Folder className="w-3.5 h-3.5" />
-                      </button>
-                      <button 
-                        onClick={handleNativeOpenFile}
-                        className="p-1 text-slate-600 hover:text-slate-300 rounded-md hover:bg-white/5 transition cursor-pointer"
-                        title="Buka Berkas Lokal"
-                      >
-                        <FileIcon className="w-3.5 h-3.5" />
-                      </button>
-                      <button 
-                        onClick={handleCreateFile}
-                        className="p-1 text-slate-600 hover:text-slate-300 rounded-md hover:bg-white/5 transition cursor-pointer"
-                        title="Tambah Berkas Baru"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                      <button 
-                        onClick={() => setShowExplorer(false)}
-                        className="p-1 text-slate-600 hover:text-slate-300 rounded-md hover:bg-white/5 transition cursor-pointer ml-0.5"
-                        title="Sembunyikan Explorer"
-                      >
-                        <ChevronLeft className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* File Tree List matching desain.png */}
-                  <div className="flex-1 overflow-y-auto py-2 px-2">
-                    <div className="space-y-1">
-                      {Object.keys(files).length === 0 ? (
-                        <div className="text-[10.5px] text-slate-500/80 px-4 py-8 text-center italic leading-relaxed border border-dashed border-slate-300 dark:border-slate-800 rounded-xl m-2 bg-slate-100/30 dark:bg-slate-950/20">
-                          Belum ada file terbuka.<br/>Buka file .ino, .c, .h, .cpp, .py, atau .hex untuk memulai.
-                        </div>
-                      ) : (
-                        <>
-                          <div className={`text-[10px] font-bold px-2 py-1.5 tracking-wide uppercase flex items-center justify-between group/folder ${themeMode === 'light' ? 'text-slate-700' : 'text-slate-500'}`}>
-                            <div className="flex items-center gap-1">
-                              <ChevronRight className="w-3 h-3 rotate-90" />
-                              <span>{projectName || 'PROYEK'}</span>
-                            </div>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleCloseFolder();
-                              }}
-                              className={`text-[9px] px-1.5 py-0.5 rounded cursor-pointer font-sans font-semibold tracking-normal normal-case transition ${themeMode === 'light' ? 'text-slate-800 hover:text-slate-900 bg-slate-200 hover:bg-slate-300' : 'text-slate-200 hover:text-white bg-white/5 hover:bg-white/10'}`}
-                              title="Tutup Folder Proyek"
-                            >
-                              Tutup Folder
-                            </button>
-                          </div>
-                          {/* Dynamic Folder & Root File Tree */}
-                          {(() => {
-                            const foldersMap: { [folder: string]: string[] } = {};
-                            const rootFiles: string[] = [];
-
-                            Object.keys(files).filter(f => board !== 'BBC micro:bit' || f.endsWith('.py')).forEach(f => {
-                              if (f.includes('/')) {
-                                const folderName = f.substring(0, f.indexOf('/'));
-                                if (!foldersMap[folderName]) foldersMap[folderName] = [];
-                                foldersMap[folderName].push(f);
-                              } else {
-                                rootFiles.push(f);
-                              }
-                            });
-
-                            return (
-                              <>
-                                {Object.entries(foldersMap).map(([folderName, folderFiles]) => {
-                                  const folderIconColor = folderName === 'firmware' ? 'text-blue-400' : folderName === 'python' ? 'text-yellow-500' : 'text-indigo-400';
-                                  return (
-                                    <div key={folderName} className="pl-3">
-                                      <div className="text-xs text-slate-400 font-medium py-1 flex items-center gap-1.5 cursor-pointer">
-                                        <ChevronRight className="w-3 h-3 rotate-90" />
-                                        <Folder className={`w-3.5 h-3.5 ${folderIconColor}`} />
-                                        <span>{folderName}</span>
-                                      </div>
-                                      <div className="pl-5 space-y-0.5">
-                                        {folderFiles.map(filename => {
-                                          const isActive = filename === activeFile;
-                                          const isUnsaved = files[filename] !== savedFiles[filename];
-                                          const ext = filename.split('.').pop()?.toLowerCase();
-                                          const iconColor = ext === 'ino' ? 'text-emerald-500' : (ext === 'c' || ext === 'h' || ext === 'cpp' || ext === 'hpp') ? 'text-sky-400' : ext === 'py' ? 'text-yellow-500' : 'text-slate-400';
-                                          return (
-                                            <div 
-                                              key={filename}
-                                              onClick={() => handleFileSelect(filename)}
-                                              className={`group/file flex items-center gap-2 px-2 py-1 rounded-lg text-xs font-mono cursor-pointer transition relative ${isActive ? (themeMode === 'light' ? 'text-indigo-700 font-semibold bg-indigo-50 border border-indigo-200' : 'text-indigo-300 font-semibold') : (themeMode === 'light' ? 'text-slate-700 hover:text-slate-900 hover:bg-black/5' : 'text-slate-500 hover:text-slate-300 hover:bg-white/5')}`}
-                                              style={isActive ? {background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.2)'} : {}}
-                                            >
-                                              {ext === 'py' ? (
-                                                <PythonLogo className="w-3.5 h-3.5 flex-shrink-0" />
-                                              ) : ext === 'ino' ? (
-                                                <ArduinoLogo className="w-3.5 h-3.5 flex-shrink-0" />
-                                              ) : (
-                                                <FileIcon className={`w-3 h-3 ${iconColor} flex-shrink-0`} />
-                                              )}
-                                              <span className="flex-1 truncate mr-4">{filename.split('/').pop()}</span>
-                                              {isUnsaved && <span className="w-1.5 h-1.5 bg-amber-400 rounded-full flex-shrink-0" title="Belum disimpan" />}
-                                              <button
-                                                onClick={(e) => {
-                                                  e.stopPropagation();
-                                                  handleCloseFile(filename);
-                                                }}
-                                                className="opacity-0 group-hover/file:opacity-100 text-slate-400 hover:text-rose-500 p-0.5 rounded transition cursor-pointer absolute right-1.5 flex items-center justify-center bg-white/5 dark:bg-black/10 hover:bg-rose-500/10"
-                                                title="Tutup Berkas"
-                                              >
-                                                <X className="w-2.5 h-2.5" />
-                                              </button>
-                                            </div>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-
-                                {/* Root level files */}
-                                <div className="pl-6 space-y-0.5">
-                                  {rootFiles.map(filename => {
-                                    const isActive = filename === activeFile;
-                                    const isUnsaved = files[filename] !== savedFiles[filename];
-                                    const ext = filename.split('.').pop()?.toLowerCase();
-                                    const iconColor = ext === 'ino' ? 'text-emerald-500' : (ext === 'c' || ext === 'h' || ext === 'cpp' || ext === 'hpp') ? 'text-sky-400' : ext === 'py' ? 'text-yellow-500' : 'text-slate-400';
-                                    return (
-                                      <div 
-                                        key={filename}
-                                        onClick={() => handleFileSelect(filename)}
-                                        className={`group/file flex items-center gap-2 px-2 py-1 rounded-lg text-xs font-mono cursor-pointer transition relative ${isActive ? (themeMode === 'light' ? 'text-indigo-700 bg-indigo-100 border border-indigo-300 font-semibold' : 'text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 font-semibold') : (themeMode === 'light' ? 'text-slate-700 hover:text-slate-900 hover:bg-black/5' : 'text-slate-500 hover:text-slate-300 hover:bg-white/5')}`}
-                                      >
-                                        {ext === 'py' ? (
-                                          <PythonLogo className="w-3.5 h-3.5 flex-shrink-0" />
-                                        ) : ext === 'ino' ? (
-                                          <ArduinoLogo className="w-3.5 h-3.5 flex-shrink-0" />
-                                        ) : (
-                                          <FileIcon className={`w-3 h-3 ${iconColor} flex-shrink-0`} />
-                                        )}
-                                        <span className="flex-1 truncate mr-4">{filename}</span>
-                                        {isUnsaved && <span className="w-1.5 h-1.5 bg-amber-400 rounded-full flex-shrink-0" title="Belum disimpan" />}
-                                        <button
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleCloseFile(filename);
-                                          }}
-                                          className="opacity-0 group-hover/file:opacity-100 text-slate-400 hover:text-rose-500 p-0.5 rounded transition cursor-pointer absolute right-1.5 flex items-center justify-center bg-white/5 dark:bg-black/10 hover:bg-rose-500/10"
-                                          title="Tutup Berkas"
-                                        >
-                                          <X className="w-2.5 h-2.5" />
-                                        </button>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </>
-                            );
-                          })()}
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-
-                </div>
+                <ExplorerPanel
+                  files={files}
+                  activeFile={activeFile}
+                  savedFiles={savedFiles}
+                  projectName={projectName}
+                  board={board}
+                  themeMode={themeMode}
+                  isMobile={isMobile}
+                  onSelectFile={(filename) => {
+                    handleFileSelect(filename);
+                    if (isMobile) setMobileProjectFiles(false);
+                  }}
+                  onCreateFile={handleCreateFile}
+                  onOpenFile={handleNativeOpenFile}
+                  onOpenFolder={handleNativeOpenFolder}
+                  onCloseFile={handleCloseFile}
+                  onRenameFile={handleRenameFile}
+                  onCloseFolder={handleCloseFolder}
+                  onHideExplorer={() => (isMobile ? setMobileProjectFiles(false) : setShowExplorer(false))}
+                />
               )}
 
               {/* CENTRAL WORKSPACE & TELEMETRY */}
@@ -10733,7 +10634,20 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       onClick={() => { setUiMode('pro'); setWorkspaceMode(view); setIsBlocklyCollapsed(false); setIsEditorCollapsed(false); }}>
                       {view === 'blockly' ? 'Blok' : view === 'code' ? 'Kode' : 'Keduanya'}
                     </button>)}
-                  </> : <span className="text-xs font-semibold">Tampilan proyek</span>}
+                  </> : <>
+                    {!showExplorer && (
+                      <button
+                        type="button"
+                        onClick={() => setShowExplorer(true)}
+                        className="lab-control rounded-lg px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        title="Tampilkan Panel Berkas Proyek"
+                      >
+                        <FolderOpen className="w-3.5 h-3.5 text-sky-500" />
+                        <span>Berkas</span>
+                      </button>
+                    )}
+                    <span className="text-xs font-semibold">Tampilan proyek</span>
+                  </>}
                   {(board === 'BBC micro:bit' ? ['.py'] : ['.ino', '.py']).map(extension => (
                     <button key={extension} type="button"
                       aria-pressed={uiMode === 'pro' && workspaceMode === 'split' && activeFile.endsWith(extension) && !isBlocklyCollapsed && !isEditorCollapsed}
@@ -10800,28 +10714,47 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                         <p className="mb-6 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                           Buat berkas, buka folder proyek, atau lanjutkan pekerjaan yang sudah tersimpan.
                         </p>
-                        <div className="flex flex-col sm:flex-row gap-4">
+                        <div className="flex flex-col sm:flex-row gap-3">
                           <button
-                            onClick={handleNativeOpenFile}
-                            className="flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-semibold text-sm transition-all shadow-[0_4px_14px_0_rgb(0,0,0,0.1)] dark:shadow-indigo-500/20 hover:-translate-y-0.5"
+                            onClick={handleCreateFile}
+                            className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm transition shadow-sm cursor-pointer"
                           >
-                            <FolderOpen className="w-4 h-4" />
-                            <span>Buka Berkas</span>
+                            <Plus className="w-4 h-4" />
+                            <span>Buat Berkas Baru</span>
                           </button>
                           <button
                             onClick={handleNativeOpenFolder}
-                            className="flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-semibold text-sm transition-all shadow-sm hover:-translate-y-0.5"
+                            className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold text-sm transition shadow-xs cursor-pointer"
                           >
-                            <Folder className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+                            <Folder className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                             <span>Buka Folder</span>
                           </button>
                           <button
-                            onClick={handleCreateFile}
-                            className="flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-semibold text-sm transition-all shadow-sm hover:-translate-y-0.5"
+                            onClick={handleNativeOpenFile}
+                            className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold text-sm transition shadow-xs cursor-pointer"
                           >
-                            <Plus className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
-                            <span>Buat Berkas Baru</span>
+                            <FolderOpen className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                            <span>Buka Berkas</span>
                           </button>
+                        </div>
+
+                        {/* Quick-start starter templates right inside Project empty state */}
+                        <div className="mt-6 w-full max-w-lg">
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
+                            Atau mulai cepat dari template
+                          </div>
+                          <div className="flex flex-wrap items-center justify-center gap-2">
+                            {BASE_PROJECTS_LIST.slice(0, 3).map((tpl) => (
+                              <button
+                                key={tpl.name}
+                                type="button"
+                                onClick={() => handleOpenTemplate(tpl.name, 'ide')}
+                                className="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200/90 dark:border-slate-700 bg-white/85 dark:bg-slate-800/80 hover:border-sky-400 hover:text-sky-700 dark:hover:text-sky-300 text-slate-700 dark:text-slate-300 transition cursor-pointer"
+                              >
+                                {tpl.name} <span className="opacity-60">· {tpl.board}</span>
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       </div>
                     ) : (
@@ -12248,25 +12181,32 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
                   {/* Virtual Simulator Serial / Output Console */}
                   {simShowConsole && (
-                    <div className={`h-36 flex-shrink-0 rounded-2xl border p-3 flex flex-col font-mono text-xs overflow-hidden ${themeMode === 'light' ? 'bg-white border-slate-200 text-slate-800' : 'bg-[#07080d] border-slate-800 text-slate-200'}`}>
-                      <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-white/10 select-none">
+                    <div className={`h-36 flex-shrink-0 rounded-2xl border p-3 flex flex-col font-mono text-xs overflow-hidden ${themeMode === 'light' ? 'bg-white border-slate-200 text-slate-800 shadow-xs' : 'bg-[#07080d] border-slate-800 text-slate-200'}`}>
+                      <div className={`flex items-center justify-between pb-1.5 mb-1.5 border-b select-none ${themeMode === 'light' ? 'border-slate-200/80' : 'border-white/10'}`}>
                         <div className="flex items-center gap-2">
-                          <TerminalIcon className="w-3.5 h-3.5 text-cyan-400" />
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
+                          <TerminalIcon className={`w-3.5 h-3.5 ${themeMode === 'light' ? 'text-sky-600' : 'text-cyan-400'}`} />
+                          <span className={`text-[10px] font-bold uppercase tracking-wider ${themeMode === 'light' ? 'text-slate-700' : 'text-cyan-400'}`}>
                             Virtual Simulator Serial &amp; Telemetry Log
                           </span>
-                          <span className="text-[10px] text-slate-500">({buildStatusText})</span>
+                          <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                            isRunning
+                              ? themeMode === 'light' ? 'bg-emerald-50 text-emerald-700' : 'bg-emerald-500/15 text-emerald-400'
+                              : themeMode === 'light' ? 'bg-slate-100 text-slate-500' : 'bg-slate-800 text-slate-400'
+                          }`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${isRunning ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                            {isRunning ? 'Running' : 'Idle'}
+                          </span>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => setTerminalLogs([])}
-                            className="text-[10px] text-slate-400 hover:text-white cursor-pointer px-1.5 py-0.5 rounded bg-white/5"
+                            className={`text-[10px] cursor-pointer px-2 py-0.5 rounded transition ${themeMode === 'light' ? 'text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200' : 'text-slate-400 hover:text-white bg-white/5 hover:bg-white/10'}`}
                           >
                             Bersihkan
                           </button>
                           <button
                             onClick={() => setSimShowConsole(false)}
-                            className="text-slate-400 hover:text-white cursor-pointer"
+                            className={`cursor-pointer ${themeMode === 'light' ? 'text-slate-400 hover:text-slate-700' : 'text-slate-400 hover:text-white'}`}
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -12275,7 +12215,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       <div className="flex-1 overflow-y-auto space-y-1 pr-1 text-[11px]">
                         {terminalLogs.length === 0 ? (
                           <p className="text-slate-500 italic text-[10px]">
-                            Klik &quot;Jalankan Simulasi&quot; untuk melihat output Serial.println() / print() dan telemetri virtual di sini...
+                            Klik &quot;Run&quot; untuk melihat output Serial.println() / print() dan telemetri virtual di sini...
                           </p>
                         ) : (
                           terminalLogs.map((log, i) => (
@@ -12283,12 +12223,12 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                               key={i}
                               className={`${
                                 log.type === 'error'
-                                  ? 'text-rose-400'
+                                  ? themeMode === 'light' ? 'text-rose-600' : 'text-rose-400'
                                   : log.type === 'success'
-                                  ? 'text-emerald-400'
+                                  ? themeMode === 'light' ? 'text-emerald-700' : 'text-emerald-400'
                                   : log.type === 'stdout'
-                                  ? 'text-cyan-300'
-                                  : 'text-slate-300'
+                                  ? themeMode === 'light' ? 'text-sky-700' : 'text-cyan-300'
+                                  : themeMode === 'light' ? 'text-slate-700' : 'text-slate-300'
                               } whitespace-pre-wrap font-mono`}
                             >
                               {log.text}
@@ -14702,8 +14642,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         </div>
       )}
 
-      {/* Kids Friendly Theme Visual Decorations */}
-      {themeMode === 'light' && (
+      {/* Kids Friendly Theme Visual Decorations — only on Home & Learning so IDE & Simulator controls stay unobstructed */}
+      {themeMode === 'light' && (currentTab === 'home' || currentTab === 'learning') && (
         <>
           <CloudFooter />
           <TwinklingStars />

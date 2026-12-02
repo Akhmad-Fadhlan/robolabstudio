@@ -269,16 +269,16 @@ export const getInstancePinId = (instanceId: string, basePin: string): string =>
 };
 
 const DEFAULT_COMPONENT_POSITIONS: { [key: string]: { x: number; y: number } } = {
-  board: { x: 85, y: 15 },
-  led: { x: 15, y: 420 },
-  servo: { x: 110, y: 420 },
-  ultrasonic: { x: 215, y: 420 },
-  pot: { x: 15, y: 530 },
-  button: { x: 120, y: 530 },
-  lcd: { x: 210, y: 530 },
-  motor: { x: 330, y: 420 },
-  dht11: { x: 15, y: 640 },
-  rfid: { x: 160, y: 640 }
+  board: { x: 95, y: 24 },
+  led: { x: 24, y: 345 },
+  pot: { x: 200, y: 345 },
+  button: { x: 375, y: 345 },
+  servo: { x: 24, y: 505 },
+  ultrasonic: { x: 200, y: 505 },
+  lcd: { x: 375, y: 505 },
+  motor: { x: 24, y: 650 },
+  dht11: { x: 200, y: 650 },
+  rfid: { x: 375, y: 650 }
 };
 
 export const isComponentPin = (pinId: string): boolean => {
@@ -679,6 +679,16 @@ export const Simulator: React.FC<SimulatorProps> = ({
 
     const autoWires: Wire[] = [];
 
+    // Distribute ground wires across available GND pins based on component X position to reduce wire crossing
+    const boardCenterX = (positions.board?.x ?? DEFAULT_COMPONENT_POSITIONS.board.x) + (isArduino ? 170 : 90);
+    const pickGndPin = (compId: string): string => {
+      if (!isArduino) return gndPin;
+      const base = getBaseComponentType(compId);
+      const pos = positions[compId] || positions[base] || DEFAULT_COMPONENT_POSITIONS[base] || { x: 200, y: 345 };
+      if (pos.y < (positions.board?.y ?? 24) + 120) return 'GND_T';
+      return pos.x + 50 >= boardCenterX ? 'GND_P' : 'GND_B';
+    };
+
     const leds = list.filter(id => wiringType(id) === 'led');
     const servos = list.filter(id => wiringType(id) === 'servo');
     const ultrasonics = list.filter(id => wiringType(id) === 'ultrasonic');
@@ -702,7 +712,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
       usedSignalPins.add(pin);
       const color = getComponentColor(id, '#ef4444');
       autoWires.push({ from: pin, to: getInstancePinId(id, 'LED_A'), color, bendPoints: [] });
-      autoWires.push({ from: gndPin, to: getInstancePinId(id, 'LED_K'), color: '#1e293b', bendPoints: [] });
+      autoWires.push({ from: pickGndPin(id), to: getInstancePinId(id, 'LED_K'), color: '#1e293b', bendPoints: [] });
     });
 
     // 2. Servos
@@ -719,7 +729,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
       const color = getComponentColor(id, '#3b82f6');
       autoWires.push({ from: pin, to: getInstancePinId(id, 'SERVO_SIG'), color, bendPoints: [] });
       autoWires.push({ from: vccPin, to: getInstancePinId(id, 'SERVO_VCC'), color: '#ef4444', bendPoints: [] });
-      autoWires.push({ from: gndPin, to: getInstancePinId(id, 'SERVO_GND'), color: '#1e293b', bendPoints: [] });
+      autoWires.push({ from: pickGndPin(id), to: getInstancePinId(id, 'SERVO_GND'), color: '#1e293b', bendPoints: [] });
     });
 
     // 3. HC-SR04
@@ -733,7 +743,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
       autoWires.push({ from: vccPin, to: getInstancePinId(id, 'SR04_VCC'), color: '#ef4444', bendPoints: [] });
       autoWires.push({ from: trig, to: getInstancePinId(id, 'SR04_TRIG'), color: '#10b981', bendPoints: [] });
       autoWires.push({ from: echo, to: getInstancePinId(id, 'SR04_ECHO'), color: '#f59e0b', bendPoints: [] });
-      autoWires.push({ from: gndPin, to: getInstancePinId(id, 'SR04_GND'), color: '#1e293b', bendPoints: [] });
+      autoWires.push({ from: pickGndPin(id), to: getInstancePinId(id, 'SR04_GND'), color: '#1e293b', bendPoints: [] });
     });
 
     // 4. Potentiometers
@@ -750,7 +760,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
       const color = getComponentColor(id, '#a78bfa');
       autoWires.push({ from: vccPin, to: getInstancePinId(id, 'POT_VCC'), color: '#ef4444', bendPoints: [] });
       autoWires.push({ from: pin, to: getInstancePinId(id, 'POT_SIG'), color, bendPoints: [] });
-      autoWires.push({ from: gndPin, to: getInstancePinId(id, 'POT_GND'), color: '#1e293b', bendPoints: [] });
+      autoWires.push({ from: pickGndPin(id), to: getInstancePinId(id, 'POT_GND'), color: '#1e293b', bendPoints: [] });
     });
 
     // 5. Buttons
@@ -766,7 +776,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
       usedSignalPins.add(pin);
       const color = getComponentColor(id, '#eab308');
       autoWires.push({ from: pin, to: getInstancePinId(id, 'BTN_SIG'), color, bendPoints: [] });
-      autoWires.push({ from: gndPin, to: getInstancePinId(id, 'BTN_GND'), color: '#1e293b', bendPoints: [] });
+      autoWires.push({ from: pickGndPin(id), to: getInstancePinId(id, 'BTN_GND'), color: '#1e293b', bendPoints: [] });
     });
 
     // 6. DHT
@@ -985,8 +995,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
         );
         const targetBase = targetCompId ? getBaseComponentType(targetCompId) : '';
         const isTopEntryComp = targetBase === 'servo' || targetBase === 'lcd';
-        const laneStep = 6;
-        const entryOffset = 14 + (wireIdx % 5) * 5;
+        const laneStep = 12;
+        const entryOffset = 18 + (wireIdx % 5) * 8;
         const eyEntry = snapToGrid(isTopEntryComp ? ey - entryOffset : ey + entryOffset, 5);
         const exEntry = ex;
 
@@ -1475,7 +1485,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   const routingGridCoords = useMemo(() => {
     const pts: Array<{ x: number; y: number }> = [];
     for (let y = 0; y <= 760; y += ROUTING_DOT_STEP) {
-      for (let x = -40; x <= 380; x += ROUTING_DOT_STEP) {
+      for (let x = -20; x <= 540; x += ROUTING_DOT_STEP) {
         pts.push({ x, y });
       }
     }
@@ -1507,7 +1517,34 @@ export const Simulator: React.FC<SimulatorProps> = ({
 
   const handleZoomIn  = () => setZoomLevel(z => Math.min(ZOOM_MAX, parseFloat((z + ZOOM_STEP).toFixed(1))));
   const handleZoomOut = () => setZoomLevel(z => Math.max(ZOOM_MIN, parseFloat((z - ZOOM_STEP).toFixed(1))));
-  const handleZoomReset = () => { setZoomLevel(1.0); setPanOffset({ x: 0, y: 0 }); };
+  const handleZoomReset = () => {
+    const bPos = positions.board ?? DEFAULT_COMPONENT_POSITIONS.board;
+    let minX = bPos.x;
+    let minY = bPos.y;
+    let maxX = bPos.x + 340;
+    let maxY = bPos.y + 250;
+
+    activeComponents.forEach((cid) => {
+      const base = getBaseComponentType(cid);
+      const p = positions[cid] || positions[base] || DEFAULT_COMPONENT_POSITIONS[base];
+      if (!p) return;
+      minX = Math.min(minX, p.x - 10);
+      minY = Math.min(minY, p.y - 10);
+      maxX = Math.max(maxX, p.x + 135);
+      maxY = Math.max(maxY, p.y + 125);
+    });
+
+    const contentW = Math.max(260, maxX - minX + 40);
+    const contentH = Math.max(300, maxY - minY + 60);
+    const fitZoom = Math.max(0.55, Math.min(1.15, Math.min(540 / contentW, 760 / contentH)));
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+    setZoomLevel(parseFloat(fitZoom.toFixed(2)));
+    setPanOffset({
+      x: Math.round(270 - centerX * fitZoom),
+      y: Math.round(390 - centerY * fitZoom),
+    });
+  };
 
   // Wheel zoom
   const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
@@ -1546,7 +1583,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   };
 
   const gndPins = [
-    'GND', 'GND_L', 'GND_R', 'GND_T', 'GND_B', 'PAD_GND', 'GND_M', 'G_M', 'GND_L2', 'GND_R2',
+    'GND', 'GND_L', 'GND_R', 'GND_T', 'GND_B', 'GND_P', 'PAD_GND', 'GND_M', 'G_M', 'GND_L2', 'GND_R2',
     ...(board === 'BBC micro:bit' ? Array.from({ length: 21 }, (_, i) => `G${i}`) : [])
   ];
 
@@ -2379,14 +2416,26 @@ export const Simulator: React.FC<SimulatorProps> = ({
       newId = `${prefix}_${idx}`;
     }
 
-    // Offset position for new instance
-    const count = activeComponents.filter(c => getBaseComponentType(c) === baseType).length;
-    const defaultPos = DEFAULT_COMPONENT_POSITIONS[baseType] || { x: 50, y: 420 };
-    const basePos = positions[baseType] || defaultPos;
-    const offset = count * 60;
-    const newPos = {
-      x: Math.min(basePos.x + offset, 440),
-      y: basePos.y + (basePos.x + offset > 440 ? 40 * Math.floor((basePos.x + offset) / 440) : 0)
+    // Collision-free smart placement so newly added components never overlap existing ones
+    const occupied = activeComponents.map((cid) => {
+      const b = getBaseComponentType(cid);
+      return positions[cid] || positions[b] || DEFAULT_COMPONENT_POSITIONS[b] || { x: 24, y: 345 };
+    });
+    const preferred = DEFAULT_COMPONENT_POSITIONS[baseType] || { x: 24, y: 345 };
+    const candidateSlots = [
+      preferred,
+      { x: 24, y: 345 }, { x: 200, y: 345 }, { x: 375, y: 345 },
+      { x: 24, y: 505 }, { x: 200, y: 505 }, { x: 375, y: 505 },
+      { x: 24, y: 650 }, { x: 200, y: 650 }, { x: 375, y: 650 },
+      { x: 24, y: 790 }, { x: 200, y: 790 }, { x: 375, y: 790 },
+    ];
+    const collides = (pt: { x: number; y: number }) =>
+      occupied.some((o) => Math.abs(o.x - pt.x) < 125 && Math.abs(o.y - pt.y) < 115);
+
+    const freeSlot = candidateSlots.find((slot) => !collides(slot));
+    const newPos = freeSlot ?? {
+      x: 24 + (activeComponents.length % 3) * 175,
+      y: 345 + Math.floor(activeComponents.length / 3) * 155,
     };
 
     setPositions(prev => ({
@@ -2593,7 +2642,9 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 ? isLight
                   ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                   : 'bg-[#141824] hover:bg-slate-800 border-slate-700/80 text-slate-100'
-                : 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white border-sky-400/50 shadow-sky-500/25'
+                : isLight
+                ? 'bg-sky-600 hover:bg-sky-700 text-white border-sky-600 shadow-sm'
+                : 'bg-sky-600 hover:bg-sky-500 text-white border-sky-500 shadow-sm'
             }`}
             title={isCircuitMenuOpen ? 'Sembunyikan Menu Rangkaian' : 'Tampilkan Menu Rangkaian'}
           >
@@ -2629,7 +2680,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
           <button
             onClick={handleZoomReset}
             className={`w-8 h-8 rounded-lg border font-bold text-[11px] flex items-center justify-center shadow-md transition hover:scale-105 leading-none cursor-pointer ${isLight ? 'bg-white hover:bg-sky-50 border-slate-200 text-sky-600' : 'bg-[#141824] hover:bg-sky-900/40 border-slate-700/80 text-sky-400'}`}
-            title="Reset Zoom & Pan"
+            title="Fit to View (Paskan seluruh rangkaian ke layar)"
           >⌂</button>
           <div className={`w-8 h-6 mt-1 rounded-md border text-[9.5px] font-bold flex items-center justify-center shadow-sm ${isLight ? 'bg-white/90 border-slate-200 text-slate-600' : 'bg-[#141824]/95 border-slate-700/80 text-slate-300'}`}>
             {Math.round(zoomLevel * 100)}%
@@ -2639,7 +2690,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
         <svg 
           ref={svgRef}
           className="w-full h-full block" 
-          viewBox="0 0 340 780"
+          viewBox="0 0 540 780"
           preserveAspectRatio="xMidYMid meet"
           onMouseMove={handleMouseMove}
           onClick={handleCanvasClick}
@@ -4298,15 +4349,19 @@ export const Simulator: React.FC<SimulatorProps> = ({
           };
 
           return (
-            <div className="simulator-component-popup absolute top-2 left-2 z-40 bg-slate-900/95 border border-slate-750 p-3 rounded-xl shadow-2xl w-48 text-white select-none animate-in fade-in zoom-in-95 duration-100">
-              <div className="flex justify-between items-center mb-2.5 pb-1.5 border-b border-slate-800">
-                <span className="text-[10px] font-bold text-sky-400 uppercase tracking-wider flex items-center gap-1.5">
+            <div className={`simulator-component-popup absolute bottom-3 left-3 z-40 p-3 rounded-xl shadow-xl w-52 select-none border transition-colors ${
+              isLight
+                ? 'bg-white/95 border-slate-200 text-slate-800 backdrop-blur-md'
+                : 'bg-slate-900/95 border-slate-700 text-white backdrop-blur-md'
+            }`}>
+              <div className={`flex justify-between items-center mb-2.5 pb-1.5 border-b ${isLight ? 'border-slate-200' : 'border-slate-800'}`}>
+                <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${isLight ? 'text-sky-700' : 'text-sky-400'}`}>
                   <span className="w-2.5 h-2.5 rounded-full inline-block shadow-sm" style={{ backgroundColor: compColor }} />
                   {getPopupTitle()}
                 </span>
                 <button 
                   onClick={() => setActivePopup(null)}
-                  className="text-[11px] hover:text-rose-400 text-slate-400 font-bold transition cursor-pointer select-none px-1"
+                  className={`text-[11px] hover:text-rose-500 font-bold transition cursor-pointer select-none px-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}
                 >
                   ✕
                 </button>
@@ -4409,20 +4464,35 @@ export const Simulator: React.FC<SimulatorProps> = ({
 
               {isButtonPopup && (() => {
                 const isPressed = activePopup === 'button' ? buttonPressed : (pressedButtons[activePopup] || false);
+                const setBtnState = (pressed: boolean) => {
+                  if (activePopup === 'button') setButtonPressed(pressed);
+                  else setPressedButtons(prev => ({ ...prev, [activePopup]: pressed }));
+                  const pinSig = getInstancePinId(activePopup, 'BTN_SIG');
+                  const btnPin = getConnectedMcuPin(pinSig);
+                  if (btnPin && onPinStateChange) {
+                    const numMatch = btnPin.id.match(/\d+/);
+                    const pinKey = numMatch ? numMatch[0] : btnPin.id;
+                    onPinStateChange(pinKey, pressed ? 'HIGH' : 'LOW');
+                    onPinStateChange(btnPin.id, pressed ? 'HIGH' : 'LOW');
+                  }
+                };
                 return (
                   <div className="space-y-2 mb-2.5">
                     <button
-                      onMouseDown={() => {
-                        if (activePopup === 'button') setButtonPressed(true);
-                        else setPressedButtons(prev => ({ ...prev, [activePopup]: true }));
-                      }}
-                      onMouseUp={() => {
-                        if (activePopup === 'button') setButtonPressed(false);
-                        else setPressedButtons(prev => ({ ...prev, [activePopup]: false }));
-                      }}
-                      className={`w-full py-1.5 rounded-lg text-[9px] font-bold transition shadow cursor-pointer ${isPressed ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700'}`}
+                      type="button"
+                      onPointerDown={() => setBtnState(true)}
+                      onPointerUp={() => setBtnState(false)}
+                      onPointerLeave={() => { if (isPressed) setBtnState(false); }}
+                      onPointerCancel={() => { if (isPressed) setBtnState(false); }}
+                      className={`w-full py-2 rounded-lg text-[10px] font-bold transition shadow-xs cursor-pointer ${
+                        isPressed
+                          ? 'bg-emerald-600 text-white'
+                          : isLight
+                          ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+                      }`}
                     >
-                      {isPressed ? '🔘 Sedang Ditekan' : '👆 Tekan Tombol'}
+                      {isPressed ? '🔘 Sedang Ditekan' : '👆 Tekan & Tahan Tombol'}
                     </button>
                   </div>
                 );

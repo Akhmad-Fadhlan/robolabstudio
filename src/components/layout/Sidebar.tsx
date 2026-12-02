@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Home, BookOpen, Monitor, FolderOpen, PlayCircle, Settings, HelpCircle } from 'lucide-react';
 import type { LangCode } from '../../i18n';
 import { t } from '../../i18n';
+import robolabMark from '../../assets/robolab-logo-only.png';
 
 interface SidebarProps {
   currentTab: string;
@@ -18,238 +19,35 @@ interface SidebarProps {
   themeColor?: 'red' | 'sky' | 'cyan' | 'emerald' | 'pink' | 'purple' | 'amber';
 }
 
-const THEME_PALETTES: Record<
-  NonNullable<SidebarProps['themeColor']>,
-  { primary: number; secondary: number; glow: string; lightBg: string }
-> = {
-  red: { primary: 0xef4444, secondary: 0xf97316, glow: 'rgba(239,68,68,0.45)', lightBg: '#fee2e2' },
-  sky: { primary: 0x0ea5e9, secondary: 0x38bdf8, glow: 'rgba(14,165,233,0.45)', lightBg: '#e0f2fe' },
-  cyan: { primary: 0x06b6d4, secondary: 0x22d3ee, glow: 'rgba(6,182,212,0.45)', lightBg: '#cffafe' },
-  emerald: { primary: 0x10b981, secondary: 0x34d399, glow: 'rgba(16,185,129,0.45)', lightBg: '#d1fae5' },
-  pink: { primary: 0xec4899, secondary: 0xf472b6, glow: 'rgba(236,72,153,0.45)', lightBg: '#fce7f3' },
-  purple: { primary: 0x8b5cf6, secondary: 0xa855f7, glow: 'rgba(139,92,246,0.45)', lightBg: '#ede9fe' },
-  amber: { primary: 0xf59e0b, secondary: 0xfbbf24, glow: 'rgba(245,158,11,0.45)', lightBg: '#fef3c7' },
-};
-
 /**
- * Interactive Three.js 3D Holographic Core & Orbital Ring Emblem for the Sidebar Header
+ * Lightweight, crisp brand emblem for the Sidebar Header (no continuous WebGL GPU overhead)
  */
 function SidebarThreeEmblem({
-  themeColor = 'sky',
+  themeColor: _themeColor = 'sky',
   isDark = false,
-  activeIndex = 0,
+  activeIndex: _activeIndex = 0,
 }: {
   themeColor: NonNullable<SidebarProps['themeColor']>;
   isDark: boolean;
   activeIndex: number;
 }) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(false);
-  const materialsRef = useRef<{
-    coreMat?: any;
-    ringMatA?: any;
-    ringMatB?: any;
-    keyLight?: any;
-  }>({});
-  const targetSpinRef = useRef(0);
-
-  // Boost spin impulse whenever active tab changes
-  useEffect(() => {
-    targetSpinRef.current += 1.6;
-  }, [activeIndex]);
-
-  // Update Three.js materials dynamically when themeColor or themeMode changes
-  useEffect(() => {
-    const palette = THEME_PALETTES[themeColor] || THEME_PALETTES.sky;
-    const mats = materialsRef.current;
-    if (mats.coreMat) {
-      mats.coreMat.color.setHex(palette.primary);
-      mats.coreMat.emissive.setHex(palette.primary);
-      mats.coreMat.emissiveIntensity = isDark ? 0.55 : 0.35;
-    }
-    if (mats.ringMatA) {
-      mats.ringMatA.color.setHex(palette.secondary);
-      mats.ringMatA.emissive.setHex(palette.secondary);
-    }
-    if (mats.ringMatB) {
-      mats.ringMatB.color.setHex(isDark ? 0xe2e8f0 : 0x334155);
-    }
-    if (mats.keyLight) {
-      mats.keyLight.color.setHex(palette.secondary);
-    }
-  }, [themeColor, isDark, ready]);
-
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    let cancelled = false;
-    let disposeFn: (() => void) | undefined;
-
-    void import('three')
-      .then((THREE) => {
-        if (cancelled || !host) return;
-        const palette = THEME_PALETTES[themeColor] || THEME_PALETTES.sky;
-
-        const renderer = new THREE.WebGLRenderer({
-          alpha: true,
-          antialias: true,
-          powerPreference: 'low-power',
-        });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-        renderer.setSize(48, 48, false);
-
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 20);
-        camera.position.set(0, 0, 4.4);
-
-        const ambient = new THREE.AmbientLight(0xffffff, 1.6);
-        const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
-        dirLight.position.set(3, 4, 5);
-        const keyLight = new THREE.PointLight(palette.secondary, 3.2, 12);
-        keyLight.position.set(-2.5, -2, 3);
-        scene.add(ambient, dirLight, keyLight);
-
-        const group = new THREE.Group();
-        scene.add(group);
-
-        // 1. Faceted Holographic Icosahedron Core
-        const coreGeo = new THREE.IcosahedronGeometry(0.78, 0);
-        const coreMat = new THREE.MeshStandardMaterial({
-          color: palette.primary,
-          emissive: palette.primary,
-          emissiveIntensity: isDark ? 0.55 : 0.35,
-          roughness: 0.18,
-          metalness: 0.72,
-          flatShading: true,
-        });
-        const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-        group.add(coreMesh);
-
-        // 2. Wireframe Outer Energy Cage
-        const cageGeo = new THREE.IcosahedronGeometry(0.96, 0);
-        const cageMat = new THREE.MeshBasicMaterial({
-          color: 0xffffff,
-          wireframe: true,
-          transparent: true,
-          opacity: isDark ? 0.28 : 0.38,
-        });
-        const cageMesh = new THREE.Mesh(cageGeo, cageMat);
-        group.add(cageMesh);
-
-        // 3. Outer Gyroscopic Orbital Ring A
-        const ringGeoA = new THREE.TorusGeometry(1.24, 0.055, 12, 42);
-        const ringMatA = new THREE.MeshStandardMaterial({
-          color: palette.secondary,
-          emissive: palette.secondary,
-          emissiveIntensity: 0.45,
-          roughness: 0.22,
-          metalness: 0.85,
-        });
-        const ringMeshA = new THREE.Mesh(ringGeoA, ringMatA);
-        ringMeshA.rotation.x = Math.PI * 0.35;
-        group.add(ringMeshA);
-
-        // 4. Inner Tilted Metallic Ring B
-        const ringGeoB = new THREE.TorusGeometry(1.08, 0.038, 10, 36);
-        const ringMatB = new THREE.MeshStandardMaterial({
-          color: isDark ? 0xe2e8f0 : 0x334155,
-          roughness: 0.25,
-          metalness: 0.9,
-        });
-        const ringMeshB = new THREE.Mesh(ringGeoB, ringMatB);
-        ringMeshB.rotation.y = Math.PI * 0.35;
-        group.add(ringMeshB);
-
-        materialsRef.current = { coreMat, ringMatA, ringMatB, keyLight };
-
-        let pointerX = 0;
-        let pointerY = 0;
-        const onPointerMove = (e: PointerEvent) => {
-          const rect = host.getBoundingClientRect();
-          if (!rect.width || !rect.height) return;
-          pointerX = ((e.clientX - (rect.left + rect.width / 2)) / 120);
-          pointerY = ((e.clientY - (rect.top + rect.height / 2)) / 120);
-        };
-        window.addEventListener('pointermove', onPointerMove, { passive: true });
-
-        let raf = 0;
-        let spinBoost = 0;
-        const animate = (time: number) => {
-          const tSec = time * 0.001;
-          spinBoost += (targetSpinRef.current - spinBoost) * 0.08;
-
-          coreMesh.rotation.y = tSec * 0.9 + spinBoost;
-          coreMesh.rotation.x = tSec * 0.55 + pointerY * 0.25;
-          cageMesh.rotation.y = -tSec * 0.45 - spinBoost * 0.5;
-          cageMesh.rotation.z = tSec * 0.35;
-
-          ringMeshA.rotation.z = tSec * 1.1 + spinBoost * 0.7;
-          ringMeshA.rotation.x = Math.PI * 0.34 + Math.sin(tSec * 1.3) * 0.22 + pointerY * 0.2;
-
-          ringMeshB.rotation.x = -tSec * 0.85;
-          ringMeshB.rotation.y = Math.PI * 0.34 + Math.cos(tSec * 1.1) * 0.25 + pointerX * 0.2;
-
-          group.position.y = Math.sin(tSec * 2.1) * 0.08;
-          renderer.render(scene, camera);
-          raf = requestAnimationFrame(animate);
-        };
-
-        host.innerHTML = '';
-        host.appendChild(renderer.domElement);
-        setReady(true);
-        raf = requestAnimationFrame(animate);
-
-        disposeFn = () => {
-          cancelAnimationFrame(raf);
-          window.removeEventListener('pointermove', onPointerMove);
-          coreGeo.dispose();
-          coreMat.dispose();
-          cageGeo.dispose();
-          cageMat.dispose();
-          ringGeoA.dispose();
-          ringMatA.dispose();
-          ringGeoB.dispose();
-          ringMatB.dispose();
-          renderer.dispose();
-          renderer.domElement.remove();
-        };
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-      disposeFn?.();
-    };
-  }, []);
-
   return (
     <div
-      className="relative w-11 h-11 2xl:w-12 2xl:h-12 rounded-2xl flex items-center justify-center overflow-hidden transition-transform duration-300 hover:scale-110 cursor-pointer group"
+      className="relative w-11 h-11 2xl:w-12 2xl:h-12 rounded-2xl flex items-center justify-center overflow-hidden transition-transform duration-200 hover:scale-105 cursor-pointer"
       style={{
         background: isDark
-          ? 'radial-gradient(circle at 30% 25%, rgba(var(--accent-rgb), 0.35), rgba(15, 23, 42, 0.92))'
-          : 'radial-gradient(circle at 30% 25%, rgba(var(--accent-rgb), 0.26), rgba(255, 255, 255, 0.96))',
-        border: '1.5px solid rgba(var(--accent-rgb), 0.5)',
+          ? 'linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98))'
+          : 'linear-gradient(145deg, #ffffff, #f0f9ff)',
+        border: isDark
+          ? '1px solid rgba(var(--accent-rgb), 0.35)'
+          : '1px solid rgba(var(--accent-rgb), 0.28)',
         boxShadow: isDark
-          ? '0 8px 22px -4px rgba(var(--accent-rgb), 0.45), inset 0 1px 2px rgba(255,255,255,0.25)'
-          : '0 8px 20px -4px rgba(var(--accent-rgb), 0.32), inset 0 1px 2px rgba(255,255,255,0.9)',
+          ? '0 4px 12px -2px rgba(0, 0, 0, 0.45)'
+          : '0 4px 12px -2px rgba(var(--accent-rgb), 0.16)',
       }}
-      title="RoboLab 3D Core Engine"
+      title="RoboLab Studio"
     >
-      {!ready && (
-        <img src="./icon-only.png" alt="RoboLab" className="w-6 h-6 object-contain" />
-      )}
-      <div
-        ref={hostRef}
-        className="absolute inset-0 flex items-center justify-center [&_canvas]:w-full [&_canvas]:h-full"
-      />
-      {/* Subtle 3D specular top rim reflection */}
-      <div
-        className="pointer-events-none absolute inset-x-1.5 top-0.5 h-2 rounded-full opacity-50"
-        style={{
-          background: 'linear-gradient(180deg, rgba(255,255,255,0.65), transparent)',
-        }}
-      />
+      <img src={robolabMark} alt="RoboLab Studio" className="w-7 h-7 object-contain" />
     </div>
   );
 }
