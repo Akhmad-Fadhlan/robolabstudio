@@ -4016,6 +4016,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   };
 
   const [robotEditor, setRobotEditor] = useState<'blocks' | 'table'>('blocks');
+  const [robotArenaFocus, setRobotArenaFocus] = useState<boolean>(false);
   const [simCodingWidth, setSimCodingWidth] = useState(() => {
     try {
       const saved = localStorage.getItem('robolab_sim_coding_width');
@@ -11723,6 +11724,23 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     className="lab-control flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold">
                     <Activity className="size-4" /> Robot
                   </button>
+                  {simulatorMode === 'robot' && (
+                    <button
+                      type="button"
+                      onClick={() => setRobotArenaFocus((v) => !v)}
+                      aria-pressed={robotArenaFocus}
+                      title={robotArenaFocus ? 'Tampilkan kembali panel Blok & Kode' : 'Perluas Arena 3D penuh agar gerakan robot terlihat maksimal'}
+                      className={`flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition cursor-pointer ${
+                        robotArenaFocus
+                          ? 'bg-sky-600 text-white border-sky-600'
+                          : themeMode === 'light'
+                          ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+                          : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
+                      }`}
+                    >
+                      {robotArenaFocus ? 'Tampilkan Blok' : 'Fokus Arena'}
+                    </button>
+                  )}
                 </div>
                 <div className="flex items-center gap-1 lg:hidden" aria-label="Navigasi panel simulator">
                   <button type="button" className="lab-control rounded-lg px-2 py-1 text-xs" onClick={() => document.getElementById('sim-coding-pane')?.scrollIntoView({ block: 'start' })}>Ke editor</button>
@@ -11869,13 +11887,79 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
               {/* Simulator workspace */}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto lg:flex-row lg:overflow-hidden">
-                {/* Simulator Blockly and code editor */}
-                  <div id="sim-coding-pane" className="sim-coding-pane flex min-w-0 shrink-0 flex-col gap-2"
-                    style={{ '--sim-coding-width': `${simCodingWidth}%` } as React.CSSProperties}>
-                    {simulatorMode === 'robot' && <div className="lab-surface flex shrink-0 gap-2 rounded-lg p-1.5" aria-label="Cara coding Robot Plan">
-                      <button type="button" className="lab-control rounded-lg px-3 py-2 text-xs" aria-pressed={robotEditor === 'blocks'} onClick={() => setRobotEditor('blocks')}>Blok</button>
-                      <button type="button" className="lab-control rounded-lg px-3 py-2 text-xs" aria-pressed={robotEditor === 'table'} onClick={() => setRobotEditor('table')}>Tabel</button>
-                    </div>}
+                {/* Simulator Blockly and code editor (collapsible in Robot Arena Focus mode) */}
+                  {!(simulatorMode === 'robot' && robotArenaFocus) && (
+                  <div
+                    id="sim-coding-pane"
+                    className={`sim-coding-pane flex min-w-0 shrink-0 flex-col gap-2 transition-opacity duration-200 ${
+                      simulatorMode === 'robot' && isRunning ? 'opacity-80 hover:opacity-100' : 'opacity-100'
+                    }`}
+                    style={{ '--sim-coding-width': `${simCodingWidth}%` } as React.CSSProperties}
+                  >
+                    {simulatorMode === 'robot' && (
+                      <div
+                        className={`flex shrink-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 ${
+                          themeMode === 'light'
+                            ? 'bg-white border-slate-200 text-slate-800'
+                            : 'bg-[#0c101a] border-slate-800 text-slate-100'
+                        }`}
+                        aria-label="Cara coding Robot Plan"
+                      >
+                        <div
+                          className={`inline-flex items-center p-0.5 rounded-lg border ${
+                            themeMode === 'light' ? 'bg-slate-100 border-slate-200' : 'bg-slate-950 border-slate-800'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={robotEditor === 'blocks'}
+                            onClick={() => setRobotEditor('blocks')}
+                            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                              robotEditor === 'blocks'
+                                ? themeMode === 'light'
+                                  ? 'bg-white text-slate-900 shadow-2xs'
+                                  : 'bg-slate-800 text-white'
+                                : 'opacity-65 hover:opacity-100'
+                            }`}
+                          >
+                            Blok Plan
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={robotEditor === 'table'}
+                            onClick={() => setRobotEditor('table')}
+                            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                              robotEditor === 'table'
+                                ? themeMode === 'light'
+                                  ? 'bg-white text-slate-900 shadow-2xs'
+                                  : 'bg-slate-800 text-white'
+                                : 'opacity-65 hover:opacity-100'
+                            }`}
+                          >
+                            Tabel
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {isRunning && activeRobotHighlight?.stepIndex !== null && activeRobotHighlight?.stepIndex !== undefined && (
+                            <span className="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-600 dark:text-sky-300 font-mono text-[11px] font-semibold">
+                              Step #{activeRobotHighlight.stepIndex}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setRobotArenaFocus(true)}
+                            className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                              themeMode === 'light'
+                                ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'
+                                : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300'
+                            }`}
+                            title="Sembunyikan panel blok sementara agar arena robot penuh"
+                          >
+                            Sembunyikan
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {/* Blockly Visual Editor (shown in 'blockly' or top half of 'split') */}
                       <div
                         className="panel-3d panel-blockly min-w-0 relative overflow-hidden glass-panel rounded-3xl border border-[var(--theme-border,rgba(186,230,253,0.9))] shadow-[0_10px_30px_var(--theme-active-shadow,rgba(59,130,246,0.08))]"
@@ -12094,9 +12178,12 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       </div>
                     )}
                   </div>
+                  )}
 
                 {/* RIGHT PANE: Hardware Circuit / 3D Robot Simulator + Collapsible Virtual Serial Console */}
-                <SimulatorDivider value={simCodingWidth} onChange={setSimCodingWidth} />
+                {!(simulatorMode === 'robot' && robotArenaFocus) && (
+                  <SimulatorDivider value={simCodingWidth} onChange={setSimCodingWidth} />
+                )}
                 <div id="sim-preview-pane" className="flex min-h-[480px] min-w-0 flex-1 flex-col gap-2 lg:min-h-0">
                   <div className={`flex-1 min-w-0 min-h-0 relative rounded-3xl overflow-hidden border shadow-[0_10px_30px_var(--theme-active-shadow,rgba(59,130,246,0.08))] ${themeMode === 'light' ? 'border-[var(--theme-border,rgba(186,230,253,0.9))] bg-white/95 backdrop-blur-md' : 'border-slate-800 bg-slate-950'}`}>
                     <Simulator

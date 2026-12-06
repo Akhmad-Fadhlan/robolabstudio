@@ -55,7 +55,7 @@ interface TrackPreset {
   id: string;
   name: string;
   pdfUrl?: string;
-  type: 'empty' | 'oval' | 'maze' | 'pro' | 'technowars' | 'krpy' | 'custom_pdf';
+  type: 'empty' | 'oval' | 'maze' | 'pro' | 'slalom' | 'championship' | 'custom_pdf';
   customCanvas?: HTMLCanvasElement;
 }
 
@@ -89,7 +89,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   const [camYaw, setCamYaw] = useState<number>(-0.32); // radians (3d_persp orbit)
   const [camPitch, setCamPitch] = useState<number>(0.78); // tilt (3d_persp)
   const [camZoom, setCamZoom] = useState<number>(1.0); // 2d_top & 3d_persp zoom
-  // IDLINEBOT-style Chase Cam & Robot Cam parameters (2.5x · 45° · 100°)
+  // Chase Cam & Robot Cam parameters (2.5x · 45° · 100°)
   const [chaseZoom, setChaseZoom] = useState<number>(2.5);
   const [chaseTiltDeg, setChaseTiltDeg] = useState<number>(45);
   const [chaseFovDeg, setChaseFovDeg] = useState<number>(100);
@@ -102,31 +102,31 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     { id: 'empty', name: 'Arena Kosong (Gambar Sendiri)', type: 'empty' },
     {
       id: 'oval',
-      name: 'Oval latihan',
+      name: 'Oval Latihan',
       type: 'oval',
       pdfUrl: '/tracks/track-basic-oval.pdf',
     },
     {
       id: 'maze',
-      name: 'Labirin perempatan',
+      name: 'Labirin Perempatan',
       type: 'maze',
       pdfUrl: '/tracks/track-perempatan-maze.pdf',
     },
     {
       id: 'pro',
-      name: 'Lintasan kompetisi',
+      name: 'Lintasan Kompetisi',
       type: 'pro',
       pdfUrl: '/tracks/track-lomba-pro.pdf',
     },
     {
-      id: 'technowars',
-      name: 'Ichibot Technowars Track',
-      type: 'technowars',
+      id: 'slalom',
+      name: 'Sirkuit Slalom Nasional',
+      type: 'slalom',
     },
     {
-      id: 'krpy',
-      name: 'Ichibot KRPY Championship',
-      type: 'krpy',
+      id: 'championship',
+      name: 'Sirkuit Kejuaraan Pro',
+      type: 'championship',
     },
   ]);
   const [selectedTrackId, setSelectedTrackId] = useState<string>('maze');
@@ -150,7 +150,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   const [rightTab, setRightTab] = useState<'gui' | 'plan' | 'pid' | 'hardware'>('gui');
   const [showRightPanel, setShowRightPanel] = useState<boolean>(true);
   const [showPdfModal, setShowPdfModal] = useState<boolean>(false);
-  const [robotChassisStyle, setRobotChassisStyle] = useState<'idlinebot' | 'ichibot' | 'classic'>('idlinebot');
+  const [robotChassisStyle, setRobotChassisStyle] = useState<'print_cobalt' | 'print_carbon' | 'print_arctic'>('print_cobalt');
   const [showTrail, setShowTrail] = useState<boolean>(true);
   const [freeMoveMode, setFreeMoveMode] = useState<boolean>(false);
   const [isGelengActive, setIsGelengActive] = useState<boolean>(false);
@@ -455,8 +455,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       ctx.moveTo(975, 500);
       ctx.lineTo(1095, 500);
       ctx.stroke();
-    } else if (currentTrack.type === 'technowars') {
-      // Ichibot Technowars Competition Track: Start bottom-left -> S-curve -> 90° acute turns -> inverse zone -> chicane -> Finish
+    } else if (currentTrack.type === 'slalom') {
+      // National Slalom Competition Track: Start bottom-left -> S-curve -> 90° acute turns -> inverse zone -> chicane -> Finish
       // Inverse black zone top-center
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(460, 80, 320, 210);
@@ -518,8 +518,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         ctx.lineTo(x2, y2);
         ctx.stroke();
       }
-    } else if (currentTrack.type === 'krpy') {
-      // Ichibot KRPY Championship Track: High-speed technical circuit with loops, acute turns & intersections
+    } else if (currentTrack.type === 'championship') {
+      // Pro Championship Track: High-speed technical circuit with loops, acute turns & intersections
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 20;
       ctx.beginPath();
@@ -537,7 +537,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       ctx.lineTo(1030, 165);
       ctx.stroke();
 
-      const krpyCrosses = [
+      const champCrosses = [
         [100, 480, 220, 480],
         [100, 290, 220, 290],
         [680, 105, 680, 215],
@@ -545,7 +545,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         [780, 560, 780, 680],
         [970, 380, 1090, 380],
       ];
-      for (const [x1, y1, x2, y2] of krpyCrosses) {
+      for (const [x1, y1, x2, y2] of champCrosses) {
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
@@ -564,7 +564,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   const handleSelectTrack = (id: string) => {
     setSelectedTrackId(id);
     setActiveCheckpoint(0);
-    if (id !== 'empty' && !['oval', 'maze', 'pro', 'technowars', 'krpy'].includes(id)) return;
+    if (id !== 'empty' && !['oval', 'maze', 'pro', 'slalom', 'championship'].includes(id)) return;
     setInitialHeadingDeg(-90);
     if (id === 'oval') {
       setStartPos({ x: 205, y: 645 });
@@ -599,7 +599,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         5: { x: 1035, y: 500, deg: 90, stepIndex: 4, saved: true },
       });
       resetRobotToStart(145, 660, -90);
-    } else if (id === 'technowars') {
+    } else if (id === 'slalom') {
       setStartPos({ x: 150, y: 670 });
       setFinishPos({ x: 1035, y: 165 });
       setCheckpoints({
@@ -611,7 +611,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         6: { x: 1035, y: 420, deg: -90, stepIndex: 5, saved: true },
       });
       resetRobotToStart(150, 670, -90);
-    } else if (id === 'krpy') {
+    } else if (id === 'championship') {
       setStartPos({ x: 160, y: 665 });
       setFinishPos({ x: 1030, y: 165 });
       setCheckpoints({
@@ -813,7 +813,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     }
   };
 
-  // Jump to or save a Checkpoint (ST, CP1..CP9) like Ichibot Simulator
+  // Jump to or save a Checkpoint (ST, CP1..CP6)
   const handleJumpToCheckpoint = useCallback(
     (cpId: number) => {
       if (isRunning) return;
@@ -1452,7 +1452,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             horizonY,
           };
         } else {
-          // IDLINEBOT-style 3D Chase Cam (default 2.5x · 45° · 100°)
+          // Competition 3D Chase Cam (default 2.5x · 45° · 100°)
           const hHeading = chaseFollowHeading ? sc.theta + chaseYawOffset : -Math.PI / 2 + chaseYawOffset;
           const hCos = Math.cos(hHeading);
           const hSin = Math.sin(hHeading);
@@ -1819,7 +1819,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           }
         };
 
-        // START zone (IDLINEBOT-style clean perpendicular start ticks + subtle pad)
+        // START zone (clean perpendicular start ticks + subtle pad)
         drawFloorPolygon(
           [
             [startPos.x - 32, startPos.y - 32],
@@ -1858,7 +1858,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           ctx.textAlign = 'start';
         }
 
-        // Checkpoints (IDLINEBOT-style perpendicular gray/sky tick bars flanking the track)
+        // Checkpoints (perpendicular gray/sky tick bars flanking the track)
         Object.entries(checkpoints).forEach(([cpKey, cp]) => {
           if (!cp.saved) return;
           const isCurrentCp = activeCheckpoint === Number(cpKey);
@@ -1869,7 +1869,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           ctx.strokeStyle = isCurrentCp ? '#0284c7' : isLight ? '#64748b' : '#94a3b8';
           ctx.lineWidth = isCurrentCp ? 3.5 : 2.5;
           ctx.lineCap = 'round';
-          // Two perpendicular tick bars flanking the line (just like IDLINEBOT!)
+          // Two perpendicular tick bars flanking the line
           drawPerspSegment(cp.x + px * 16, cp.y + py * 16, 0.5, cp.x + px * 40, cp.y + py * 40, 0.5);
           drawPerspSegment(cp.x - px * 16, cp.y - py * 16, 0.5, cp.x - px * 40, cp.y - py * 40, 0.5);
           ctx.restore();
@@ -2095,46 +2095,129 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       }
 
       // ============================================================================
-      // REALISTIC 3D LINE FOLLOWER ROBOT RENDERER (IDLINEBOT Blue PCB, Ichibot Pro, Classic)
+      // 3D-PRINTED CAD COMPETITION LINE FOLLOWER ROBOT RENDERER (RoboLab LF-Pro)
       // ============================================================================
-      const isIdlinebotStyle = robotChassisStyle === 'idlinebot';
-      const isIchibotStyle = robotChassisStyle === 'ichibot' || isIdlinebotStyle;
+      type Rgb = [number, number, number];
+      const shadeRgb = (rgb: Rgb, factor: number): string => {
+        const r = Math.max(0, Math.min(255, Math.round(rgb[0] * factor)));
+        const g = Math.max(0, Math.min(255, Math.round(rgb[1] * factor)));
+        const b = Math.max(0, Math.min(255, Math.round(rgb[2] * factor)));
+        return `rgb(${r},${g},${b})`;
+      };
 
+      const chassisPalette =
+        robotChassisStyle === 'print_carbon'
+          ? {
+              frame: [42, 52, 68] as Rgb,
+              frameAccent: [71, 85, 105] as Rgb,
+              frameStroke: '#94a3b8',
+              wing: [30, 41, 59] as Rgb,
+              wingStroke: '#64748b',
+              rim: '#94a3b8',
+              rimInner: '#475569',
+              ledOn: '#38bdf8',
+              ledHalo: 'rgba(56, 189, 248, 0.42)',
+              ledOff: '#0f172a',
+              ledRing: '#475569',
+              tag: 'ROBOLAB CF',
+            }
+          : robotChassisStyle === 'print_arctic'
+          ? {
+              frame: [226, 232, 240] as Rgb,
+              frameAccent: [148, 163, 184] as Rgb,
+              frameStroke: '#94a3b8',
+              wing: [203, 213, 225] as Rgb,
+              wingStroke: '#64748b',
+              rim: '#475569',
+              rimInner: '#1e293b',
+              ledOn: '#0284c7',
+              ledHalo: 'rgba(2, 132, 199, 0.38)',
+              ledOff: '#1e293b',
+              ledRing: '#64748b',
+              tag: 'ROBOLAB SLA',
+            }
+          : {
+              // Default: PLA+ Matte Cobalt Blue 3D-Printed Competition Chassis
+              frame: [37, 99, 235] as Rgb,
+              frameAccent: [96, 165, 250] as Rgb,
+              frameStroke: '#93c5fd',
+              wing: [29, 78, 216] as Rgb,
+              wingStroke: '#93c5fd',
+              rim: '#cbd5e1',
+              rimInner: '#64748b',
+              ledOn: '#22d3ee',
+              ledHalo: 'rgba(34, 211, 238, 0.44)',
+              ledOff: '#0f172a',
+              ledRing: '#38bdf8',
+              tag: 'ROBOLAB LF',
+            };
+
+      const cosT = Math.cos(s.theta);
+      const sinT = Math.sin(s.theta);
       const localToWorld = (lx: number, ly: number) => ({
-        wx: s.x + lx * rScale * Math.cos(s.theta) - ly * rScale * Math.sin(s.theta),
-        wy: s.y + lx * rScale * Math.sin(s.theta) + ly * rScale * Math.cos(s.theta),
+        wx: s.x + lx * rScale * cosT - ly * rScale * sinT,
+        wy: s.y + lx * rScale * sinT + ly * rScale * cosT,
       });
 
-      // Helper to render any 3D extruded polygon in robot local coordinates (lx, ly)
-      const drawExtrudedLocalPoly = (
+      const pointDepth = (wx: number, wy: number, wz: number): number => {
+        if (perspCam) {
+          return (wx - perspCam.cx) * perspCam.Fx + (wy - perspCam.cy) * perspCam.Fy + (wz - perspCam.cz) * perspCam.Fz;
+        }
+        const cx = wx - TRACK_W / 2;
+        const cy = wy - TRACK_H / 2;
+        const ry = cx * Math.sin(camYaw) + cy * Math.cos(camYaw);
+        return -ry - wz * 0.25;
+      };
+
+      // Directional studio light vector in world space
+      const sunX = -0.52;
+      const sunY = -0.44;
+
+      // Smooth Lambertian-shaded, depth-sorted 3D CAD extrusion helper (zero zebra stripes)
+      const drawCadExtrusion = (
         localPts: Array<[number, number]>,
         zBase: number,
         zTop: number,
-        topFill: string,
-        sideFillA: string,
-        sideFillB: string,
+        baseRgb: Rgb,
         strokeColor?: string,
-        strokeWidth = 1.2
+        strokeWidth = 0.9,
+        topBright = 1.06
       ) => {
         const worldPts = localPts.map(([lx, ly]) => localToWorld(lx, ly));
         const base2D = worldPts.map((p) => project3D(p.wx, p.wy, zBase * rScale));
         const top2D = worldPts.map((p) => project3D(p.wx, p.wy, zTop * rScale));
 
-        // Side faces
+        // Sort side faces back-to-front by camera depth
+        const faces: Array<{ i: number; next: number; depth: number; shade: number }> = [];
         for (let i = 0; i < localPts.length; i++) {
           const next = (i + 1) % localPts.length;
-          ctx.fillStyle = i % 2 === 0 ? sideFillA : sideFillB;
+          const midX = (worldPts[i].wx + worldPts[next].wx) * 0.5;
+          const midY = (worldPts[i].wy + worldPts[next].wy) * 0.5;
+          const midZ = ((zBase + zTop) * 0.5) * rScale;
+          const ex = worldPts[next].wx - worldPts[i].wx;
+          const ey = worldPts[next].wy - worldPts[i].wy;
+          const len = Math.hypot(ex, ey) || 1;
+          const nx = ey / len;
+          const ny = -ex / len;
+          const ndotl = Math.max(-1, Math.min(1, nx * sunX + ny * sunY));
+          const shade = 0.66 + (ndotl * 0.5 + 0.5) * 0.34;
+          faces.push({ i, next, depth: pointDepth(midX, midY, midZ), shade });
+        }
+        faces.sort((a, b) => b.depth - a.depth);
+
+        for (const f of faces) {
+          ctx.fillStyle = shadeRgb(baseRgb, f.shade);
           ctx.beginPath();
-          ctx.moveTo(base2D[i].sx, base2D[i].sy);
-          ctx.lineTo(base2D[next].sx, base2D[next].sy);
-          ctx.lineTo(top2D[next].sx, top2D[next].sy);
-          ctx.lineTo(top2D[i].sx, top2D[i].sy);
+          ctx.moveTo(base2D[f.i].sx, base2D[f.i].sy);
+          ctx.lineTo(base2D[f.next].sx, base2D[f.next].sy);
+          ctx.lineTo(top2D[f.next].sx, top2D[f.next].sy);
+          ctx.lineTo(top2D[f.i].sx, top2D[f.i].sy);
           ctx.closePath();
           ctx.fill();
         }
 
-        // Top face
-        ctx.fillStyle = topFill;
+        // Top CAD face
+        ctx.fillStyle = shadeRgb(baseRgb, topBright);
         ctx.beginPath();
         top2D.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
         ctx.closePath();
@@ -2144,7 +2227,161 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           ctx.lineWidth = strokeWidth;
           ctx.stroke();
         }
-        return { base2D, top2D };
+      };
+
+      // Helper: Draw a true 3D horizontal cylinder along robot local Y-axis (wheels, N20 motors, transducers)
+      const drawAxisYCylinder = (
+        cxLocal: number,
+        czLocal: number,
+        radius: number,
+        yA: number,
+        yB: number,
+        segments: number,
+        baseRgb: Rgb,
+        opts?: {
+          treadGrooves?: boolean;
+          rimCap?: boolean;
+          wheelAngle?: number;
+          rimColor?: string;
+          rimInnerColor?: string;
+        }
+      ) => {
+        const yMin = Math.min(yA, yB);
+        const yMax = Math.max(yA, yB);
+        const ringA: Array<{ sx: number; sy: number; wx: number; wy: number; wz: number }> = [];
+        const ringB: Array<{ sx: number; sy: number; wx: number; wy: number; wz: number }> = [];
+
+        for (let i = 0; i < segments; i++) {
+          const ang = (i / segments) * Math.PI * 2;
+          const lx = cxLocal + Math.cos(ang) * radius;
+          const wz = (czLocal + Math.sin(ang) * radius) * rScale;
+          const wA = localToWorld(lx, yMin);
+          const wB = localToWorld(lx, yMax);
+          const pA = project3D(wA.wx, wA.wy, wz);
+          const pB = project3D(wB.wx, wB.wy, wz);
+          ringA.push({ sx: pA.sx, sy: pA.sy, wx: wA.wx, wy: wA.wy, wz });
+          ringB.push({ sx: pB.sx, sy: pB.sy, wx: wB.wx, wy: wB.wy, wz });
+        }
+
+        const drawCap = (yPos: number, ring: typeof ringA, isOuter: boolean) => {
+          ctx.fillStyle = shadeRgb(baseRgb, isOuter ? 0.84 : 0.62);
+          ctx.beginPath();
+          ring.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+          ctx.lineWidth = 0.85;
+          ctx.stroke();
+
+          if (opts?.rimCap) {
+            const rimR = radius * 0.62;
+            const hubR = radius * 0.22;
+            const rot = opts.wheelAngle ?? 0;
+
+            // Machined alloy wheel rim disc
+            ctx.beginPath();
+            for (let i = 0; i < 16; i++) {
+              const a = (i / 16) * Math.PI * 2;
+              const wp = localToWorld(cxLocal + Math.cos(a) * rimR, yPos);
+              const pt = project3D(wp.wx, wp.wy, (czLocal + Math.sin(a) * rimR) * rScale);
+              if (i === 0) ctx.moveTo(pt.sx, pt.sy);
+              else ctx.lineTo(pt.sx, pt.sy);
+            }
+            ctx.closePath();
+            ctx.fillStyle = opts.rimInnerColor ?? '#334155';
+            ctx.fill();
+            ctx.strokeStyle = opts.rimColor ?? '#cbd5e1';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
+            // 5 rotating machined wheel spokes
+            const cWorld = localToWorld(cxLocal, yPos);
+            const cProj = project3D(cWorld.wx, cWorld.wy, czLocal * rScale);
+            ctx.strokeStyle = opts.rimColor ?? '#e2e8f0';
+            ctx.lineWidth = Math.max(1.4, 2.0 * Math.min(1.5, cProj.scale * 0.42));
+            ctx.lineCap = 'round';
+            for (let sp = 0; sp < 5; sp++) {
+              const a = rot + (sp / 5) * Math.PI * 2;
+              const tipW = localToWorld(cxLocal + Math.cos(a) * (rimR * 0.92), yPos);
+              const tipP = project3D(tipW.wx, tipW.wy, (czLocal + Math.sin(a) * (rimR * 0.92)) * rScale);
+              ctx.beginPath();
+              ctx.moveTo(cProj.sx, cProj.sy);
+              ctx.lineTo(tipP.sx, tipP.sy);
+              ctx.stroke();
+            }
+
+            // Center stainless steel M2 axle nut
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.arc(cProj.sx, cProj.sy, Math.max(1.8, hubR * cProj.scale * rScale * 0.85), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        };
+
+        const centerA = localToWorld(cxLocal, yMin);
+        const centerB = localToWorld(cxLocal, yMax);
+        const depthA = pointDepth(centerA.wx, centerA.wy, czLocal * rScale);
+        const depthB = pointDepth(centerB.wx, centerB.wy, czLocal * rScale);
+        const aIsFurther = depthA >= depthB;
+
+        // Draw far cap first
+        drawCap(aIsFurther ? yMin : yMax, aIsFurther ? ringA : ringB, aIsFurther ? yMin < 0 : yMax > 0);
+
+        // Sort cylindrical tread strips back-to-front
+        const strips: Array<{ i: number; next: number; depth: number; shade: number; midAng: number }> = [];
+        for (let i = 0; i < segments; i++) {
+          const next = (i + 1) % segments;
+          const midAng = ((i + 0.5) / segments) * Math.PI * 2;
+          const midX = (ringA[i].wx + ringB[next].wx) * 0.5;
+          const midY = (ringA[i].wy + ringB[next].wy) * 0.5;
+          const midZ = (ringA[i].wz + ringB[next].wz) * 0.5;
+          // Smooth cylindrical shading (bright rubber crown at top sin(ang)=+1, darker underside)
+          const topLight = Math.max(0, Math.sin(midAng));
+          const frontLight = Math.max(0, Math.cos(midAng)) * 0.22;
+          const specular = Math.pow(Math.max(0, Math.sin(midAng - 0.15)), 5) * 0.55;
+          const shade = 0.52 + topLight * 0.58 + frontLight + specular;
+          strips.push({ i, next, depth: pointDepth(midX, midY, midZ), shade, midAng });
+        }
+        strips.sort((a, b) => b.depth - a.depth);
+
+        for (const st of strips) {
+          ctx.fillStyle = shadeRgb(baseRgb, st.shade);
+          ctx.beginPath();
+          ctx.moveTo(ringA[st.i].sx, ringA[st.i].sy);
+          ctx.lineTo(ringA[st.next].sx, ringA[st.next].sy);
+          ctx.lineTo(ringB[st.next].sx, ringB[st.next].sy);
+          ctx.lineTo(ringB[st.i].sx, ringB[st.i].sy);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Animated radial rubber tread ribs around visible upper crown
+        if (opts?.treadGrooves) {
+          const rot = opts.wheelAngle ?? 0;
+          ctx.strokeStyle = 'rgba(2, 6, 23, 0.72)';
+          ctx.lineWidth = 1.25;
+          const treadCount = 14;
+          for (let t = 0; t < treadCount; t++) {
+            const a = ((rot + (t / treadCount) * Math.PI * 2) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+            if (Math.sin(a) < -0.15) continue; // underside hidden
+            const lx = cxLocal + Math.cos(a) * (radius + 0.15);
+            const wz = (czLocal + Math.sin(a) * (radius + 0.15)) * rScale;
+            const w1 = localToWorld(lx, yMin + 0.8);
+            const w2 = localToWorld(lx, yMax - 0.8);
+            const p1 = project3D(w1.wx, w1.wy, wz);
+            const p2 = project3D(w2.wx, w2.wy, wz);
+            ctx.beginPath();
+            ctx.moveTo(p1.sx, p1.sy);
+            ctx.lineTo(p2.sx, p2.sy);
+            ctx.stroke();
+          }
+        }
+
+        // Draw near cap last so spokes & hub are always sharp
+        drawCap(aIsFurther ? yMax : yMin, aIsFurther ? ringB : ringA, aIsFurther ? yMax > 0 : yMin < 0);
       };
 
       const sensorWingWidth =
@@ -2152,775 +2389,600 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           ? 18
           : hardwareConfig.sensorCount === 4
           ? 26
-          : Math.max(35, Math.min(46, 25 + hardwareConfig.sensorCount * 1.55));
+          : Math.max(34, Math.min(45, 24 + hardwareConfig.sensorCount * 1.5));
       const sSpan =
         hardwareConfig.sensorCount === 2
           ? 18
           : hardwareConfig.sensorCount === 4
-          ? 32
+          ? 30
           : (sensorWingWidth - 4.5) * 2;
 
-      if (isIchibotStyle) {
-        if (cameraMode === '2d_top') {
-          // ── HIGH-PRECISION CURVED BEZIER 2D TOP-DOWN ICHIBOT ULTIMATE 5 RENDERER ──
-          const fitScale = Math.min((cw - 60) / TRACK_W, (ch - 60) / TRACK_H) * camZoom;
-          const robotCenter = project3D(s.x, s.y, 0);
-          ctx.save();
-          ctx.translate(robotCenter.sx, robotCenter.sy);
-          ctx.rotate(s.theta);
-          ctx.scale(fitScale * rScale, fitScale * rScale);
+      if (cameraMode === '2d_top') {
+        // ── HIGH-PRECISION CAD 2D TOP-DOWN 3D-PRINTED LINE FOLLOWER RENDERER ──
+        const fitScale = Math.min((cw - 60) / TRACK_W, (ch - 60) / TRACK_H) * camZoom;
+        const robotCenter = project3D(s.x, s.y, 0);
+        ctx.save();
+        ctx.translate(robotCenter.sx, robotCenter.sy);
+        ctx.rotate(s.theta);
+        ctx.scale(fitScale * rScale, fitScale * rScale);
 
-          const sw = sensorWingWidth;
+        const sw = sensorWingWidth;
 
-          // 1. Soft Ambient Ground Drop Shadow
-          ctx.save();
-          ctx.shadowColor = 'rgba(2, 6, 23, 0.55)';
-          ctx.shadowBlur = 14;
-          ctx.shadowOffsetY = 3;
-          ctx.fillStyle = 'rgba(2, 6, 23, 0.32)';
-          ctx.beginPath();
-          ctx.moveTo(43.5, 0);
-          ctx.bezierCurveTo(43.5, -sw * 0.55, 36, -sw * 1.02, 23, -sw * 1.02);
-          ctx.lineTo(19, -sw * 0.85);
-          ctx.quadraticCurveTo(25, -14, 15, -12);
-          ctx.bezierCurveTo(10, -25, -4, -29, -24, -29);
-          ctx.bezierCurveTo(-33, -26, -37, -14, -37, 0);
-          ctx.bezierCurveTo(-37, 14, -33, 26, -24, 29);
-          ctx.bezierCurveTo(-4, 29, 10, 25, 15, 12);
-          ctx.quadraticCurveTo(25, 14, 19, sw * 0.85);
-          ctx.lineTo(23, sw * 1.02);
-          ctx.bezierCurveTo(36, sw * 1.02, 43.5, sw * 0.55, 43.5, 0);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-
-          // 2. Crimson-Red Competition Rear Wheels + Silver Machined Aluminum Hubs + Brass N20 Gearboxes
-          for (const side of [-1, 1]) {
-            const ySign = side;
-            // Brass N20 Gearbox & Silver Motor Bracket
-            ctx.fillStyle = '#eab308';
-            ctx.strokeStyle = '#a16207';
-            ctx.lineWidth = 0.8;
-            ctx.beginPath();
-            ctx.roundRect(-21.5, ySign > 0 ? 11.5 : -19.5, 17, 8, 1.5);
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.fillStyle = '#cbd5e1';
-            ctx.strokeStyle = '#64748b';
-            ctx.beginPath();
-            ctx.roundRect(-18, ySign > 0 ? 17.5 : -21.5, 11, 4, 1);
-            ctx.fill();
-            ctx.stroke();
-
-            // Competition Rubber Tire with Rounded Shoulders
-            const tireY = ySign > 0 ? 20.5 : -32;
-            const tireGrad = ctx.createLinearGradient(-25, tireY, 4, tireY + 11.5);
-            if (isIdlinebotStyle) {
-              tireGrad.addColorStop(0, '#0f172a');
-              tireGrad.addColorStop(0.5, '#334155');
-              tireGrad.addColorStop(1, '#0f172a');
-            } else {
-              tireGrad.addColorStop(0, '#991b1b');
-              tireGrad.addColorStop(0.5, '#ef4444');
-              tireGrad.addColorStop(1, '#7f1d1d');
-            }
-            ctx.fillStyle = tireGrad;
-            ctx.strokeStyle = isIdlinebotStyle ? '#64748b' : '#fca5a5';
-            ctx.lineWidth = 0.9;
-            ctx.beginPath();
-            ctx.roundRect(-25, tireY, 29, 11.5, 3.2);
-            ctx.fill();
-            ctx.stroke();
-
-            // Silver Machined Outer Wheel Rim Cap
-            ctx.fillStyle = '#e2e8f0';
-            ctx.strokeStyle = '#475569';
-            ctx.lineWidth = 0.7;
-            ctx.beginPath();
-            ctx.roundRect(-21, ySign > 0 ? 29.2 : -31.7, 21, 2.4, 1);
-            ctx.fill();
-            ctx.stroke();
-
-            // Animated Tire Tread Grooves
-            ctx.strokeStyle = isIdlinebotStyle ? 'rgba(2, 6, 23, 0.85)' : 'rgba(69, 10, 10, 0.78)';
-            ctx.lineWidth = 1.3;
-            const treadPhase = ((s.wheelAngle * 5.5) % 5.5 + 5.5) % 5.5;
-            for (let tx = -22 + treadPhase; tx <= 1.5; tx += 5.5) {
-              ctx.beginPath();
-              ctx.moveTo(tx, tireY + 1.2);
-              ctx.lineTo(tx - 1.2, tireY + 10.3);
-              ctx.stroke();
-            }
-          }
-
-          // 3. Smooth Curved Competition PCB Main Chassis (IDLINEBOT Blue PCB / Ichibot Matte Black)
-          const pcbGrad = ctx.createLinearGradient(-36, -26, 28, 26);
-          if (isIdlinebotStyle) {
-            pcbGrad.addColorStop(0, '#1d4ed8');
-            pcbGrad.addColorStop(0.5, '#2563eb');
-            pcbGrad.addColorStop(1, '#1e40af');
-          } else {
-            pcbGrad.addColorStop(0, '#090d16');
-            pcbGrad.addColorStop(0.5, '#151c2c');
-            pcbGrad.addColorStop(1, '#0b101b');
-          }
-          ctx.fillStyle = pcbGrad;
-          ctx.strokeStyle = isIdlinebotStyle ? '#93c5fd' : '#e2e8f0';
-          ctx.lineWidth = 1.35;
-
-          ctx.beginPath();
-          ctx.moveTo(27, -7.2);
-          ctx.lineTo(27, 7.2);
-          // Neck curving smoothly into right tactile button wing
-          ctx.bezierCurveTo(21, 7.8, 17, 10.5, 13.5, 17.5);
-          ctx.bezierCurveTo(10.5, 23.5, 6.5, 26.2, 0, 26.2);
-          ctx.bezierCurveTo(-3.5, 26.2, -4.5, 21.5, -5.5, 19.6);
-          // Right wheel bay cutout
-          ctx.lineTo(-23.5, 19.6);
-          // Rear right bumper lobe
-          ctx.bezierCurveTo(-25, 24.8, -28.5, 25.5, -31.5, 21.5);
-          // Smooth curved rear tail bridge
-          ctx.bezierCurveTo(-35.5, 15, -36.8, 7.5, -36.8, 0);
-          ctx.bezierCurveTo(-36.8, -7.5, -35.5, -15, -31.5, -21.5);
-          // Rear left bumper lobe
-          ctx.bezierCurveTo(-28.5, -25.5, -25, -24.8, -23.5, -19.6);
-          // Left wheel bay cutout
-          ctx.lineTo(-5.5, -19.6);
-          ctx.bezierCurveTo(-4.5, -21.5, -3.5, -26.2, 0, -26.2);
-          // Left tactile button wing curving back to neck
-          ctx.bezierCurveTo(6.5, -26.2, 10.5, -23.5, 13.5, -17.5);
-          ctx.bezierCurveTo(17, -10.5, 21, -7.8, 27, -7.2);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // Inner cyan/silver PCB silkscreen accent contour
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
-
-          // 4. Sweeping Crescent Front Sensor Wing with Signature Hook Tips
-          const wingGrad = ctx.createLinearGradient(20, -sw, 44, sw);
-          if (isIdlinebotStyle) {
-            wingGrad.addColorStop(0, '#1e40af');
-            wingGrad.addColorStop(0.5, '#2563eb');
-            wingGrad.addColorStop(1, '#1e3a8a');
-          } else {
-            wingGrad.addColorStop(0, '#0a0e18');
-            wingGrad.addColorStop(0.5, '#172033');
-            wingGrad.addColorStop(1, '#0a0e18');
-          }
-          ctx.fillStyle = wingGrad;
-          ctx.strokeStyle = isIdlinebotStyle ? '#bfdbfe' : '#f8fafc';
-          ctx.lineWidth = 1.35;
-
-          ctx.beginPath();
-          // Front curved nose tip
-          ctx.moveTo(43.8, 0);
-          ctx.bezierCurveTo(43.8, -sw * 0.44, 39.2, -sw * 0.88, 30.5, -sw * 1.02);
-          // Left hook tip
-          ctx.bezierCurveTo(25.5, -sw * 1.06, 20.5, -sw * 0.98, 19.5, -sw * 0.86);
-          ctx.bezierCurveTo(19.2, -sw * 0.78, 23.5, -sw * 0.76, 26.2, -sw * 0.72);
-          // Inner crescent curve back to neck
-          ctx.bezierCurveTo(29.5, -sw * 0.45, 29.2, -12, 24.5, -7.2);
-          ctx.lineTo(24.5, 7.2);
-          ctx.bezierCurveTo(29.2, 12, 29.5, sw * 0.45, 26.2, sw * 0.72);
-          // Right hook tip
-          ctx.bezierCurveTo(23.5, sw * 0.76, 19.2, sw * 0.78, 19.5, sw * 0.86);
-          ctx.bezierCurveTo(20.5, sw * 0.98, 25.5, sw * 1.06, 30.5, sw * 1.02);
-          ctx.bezierCurveTo(39.2, sw * 0.88, 43.8, sw * 0.44, 43.8, 0);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // 5. Metallic M3 Mounting Standoffs / Screws with Phillips Cross
-          const screws: Array<[number, number]> = [
-            [27.5, -6.5],
-            [27.5, 6.5],
-            [33, -sw * 0.72],
-            [33, sw * 0.72],
-            [-27, -14],
-            [-27, 14],
-          ];
-          for (const [sx, sy] of screws) {
-            ctx.fillStyle = '#e2e8f0';
-            ctx.strokeStyle = '#475569';
-            ctx.lineWidth = 0.6;
-            ctx.beginPath();
-            ctx.arc(sx, sy, 1.85, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.strokeStyle = '#64748b';
-            ctx.lineWidth = 0.45;
-            ctx.beginPath();
-            ctx.moveTo(sx - 1, sy);
-            ctx.lineTo(sx + 1, sy);
-            ctx.moveTo(sx, sy - 1);
-            ctx.lineTo(sx, sy + 1);
-            ctx.stroke();
-          }
-
-          // 6. White ICHIBOT DRIVER HUB Bar + 4-Color Ribbon Wires to Left & Right Motors
-          const ribbonColors = ['#eab308', '#f97316', '#ef4444', '#3b82f6'];
-          for (const side of [-1, 1]) {
-            ribbonColors.forEach((col, wIdx) => {
-              ctx.strokeStyle = col;
-              ctx.lineWidth = 1.15;
-              ctx.beginPath();
-              ctx.moveTo(-12.5 - wIdx * 0.9, side * (12.2 + wIdx * 0.4));
-              ctx.quadraticCurveTo(
-                -18.5 - wIdx * 1.1,
-                side * (16.8 + wIdx * 0.5),
-                -14.5 - wIdx * 1.2,
-                side * 19.8
-              );
-              ctx.stroke();
-            });
-          }
-
-          ctx.fillStyle = '#f8fafc';
-          ctx.strokeStyle = '#64748b';
-          ctx.lineWidth = 0.9;
-          ctx.beginPath();
-          ctx.roundRect(-17.5, -13.5, 6.2, 27, 1.8);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.save();
-          ctx.rotate(-Math.PI / 2);
-          ctx.fillStyle = '#0f172a';
-          ctx.font = '900 3.1px monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('ICHIBOT HUB', 0, -14.4);
-          ctx.restore();
-
-          // 7. Central Blue-Bezel 128x64 OLED Display Module with Crisp Telemetry Text
-          ctx.fillStyle = '#1d4ed8';
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 0.95;
-          ctx.beginPath();
-          ctx.roundRect(-10.2, -10.8, 22.4, 21.6, 2.4);
-          ctx.fill();
-          ctx.stroke();
-
-          // Inner Black OLED Glass Screen
-          ctx.fillStyle = '#020617';
-          ctx.beginPath();
-          ctx.roundRect(-8.4, -9.4, 18.8, 18.8, 1.5);
-          ctx.fill();
-
-          // Readable OLED Screen Telemetry rotated upright along chassis
-          ctx.save();
-          ctx.rotate(-Math.PI / 2);
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#fde047';
-          ctx.font = '900 3.2px monospace';
-          ctx.fillText('ICHIBOT 5S', 0, -4.8);
-          ctx.fillStyle = '#38bdf8';
-          ctx.font = '800 2.9px monospace';
-          ctx.fillText(`P:${currentPlan?.planId ?? 1} IDX:${execStatus.stepIndex ?? chosenStep ?? 0}`, 0, 0.2);
-          ctx.fillStyle = isRunning ? '#4ade80' : '#94a3b8';
-          ctx.font = '800 2.7px monospace';
-          ctx.fillText(isRunning ? `${liveSpeeds.l}/${liveSpeeds.r}` : 'READY', 0, 4.8);
-          ctx.restore();
-
-          // 8. 6 Tactile Push Buttons on Left & Right Wings (UPL/OKL/DWNL green, UPR/OKR/DWNR red)
-          const btnPositions: Array<{ x: number; labelL: string; labelR: string }> = [
-            { x: 7.2, labelL: 'UPL', labelR: 'UPR' },
-            { x: 1.8, labelL: 'OKL', labelR: 'OKR' },
-            { x: -3.6, labelL: 'DWN', labelR: 'DWN' },
-          ];
-          for (const btn of btnPositions) {
-            // Silver SMD switch base Left
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(btn.x - 2.1, -20.1, 4.2, 4.2);
-            // Green Tactile Cap Left
-            ctx.fillStyle = '#10b981';
-            ctx.strokeStyle = '#ecfdf5';
-            ctx.lineWidth = 0.6;
-            ctx.beginPath();
-            ctx.arc(btn.x, -18, 1.8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
-            // Silver SMD switch base Right
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(btn.x - 2.1, 15.9, 4.2, 4.2);
-            // Red Tactile Cap Right
-            ctx.fillStyle = '#ef4444';
-            ctx.strokeStyle = '#fef2f2';
-            ctx.lineWidth = 0.6;
-            ctx.beginPath();
-            ctx.arc(btn.x, 18, 1.8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          }
-
-          // Rear Tail Bridge Glow Badge
-          ctx.fillStyle = '#38bdf8';
-          ctx.beginPath();
-          ctx.arc(-30.5, 0, 2.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#bae6fd';
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
-
-          ctx.restore();
-        } else {
-          // ── ICHIBOT ULTIMATE 5 3D EXTRUDED PERSPECTIVE RENDERER ──
-          const ichiShadow: Array<[number, number]> = [
-            [44, 0],
-            [38, -sensorWingWidth * 0.72],
-            [24, -sensorWingWidth],
-            [18, -sensorWingWidth * 0.92],
-            [16, -15],
-            [4, -27],
-            [-26, -32],
-            [-34, -18],
-            [-36, 0],
-            [-34, 18],
-            [-26, 32],
-            [4, 27],
-            [16, 15],
-            [18, sensorWingWidth * 0.92],
-            [24, sensorWingWidth],
-            [38, sensorWingWidth * 0.72],
-          ];
-          const shadow2D = ichiShadow.map(([lx, ly]) => {
-            const wp = localToWorld(lx, ly);
-            return project3D(wp.wx, wp.wy, 0.5);
-          });
-          ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
-          ctx.beginPath();
-          shadow2D.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy + 3) : ctx.lineTo(pt.sx, pt.sy + 3)));
-          ctx.closePath();
-          ctx.fill();
-
-          for (const side of [-1, 1]) {
-            const yInner = side * 20.5;
-            const yOuter = side * 31.5;
-
-            drawExtrudedLocalPoly(
-              [
-                [-3, side * 12],
-                [-3, yInner],
-                [-22, yInner],
-                [-22, side * 12],
-              ],
-              4,
-              13,
-              '#cbd5e1',
-              '#64748b',
-              '#94a3b8',
-              '#f8fafc',
-              0.9
-            );
-
-            drawExtrudedLocalPoly(
-              [
-                [4, yInner],
-                [4, yOuter],
-                [-25, yOuter],
-                [-25, yInner],
-              ],
-              1,
-              19.5,
-              isIdlinebotStyle ? '#1e293b' : '#dc2626',
-              isIdlinebotStyle ? '#0f172a' : '#991b1b',
-              isIdlinebotStyle ? '#334155' : '#b91c1c',
-              isIdlinebotStyle ? '#64748b' : '#fca5a5',
-              1.1
-            );
-
-            drawExtrudedLocalPoly(
-              [
-                [-1, yOuter - side * 2.2],
-                [-1, yOuter - side * 0.3],
-                [-20, yOuter - side * 0.3],
-                [-20, yOuter - side * 2.2],
-              ],
-              5,
-              15.5,
-              '#e2e8f0',
-              '#94a3b8',
-              '#cbd5e1',
-              '#475569',
-              0.8
-            );
-
-            ctx.strokeStyle = isIdlinebotStyle ? '#020617' : '#450a0a';
-            ctx.lineWidth = 1.5;
-            const treadPhase = ((s.wheelAngle * 6) % 6 + 6) % 6;
-            for (let tx = -22 + treadPhase; tx <= 2; tx += 6) {
-              const pA = localToWorld(tx, yInner + side * 1.1);
-              const pB = localToWorld(tx, yOuter - side * 1.1);
-              const sA = project3D(pA.wx, pA.wy, 19.9 * rScale);
-              const sB = project3D(pB.wx, pB.wy, 19.9 * rScale);
-              ctx.beginPath();
-              ctx.moveTo(sA.sx, sA.sy);
-              ctx.lineTo(sB.sx, sB.sy);
-              ctx.stroke();
-            }
-          }
-
-          // Draw crescent sensor wing BEFORE main chassis body for clean front-to-back depth order in Chase/Robot Cam
-          const crescentPts: Array<[number, number]> = [
-            [43.5, 0],
-            [42.2, -sensorWingWidth * 0.28],
-            [39.5, -sensorWingWidth * 0.56],
-            [35.5, -sensorWingWidth * 0.82],
-            [30, -sensorWingWidth],
-            [21, -sensorWingWidth],
-            [19.5, -sensorWingWidth * 0.85],
-            [25.5, -sensorWingWidth * 0.76],
-            [28.5, -sensorWingWidth * 0.45],
-            [28.5, -11.5],
-            [24, -7.5],
-            [24, 7.5],
-            [28.5, 11.5],
-            [28.5, sensorWingWidth * 0.45],
-            [25.5, sensorWingWidth * 0.76],
-            [19.5, sensorWingWidth * 0.85],
-            [21, sensorWingWidth],
-            [30, sensorWingWidth],
-            [35.5, sensorWingWidth * 0.82],
-            [39.5, sensorWingWidth * 0.56],
-            [42.2, sensorWingWidth * 0.28],
-          ];
-          drawExtrudedLocalPoly(
-            crescentPts,
-            3.5,
-            11.2,
-            isIdlinebotStyle ? '#1d4ed8' : '#0c101a',
-            isIdlinebotStyle ? '#172554' : '#020617',
-            isIdlinebotStyle ? '#1e40af' : '#1e293b',
-            isIdlinebotStyle ? '#93c5fd' : '#e2e8f0',
-            1.35
-          );
-
-          const deltaBodyPts: Array<[number, number]> = [
-            [26, -7.5],
-            [26, 7.5],
-            [18, 9.5],
-            [13, 18],
-            [7, 25],
-            [-2, 26],
-            [-4, 19.5],
-            [-24, 19.5],
-            [-26, 25],
-            [-32, 21],
-            [-35, 11],
-            [-36.5, 0],
-            [-35, -11],
-            [-32, -21],
-            [-26, -25],
-            [-24, -19.5],
-            [-4, -19.5],
-            [-2, -26],
-            [7, -25],
-            [13, -18],
-            [18, -9.5],
-          ];
-          drawExtrudedLocalPoly(
-            deltaBodyPts,
-            5,
-            12.5,
-            isIdlinebotStyle ? '#2563eb' : '#111622',
-            isIdlinebotStyle ? '#1e3a8a' : '#060911',
-            isIdlinebotStyle ? '#1d4ed8' : '#1e293b',
-            isIdlinebotStyle ? '#93c5fd' : '#94a3b8',
-            1.45
-          );
-
-          drawExtrudedLocalPoly(
-            [
-              [-11, -13],
-              [-11, 13],
-              [-16.5, 13],
-              [-16.5, -13],
-            ],
-            12.6,
-            15.5,
-            '#f8fafc',
-            '#cbd5e1',
-            '#94a3b8',
-            '#475569',
-            0.9
-          );
-
-          const ribbonColors = ['#eab308', '#f97316', '#ef4444', '#3b82f6'];
-          for (const side of [-1, 1]) {
-            ribbonColors.forEach((col, wIdx) => {
-              const startW = localToWorld(-13 - wIdx * 0.8, side * (11 + wIdx * 0.5));
-              const midW = localToWorld(-18 - wIdx * 1.1, side * (16.5 + wIdx * 0.6));
-              const endW = localToWorld(-14 - wIdx * 1.3, side * 19.5);
-              const p0 = project3D(startW.wx, startW.wy, 13.8 * rScale);
-              const p1 = project3D(midW.wx, midW.wy, 14.2 * rScale);
-              const p2 = project3D(endW.wx, endW.wy, 13.2 * rScale);
-              ctx.strokeStyle = col;
-              ctx.lineWidth = 1.35;
-              ctx.beginPath();
-              ctx.moveTo(p0.sx, p0.sy);
-              ctx.quadraticCurveTo(p1.sx, p1.sy, p2.sx, p2.sy);
-              ctx.stroke();
-            });
-          }
-
-          drawExtrudedLocalPoly(
-            [
-              [11, -9.5],
-              [11, 9.5],
-              [-9.5, 9.5],
-              [-9.5, -9.5],
-            ],
-            12.6,
-            16.5,
-            '#050914',
-            '#0f172a',
-            '#1e293b',
-            '#38bdf8',
-            1.25
-          );
-
-          // Crisp projected OLED telemetry graphic lines on the 3D robot screen
-          const oledLines: Array<{ x: number; y1: number; y2: number; color: string; width: number }> = [
-            { x: 7.2, y1: -6.8, y2: 6.8, color: '#38bdf8', width: 2.2 },
-            { x: 3.4, y1: -6.8, y2: 4.5, color: '#e2e8f0', width: 1.8 },
-            { x: -0.6, y1: -6.8, y2: 6.8, color: isRunning ? '#22d3ee' : '#64748b', width: 1.6 },
-            { x: -4.8, y1: -6.8, y2: 2.2, color: isRunning ? '#4ade80' : '#475569', width: 1.8 },
-          ];
-          for (const ln of oledLines) {
-            const wA = localToWorld(ln.x, ln.y1);
-            const wB = localToWorld(ln.x, ln.y2);
-            const pA = project3D(wA.wx, wA.wy, 16.8 * rScale);
-            const pB = project3D(wB.wx, wB.wy, 16.8 * rScale);
-            ctx.strokeStyle = ln.color;
-            ctx.lineWidth = Math.max(1.2, ln.width * Math.min(1.6, pA.scale * 0.45));
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(pA.sx, pA.sy);
-            ctx.lineTo(pB.sx, pB.sy);
-            ctx.stroke();
-          }
-
-          const btnOffsets = [6.5, 1.5, -3.5];
-          for (const bx of btnOffsets) {
-            const bLeft = localToWorld(bx, -17.5);
-            const pLeft = project3D(bLeft.wx, bLeft.wy, 13.8 * rScale);
-            ctx.fillStyle = isIdlinebotStyle ? '#0f172a' : '#10b981';
-            ctx.strokeStyle = isIdlinebotStyle ? '#93c5fd' : '#ecfdf5';
-            ctx.lineWidth = 0.9;
-            ctx.beginPath();
-            ctx.arc(pLeft.sx, pLeft.sy, Math.max(1.8, 2.5 * pLeft.scale * rScale), 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
-            const bRight = localToWorld(bx, 17.5);
-            const pRight = project3D(bRight.wx, bRight.wy, 13.8 * rScale);
-            ctx.fillStyle = isIdlinebotStyle ? '#0f172a' : '#ef4444';
-            ctx.strokeStyle = isIdlinebotStyle ? '#93c5fd' : '#fef2f2';
-            ctx.lineWidth = 0.9;
-            ctx.beginPath();
-            ctx.arc(pRight.sx, pRight.sy, Math.max(1.8, 2.5 * pRight.scale * rScale), 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          }
-
-          const rearLogo = localToWorld(-30.5, 0);
-          const pRearLogo = project3D(rearLogo.wx, rearLogo.wy, 13.2 * rScale);
-          ctx.fillStyle = isRunning ? '#22d3ee' : '#38bdf8';
-          ctx.beginPath();
-          ctx.arc(pRearLogo.sx, pRearLogo.sy, Math.max(1.8, 2.4 * pRearLogo.scale), 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else {
-        // ── CLASSIC T-HAMMERHEAD COMPETITION CHASSIS ──
-        const shadowOutline: Array<[number, number]> = [
-          [44, -18],
-          [36, -34],
-          [24, -34],
-          [21, -13],
-          [8, -13],
-          [8, -30],
-          [-28, -30],
-          [-34, -22],
-          [-34, 22],
-          [-28, 30],
-          [8, 30],
-          [8, 13],
-          [21, 13],
-          [24, 34],
-          [36, 34],
-          [44, 18],
-        ];
-        const shadow2D = shadowOutline.map(([lx, ly]) => {
-          const wp = localToWorld(lx, ly);
-          return project3D(wp.wx, wp.wy, 0.5);
-        });
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+        // 1. Soft Grounded Ambient Shadow
+        ctx.save();
+        ctx.shadowColor = 'rgba(2, 6, 23, 0.36)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.22)';
         ctx.beginPath();
-        shadow2D.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy + 3) : ctx.lineTo(pt.sx, pt.sy + 3)));
+        ctx.roundRect(-34, -30, 77, 60, 14);
+        ctx.fill();
+        ctx.restore();
+
+        // 2. Dual N20 Gearmotors + Charcoal Competition Tires with Tread
+        for (const side of [-1, 1]) {
+          ctx.fillStyle = '#eab308';
+          ctx.strokeStyle = '#a16207';
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.roundRect(-20, side > 0 ? 12 : -19.5, 14, 7.5, 1.5);
+          ctx.fill();
+          ctx.stroke();
+
+          const tireY = side > 0 ? 20.5 : -30.5;
+          const tireGrad = ctx.createLinearGradient(-24, tireY, -1, tireY + 10);
+          tireGrad.addColorStop(0, '#0f172a');
+          tireGrad.addColorStop(0.5, '#334155');
+          tireGrad.addColorStop(1, '#0f172a');
+          ctx.fillStyle = tireGrad;
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.roundRect(-24.5, tireY, 23, 10, 3.5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(2, 6, 23, 0.82)';
+          ctx.lineWidth = 1.1;
+          const treadPhase = ((s.wheelAngle * 5) % 5 + 5) % 5;
+          for (let tx = -22 + treadPhase; tx <= -3; tx += 5) {
+            ctx.beginPath();
+            ctx.moveTo(tx, tireY + 1.2);
+            ctx.lineTo(tx, tireY + 8.8);
+            ctx.stroke();
+          }
+        }
+
+        // 3. Twin 3D-Printed Front Sensor A-Frame Struts (with weight-saving center cutout)
+        ctx.fillStyle = shadeRgb(chassisPalette.frame, 0.92);
+        ctx.strokeStyle = chassisPalette.frameStroke;
+        ctx.lineWidth = 1.1;
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(14, side * 5);
+          ctx.lineTo(14, side * 12.5);
+          ctx.lineTo(31, side * (sw * 0.48));
+          ctx.lineTo(33.5, side * (sw * 0.34));
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // 4. Low-Profile Curved Front Sensor Wing
+        ctx.fillStyle = shadeRgb(chassisPalette.wing, 1.0);
+        ctx.strokeStyle = chassisPalette.wingStroke;
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.moveTo(43.2, 0);
+        ctx.bezierCurveTo(43.2, -sw * 0.45, 38.5, -sw * 0.88, 30.2, -sw);
+        ctx.lineTo(25.2, -sw * 0.95);
+        ctx.bezierCurveTo(29.8, -sw * 0.52, 32.5, -sw * 0.25, 33.5, 0);
+        ctx.bezierCurveTo(32.5, sw * 0.25, 29.8, sw * 0.52, 25.2, sw * 0.95);
+        ctx.lineTo(30.2, sw);
+        ctx.bezierCurveTo(38.5, sw * 0.88, 43.2, sw * 0.45, 43.2, 0);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
 
+        // 5. Sculpted 3D-Printed Main Unibody Chassis
+        ctx.fillStyle = shadeRgb(chassisPalette.frame, 1.04);
+        ctx.strokeStyle = chassisPalette.frameStroke;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(19, -11);
+        ctx.lineTo(19, 11);
+        ctx.quadraticCurveTo(14, 18, 5, 19.5);
+        ctx.lineTo(-24, 19.5);
+        ctx.quadraticCurveTo(-34, 16, -35.5, 0);
+        ctx.quadraticCurveTo(-34, -16, -24, -19.5);
+        ctx.lineTo(5, -19.5);
+        ctx.quadraticCurveTo(14, -18, 19, -11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 6. Rear LiPo Battery Pack + Retaining Strap
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.roundRect(-29.5, -11, 14.5, 22, 2.2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = shadeRgb(chassisPalette.frameAccent, 0.9);
+        ctx.fillRect(-24.2, -11.5, 3.8, 23);
+
+        // 7. Central 0.96" OLED Display
+        ctx.fillStyle = '#050914';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 0.95;
+        ctx.beginPath();
+        ctx.roundRect(-8.5, -9, 18.5, 18, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '800 3.0px monospace';
+        ctx.fillText(chassisPalette.tag, 0, -4.4);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '800 2.7px monospace';
+        ctx.fillText(`P:${currentPlan?.planId ?? 1} S:${execStatus.stepIndex ?? chosenStep ?? 0}`, 0, 0.3);
+        ctx.fillStyle = isRunning ? '#4ade80' : '#94a3b8';
+        ctx.font = '700 2.6px monospace';
+        ctx.fillText(isRunning ? `${liveSpeeds.l}/${liveSpeeds.r}` : 'READY', 0, 4.6);
+        ctx.restore();
+
+        ctx.restore();
+      } else {
+        // ── TRUE 3D-PRINTED CAD COMPETITION LINE FOLLOWER RENDERER (Chase, POV, 3D) ──
+        // 1. Grounded Ambient-Occlusion Contact Shadows directly under tires, caster & sensor boom
+        const drawShadowEllipse = (lx: number, ly: number, rx: number, ry: number, alpha = 0.28) => {
+          ctx.fillStyle = `rgba(15, 23, 42, ${alpha})`;
+          ctx.beginPath();
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            const wp = localToWorld(lx + Math.cos(a) * rx, ly + Math.sin(a) * ry);
+            const pt = project3D(wp.wx, wp.wy, 0.25);
+            if (i === 0) ctx.moveTo(pt.sx, pt.sy);
+            else ctx.lineTo(pt.sx, pt.sy);
+          }
+          ctx.closePath();
+          ctx.fill();
+        };
+        drawShadowEllipse(-13, -25.5, 14.5, 7.5, 0.34); // Left tire contact shadow
+        drawShadowEllipse(-13, 25.5, 14.5, 7.5, 0.34); // Right tire contact shadow
+        drawShadowEllipse(-8, 0, 26, 17, 0.16); // Main deck soft AO
+        drawShadowEllipse(34, 0, 10, sensorWingWidth * 0.92, 0.18); // Front wing low shadow
+
+        // 2. Rear Metallic Ball-Caster touching floor under tail skirt
+        const casterW = localToWorld(-32.5, 0);
+        const casterP = project3D(casterW.wx, casterW.wy, 2.8 * rScale);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(casterP.sx, casterP.sy, Math.max(2.2, 3.0 * casterP.scale * rScale), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 3. Low-Profile Curved Front Sensor Wing (drawn first for accurate front-to-back depth in Chase/POV)
+        const sensorWingPts: Array<[number, number]> = [
+          [43.2, 0],
+          [42.0, -sensorWingWidth * 0.28],
+          [39.2, -sensorWingWidth * 0.56],
+          [35.2, -sensorWingWidth * 0.82],
+          [30.2, -sensorWingWidth],
+          [24.8, -sensorWingWidth * 0.95],
+          [28.5, -sensorWingWidth * 0.62],
+          [31.5, -sensorWingWidth * 0.32],
+          [32.6, 0],
+          [31.5, sensorWingWidth * 0.32],
+          [28.5, sensorWingWidth * 0.62],
+          [24.8, sensorWingWidth * 0.95],
+          [30.2, sensorWingWidth],
+          [35.2, sensorWingWidth * 0.82],
+          [39.2, sensorWingWidth * 0.56],
+          [42.0, sensorWingWidth * 0.28],
+        ];
+        // Dark slim optical sensor PCB underneath (sits very close to floor z=2.0..4.4)
+        drawCadExtrusion(sensorWingPts, 2.0, 4.4, [15, 23, 42], '#334155', 0.8, 1.0);
+        // Chamfered 3D-printed glare shroud cap on top of sensor PCB (z=4.4..6.2)
+        drawCadExtrusion(
+          [
+            [42.2, 0],
+            [40.8, -sensorWingWidth * 0.30],
+            [38.0, -sensorWingWidth * 0.58],
+            [34.2, -sensorWingWidth * 0.84],
+            [29.8, -sensorWingWidth * 0.96],
+            [26.6, -sensorWingWidth * 0.90],
+            [29.6, -sensorWingWidth * 0.56],
+            [32.4, -sensorWingWidth * 0.26],
+            [33.4, 0],
+            [32.4, sensorWingWidth * 0.26],
+            [29.6, sensorWingWidth * 0.56],
+            [26.6, sensorWingWidth * 0.90],
+            [29.8, sensorWingWidth * 0.96],
+            [34.2, sensorWingWidth * 0.84],
+            [38.0, sensorWingWidth * 0.58],
+            [40.8, sensorWingWidth * 0.30],
+          ],
+          4.4,
+          6.2,
+          chassisPalette.wing,
+          chassisPalette.wingStroke,
+          0.95,
+          1.08
+        );
+
+        // 4. Twin 3D-Printed Tapered A-Frame Boom Arms (open center weight-saving truss)
         for (const side of [-1, 1]) {
-          const yInner = side * 22;
-          const yOuter = side * 32;
-          const gearInner = side * 11;
-          const gearOuter = side * 22;
-          drawExtrudedLocalPoly(
+          drawCadExtrusion(
             [
-              [-4, gearInner],
-              [-4, gearOuter],
-              [-23, gearOuter],
-              [-23, gearInner],
+              [14, side * 5.2],
+              [14, side * 12.2],
+              [31.5, side * (sensorWingWidth * 0.46)],
+              [33.5, side * (sensorWingWidth * 0.31)],
             ],
-            4,
-            14,
-            '#8b9599',
-            '#4a555c',
-            '#66737a',
-            '#dbe6e8',
-            1
+            4.5,
+            7.4,
+            chassisPalette.frame,
+            chassisPalette.frameStroke,
+            0.85,
+            1.05
           );
-          drawExtrudedLocalPoly(
+          // 3D-printed stiffening spine ridge along each boom arm
+          drawCadExtrusion(
             [
-              [6, yInner],
-              [6, yOuter],
-              [-24, yOuter],
-              [-24, yInner],
+              [15, side * 7.2],
+              [15, side * 9.8],
+              [31.5, side * (sensorWingWidth * 0.40)],
+              [32.4, side * (sensorWingWidth * 0.34)],
             ],
-            1,
-            20,
-            '#111827',
-            '#090d16',
-            '#1e293b',
-            '#475569',
-            1.2
+            7.4,
+            8.8,
+            chassisPalette.frameAccent,
+            undefined,
+            0,
+            1.08
           );
         }
 
-        const mainDeckPts: Array<[number, number]> = [
-          [27, -9],
-          [27, 9],
-          [7, 14],
-          [4, 22],
-          [-24, 22],
-          [-31, 14],
-          [-31, -14],
-          [-24, -22],
-          [4, -22],
-          [7, -14],
-        ];
-        drawExtrudedLocalPoly(mainDeckPts, 5, 13, '#2a3e45', '#14282d', '#24363c', '#5f797c', 1.5);
+        // 5. Dual True 3D Cylindrical Competition Wheels + N20 Micro Metal Gearmotors
+        // Determine left vs right wheel draw order by camera depth so near wheel cleanly overlaps
+        const leftWheelDepth = pointDepth(localToWorld(-13, -25).wx, localToWorld(-13, -25).wy, 11.5 * rScale);
+        const rightWheelDepth = pointDepth(localToWorld(-13, 25).wx, localToWorld(-13, 25).wy, 11.5 * rScale);
+        const wheelOrder: Array<-1 | 1> = leftWheelDepth >= rightWheelDepth ? [-1, 1] : [1, -1];
 
-        const innerW = Math.min(13, sensorWingWidth - 3);
-        const frontWingPts: Array<[number, number]> = [
-          [44, -sensorWingWidth * 0.48],
-          [37, -sensorWingWidth],
-          [25, -sensorWingWidth],
-          [23, -innerW],
-          [23, innerW],
-          [25, sensorWingWidth],
-          [37, sensorWingWidth],
-          [44, sensorWingWidth * 0.48],
-        ];
-        drawExtrudedLocalPoly(frontWingPts, 3, 11, '#0f172a', '#020617', '#1e293b', '#648b89', 1.6);
-      }
+        const drawMotorAndWheel = (side: -1 | 1) => {
+          // Brushed steel cylindrical N20 motor body
+          drawAxisYCylinder(-13, 11.5, 4.6, side * 11.5, side * 17.2, 12, [148, 163, 184]);
+          // Brass N20 micro reduction gearbox block
+          drawCadExtrusion(
+            [
+              [-8.5, side * 16.8],
+              [-8.5, side * 20.5],
+              [-17.5, side * 20.5],
+              [-17.5, side * 16.8],
+            ],
+            7.0,
+            16.0,
+            [202, 158, 42],
+            '#fef08a',
+            0.65,
+            1.08
+          );
+          // 3D-printed motor clamp collar arch
+          drawCadExtrusion(
+            [
+              [-9.8, side * 13.0],
+              [-9.8, side * 16.2],
+              [-16.2, side * 16.2],
+              [-16.2, side * 13.0],
+            ],
+            6.5,
+            17.0,
+            chassisPalette.frame,
+            chassisPalette.frameStroke,
+            0.75,
+            1.1
+          );
+          // True 3D cylindrical rubber tire + rotating 5-spoke alloy wheel rim
+          drawAxisYCylinder(-13, 11.5, 11.5, side * 20.6, side * 30.2, 20, [26, 33, 47], {
+            treadGrooves: true,
+            rimCap: true,
+            wheelAngle: s.wheelAngle,
+            rimColor: chassisPalette.rim,
+            rimInnerColor: chassisPalette.rimInner,
+          });
+        };
 
-      // Optional Ultrasonic Sensor HC-SR04 ("Mata Robot") if enabled
-      if (hardwareConfig.ultrasonicMode !== 'none') {
-        drawExtrudedLocalPoly(
+        // Draw far wheel assembly before main body
+        drawMotorAndWheel(wheelOrder[0]);
+
+        // 6. Sculpted Multi-Layer Chamfered 3D-Printed Unibody Chassis Frame
+        // Lower chamfer step (inset slightly for real 3D-printed CAD bevel)
+        drawCadExtrusion(
           [
-            [24, -10],
-            [24, 10],
-            [18, 10],
-            [18, -10],
+            [18.5, -10.5],
+            [18.5, 10.5],
+            [11.5, 16.8],
+            [2, 18.2],
+            [-23, 18.2],
+            [-31.5, 13.5],
+            [-35.0, 5.5],
+            [-35.0, -5.5],
+            [-31.5, -13.5],
+            [-23, -18.2],
+            [2, -18.2],
+            [11.5, -16.8],
           ],
-          13,
-          24,
-          '#0284c7',
-          '#0369a1',
-          '#075985',
-          '#7dd3fc',
-          1
+          5.0,
+          7.6,
+          chassisPalette.frame,
+          undefined,
+          0,
+          0.92
         );
-        for (const eyeY of [-5.5, 5.5]) {
-          const eyeW = localToWorld(25.5, eyeY);
-          const eye2D = project3D(eyeW.wx, eyeW.wy, 19 * rScale);
-          ctx.fillStyle = '#e2e8f0';
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.2;
+        // Main 3D-printed unibody deck shell
+        drawCadExtrusion(
+          [
+            [20.2, -10.2],
+            [20.2, 10.2],
+            [13.5, 17.5],
+            [3.5, 19.6],
+            [-24.2, 19.6],
+            [-32.5, 14.5],
+            [-36.5, 5.8],
+            [-36.5, -5.8],
+            [-32.5, -14.5],
+            [-24.2, -19.6],
+            [3.5, -19.6],
+            [13.5, -17.5],
+          ],
+          7.6,
+          11.2,
+          chassisPalette.frame,
+          chassisPalette.frameStroke,
+          1.0,
+          1.06
+        );
+        // Side 3D-printed stiffening fender rails along chassis flanks
+        for (const side of [-1, 1]) {
+          drawCadExtrusion(
+            [
+              [12, side * 15.8],
+              [12, side * 18.6],
+              [-24, side * 18.6],
+              [-24, side * 15.8],
+            ],
+            11.2,
+            12.8,
+            chassisPalette.frameAccent,
+            chassisPalette.frameStroke,
+            0.65,
+            1.08
+          );
+        }
+
+        // Draw near wheel assembly cleanly outside main body
+        drawMotorAndWheel(wheelOrder[1]);
+
+        // 7. Rear 2S/3S LiPo Battery Pack + 3D-Printed Cradle & Strap
+        drawCadExtrusion(
+          [
+            [-14.5, -11.8],
+            [-14.5, 11.8],
+            [-30.2, 11.8],
+            [-30.2, -11.8],
+          ],
+          11.2,
+          17.6,
+          [18, 24, 38],
+          '#475569',
+          0.85,
+          1.05
+        );
+        // 3D-printed battery retention strap across LiPo center
+        drawCadExtrusion(
+          [
+            [-20.5, -12.6],
+            [-20.5, 12.6],
+            [-24.5, 12.6],
+            [-24.5, -12.6],
+          ],
+          11.2,
+          18.2,
+          chassisPalette.frameAccent,
+          chassisPalette.frameStroke,
+          0.6,
+          1.12
+        );
+        // Neat twin power leads (red/black) tucked from LiPo to controller PCB
+        for (const wire of [
+          { yOff: -4.2, col: '#dc2626' },
+          { yOff: -1.8, col: '#1e293b' },
+        ]) {
+          const w0 = localToWorld(-14.5, wire.yOff);
+          const w1 = localToWorld(-11.5, wire.yOff - 2.0);
+          const p0 = project3D(w0.wx, w0.wy, 15.2 * rScale);
+          const p1 = project3D(w1.wx, w1.wy, 13.0 * rScale);
+          ctx.strokeStyle = wire.col;
+          ctx.lineWidth = 1.6;
+          ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.arc(eye2D.sx, eye2D.sy, Math.max(2.5, 4 * eye2D.scale * rScale), 0, Math.PI * 2);
+          ctx.moveTo(p0.sx, p0.sy);
+          ctx.lineTo(p1.sx, p1.sy);
+          ctx.stroke();
+        }
+
+        // 8. Matte-Black Main Controller PCB + 4 Brass M3 Standoffs + 6 Miniature Metallic SMD Switches
+        drawCadExtrusion(
+          [
+            [14.5, -12.2],
+            [14.5, 12.2],
+            [-12.5, 12.2],
+            [-12.5, -12.2],
+          ],
+          11.3,
+          13.0,
+          [14, 20, 32],
+          '#334155',
+          0.85,
+          1.08
+        );
+        // 4 Brass M3 mounting screws on controller PCB corners
+        for (const [sx, sy] of [
+          [12.2, -10.0],
+          [12.2, 10.0],
+          [-10.2, -10.0],
+          [-10.2, 10.0],
+        ] as Array<[number, number]>) {
+          const swP = localToWorld(sx, sy);
+          const sp = project3D(swP.wx, swP.wy, 13.2 * rScale);
+          ctx.fillStyle = '#eab308';
+          ctx.strokeStyle = '#713f12';
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          ctx.arc(sp.sx, sp.sy, Math.max(1.2, 1.45 * sp.scale * rScale), 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
+        // 6 Proportionate miniature metallic SMD push-buttons (3 left, 3 right)
+        for (const bx of [5.5, 1.0, -3.5]) {
+          for (const side of [-1, 1]) {
+            const bp = localToWorld(bx, side * 14.2);
+            const pp = project3D(bp.wx, bp.wy, 12.2 * rScale);
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 0.75;
+            ctx.beginPath();
+            ctx.arc(pp.sx, pp.sy, Math.max(1.3, 1.45 * pp.scale * rScale), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+
+        // 9. Ergonomic Angled 0.96" OLED Module on 3D-Printed Tilted Bracket (tilted toward Chase Cam!)
+        const oledCorners3D = [
+          { wp: localToWorld(9.2, -8.8), z: 18.8 }, // front-left (higher)
+          { wp: localToWorld(9.2, 8.8), z: 18.8 }, // front-right (higher)
+          { wp: localToWorld(-6.2, 8.8), z: 14.0 }, // rear-right (lower)
+          { wp: localToWorld(-6.2, -8.8), z: 14.0 }, // rear-left (lower)
+        ];
+        const oledBase2D = oledCorners3D.map((c) => project3D(c.wp.wx, c.wp.wy, 13.0 * rScale));
+        const oledTop2D = oledCorners3D.map((c) => project3D(c.wp.wx, c.wp.wy, c.z * rScale));
+
+        // 3D-printed angled OLED cradle side walls
+        for (let i = 0; i < 4; i++) {
+          const nxt = (i + 1) % 4;
+          ctx.fillStyle = shadeRgb(chassisPalette.frame, i === 2 ? 0.76 : 0.62);
+          ctx.beginPath();
+          ctx.moveTo(oledBase2D[i].sx, oledBase2D[i].sy);
+          ctx.lineTo(oledBase2D[nxt].sx, oledBase2D[nxt].sy);
+          ctx.lineTo(oledTop2D[nxt].sx, oledTop2D[nxt].sy);
+          ctx.lineTo(oledTop2D[i].sx, oledTop2D[i].sy);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Dark glass OLED display face
+        ctx.fillStyle = '#050a14';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        oledTop2D.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp tilted OLED telemetry bars interpolated on the angled glass plane
+        const oledBar = (uFrac: number, y1: number, y2: number, col: string, w: number) => {
+          const lx = -6.2 + (9.2 - -6.2) * uFrac;
+          const z = (14.0 + (18.8 - 14.0) * uFrac + 0.25) * rScale;
+          const pA = project3D(localToWorld(lx, y1).wx, localToWorld(lx, y1).wy, z);
+          const pB = project3D(localToWorld(lx, y2).wx, localToWorld(lx, y2).wy, z);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(1.1, w * Math.min(1.4, pA.scale * 0.4));
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(pA.sx, pA.sy);
+          ctx.lineTo(pB.sx, pB.sy);
+          ctx.stroke();
+        };
+        oledBar(0.78, -6.5, 6.5, '#38bdf8', 2.0);
+        oledBar(0.54, -6.5, 3.8, '#e2e8f0', 1.5);
+        oledBar(0.32, -6.5, 6.2, isRunning ? '#22d3ee' : '#64748b', 1.4);
+        oledBar(0.14, -6.5, 1.8, isRunning ? '#4ade80' : '#475569', 1.5);
       }
 
-      // Forward Direction Arrow on Robot Nose Bridge
-      const arrowPts = [
-        localToWorld(24, 0),
-        localToWorld(15, -4.8),
-        localToWorld(15, 4.8),
-      ].map((p) => project3D(p.wx, p.wy, 14.5 * rScale));
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      arrowPts.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
-      ctx.closePath();
-      ctx.fill();
+      // Optional Ultrasonic Sensor HC-SR04 with realistic twin silver cylindrical transducers
+      if (hardwareConfig.ultrasonicMode !== 'none') {
+        drawCadExtrusion(
+          [
+            [20.5, -9.5],
+            [20.5, 9.5],
+            [16.5, 9.5],
+            [16.5, -9.5],
+          ],
+          11.4,
+          19.2,
+          [2, 132, 199],
+          '#7dd3fc',
+          0.85,
+          1.08
+        );
+        for (const eyeY of [-5.0, 5.0]) {
+          const eyeW = localToWorld(21.4, eyeY);
+          const eye2D = project3D(eyeW.wx, eyeW.wy, 15.6 * rScale);
+          const rEye = Math.max(2.0, 2.8 * eye2D.scale * rScale);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.arc(eye2D.sx, eye2D.sy, rEye, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(eye2D.sx, eye2D.sy, rEye * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
-      // Front Sensor Array LEDs (IDLINEBOT: glowing Cyan '#22d3ee', Ichibot: Magenta-Red '#ff1e56', Classic: Emerald '#22c55e')
+      // Crisp Proportionate Front SMD Optical Sensor Array (embedded cleanly along low sensor wing)
       const sCount = hardwareConfig.sensorCount;
       for (let i = 0; i < sCount; i++) {
         const frac = sCount <= 1 ? 0 : i / (sCount - 1) - 0.5;
-        // Sweeping crescent curve along the front sensor wing
         const ly = frac * sSpan;
-        const lx = 36 - Math.pow(Math.abs(frac) * 1.4, 1.55) * 6.5;
+        const lx = 37.5 - Math.pow(Math.abs(frac) * 1.4, 1.55) * 6.5;
         const spWorld = localToWorld(lx, ly);
         const isOnLine = sensorReadings[i];
 
-        // Floor projection beam dot
-        const floor2d = project3D(spWorld.wx, spWorld.wy, 1);
-        ctx.fillStyle = isOnLine
-          ? isIdlinebotStyle
-            ? 'rgba(34, 211, 238, 0.55)'
-            : isIchibotStyle
-            ? 'rgba(255, 30, 86, 0.52)'
-            : 'rgba(34, 197, 94, 0.45)'
-          : 'rgba(148, 163, 184, 0.16)';
+        // Subtle floor IR reflection pinpoint directly on track line
+        const floor2d = project3D(spWorld.wx, spWorld.wy, 0.5);
+        const floorR = Math.max(1.1, Math.min(2.6, 1.3 * floor2d.scale * rScale));
+        ctx.fillStyle = isOnLine ? chassisPalette.ledHalo : 'rgba(148, 163, 184, 0.14)';
         ctx.beginPath();
-        ctx.arc(floor2d.sx, floor2d.sy, Math.max(2.0, 3.6 * floor2d.scale * rScale), 0, Math.PI * 2);
+        ctx.arc(floor2d.sx, floor2d.sy, floorR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Top PCB LED indicator with bright halo when detecting line ('0')
-        const sp2d = project3D(spWorld.wx, spWorld.wy, 11.8 * rScale);
+        // Compact SMD LED indicator embedded flush on the low-profile sensor shroud (z = 6.3)
+        const sp2d = project3D(spWorld.wx, spWorld.wy, 6.35 * rScale);
+        const ledR = Math.max(1.5, Math.min(3.1, 1.55 * sp2d.scale * rScale));
         if (isOnLine) {
-          ctx.fillStyle = isIdlinebotStyle
-            ? 'rgba(56, 189, 248, 0.52)'
-            : isIchibotStyle
-            ? 'rgba(255, 0, 68, 0.55)'
-            : 'rgba(34, 197, 94, 0.45)';
+          ctx.fillStyle = chassisPalette.ledHalo;
           ctx.beginPath();
-          ctx.arc(sp2d.sx, sp2d.sy, Math.max(4.5, 7.2 * sp2d.scale * rScale), 0, Math.PI * 2);
+          ctx.arc(sp2d.sx, sp2d.sy, ledR * 2.05, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.fillStyle = isOnLine
-          ? isIdlinebotStyle
-            ? '#22d3ee'
-            : isIchibotStyle
-            ? '#ff1e56'
-            : '#22c55e'
-          : isIdlinebotStyle
-          ? '#0f172a'
-          : '#1e293b';
-        ctx.strokeStyle = isOnLine ? '#ffffff' : isIdlinebotStyle ? '#38bdf8' : '#94a3b8';
-        ctx.lineWidth = 1.2;
+        ctx.fillStyle = isOnLine ? chassisPalette.ledOn : chassisPalette.ledOff;
+        ctx.strokeStyle = isOnLine ? '#ffffff' : chassisPalette.ledRing;
+        ctx.lineWidth = 0.85;
         ctx.beginPath();
-        ctx.arc(sp2d.sx, sp2d.sy, Math.max(2.4, 3.6 * sp2d.scale * rScale), 0, Math.PI * 2);
+        ctx.arc(sp2d.sx, sp2d.sy, ledR, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
@@ -3447,7 +3509,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
               }`}
             />
 
-            {/* IDLINEBOT-Style Bottom-Left Camera Controls (2.5x · 45° · 100° · Follow) */}
+            {/* Bottom-Left Camera Controls (2.5x · 45° · 100° · Follow) */}
             {(cameraMode === 'chase_cam' || cameraMode === 'pov_cam') && (
               <div
                 className={`absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-1 px-2 py-1 rounded-lg border backdrop-blur-sm text-[11px] font-mono ${
@@ -3591,7 +3653,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             )}
           </div>
 
-          {/* ── BOTTOM VIEWPORT CONTROL & TRANSPORT BAR (IDLINEBOT-style) ── */}
+          {/* ── BOTTOM VIEWPORT CONTROL & TRANSPORT BAR ── */}
           <div
             className={`shrink-0 border-t px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs ${
               isLight

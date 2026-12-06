@@ -95,8 +95,8 @@ interface RobotSimulatorPanelProps {
   onHeadingChange: (deg: number) => void;
   onSaveCheckpoint: () => void;
   activeCheckpoint: number;
-  robotChassisStyle: 'idlinebot' | 'ichibot' | 'classic';
-  setRobotChassisStyle: React.Dispatch<React.SetStateAction<'idlinebot' | 'ichibot' | 'classic'>>;
+  robotChassisStyle: 'print_cobalt' | 'print_carbon' | 'print_arctic';
+  setRobotChassisStyle: React.Dispatch<React.SetStateAction<'print_cobalt' | 'print_carbon' | 'print_arctic'>>;
   autoFinish: boolean;
   setAutoFinish: React.Dispatch<React.SetStateAction<boolean>>;
   onStartDrawTrack: () => void;
@@ -279,7 +279,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
 
       {/* Scrollable Inspector Body */}
       <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
-        {/* ── TAB 1: VIRTUAL ROBOT GUI CONTROLLER (IDLINEBOT-style OLED + Keypad) ── */}
+        {/* ── TAB 1: VIRTUAL ROBOT GUI CONTROLLER (OLED + 6-Key Controller) ── */}
         {rightTab === 'gui' && (
           <>
             {/* Virtual OLED Bezel */}
@@ -1173,7 +1173,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   type="button"
                   onClick={() =>
                     setRobotChassisStyle((s) =>
-                      s === 'idlinebot' ? 'ichibot' : s === 'ichibot' ? 'classic' : 'idlinebot'
+                      s === 'print_cobalt' ? 'print_carbon' : s === 'print_carbon' ? 'print_arctic' : 'print_cobalt'
                     )
                   }
                   className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer ${
@@ -1182,7 +1182,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
                   }`}
                 >
-                  Sasis: {robotChassisStyle === 'idlinebot' ? 'IDLINEBOT' : robotChassisStyle === 'ichibot' ? 'Ichibot' : 'Classic'}
+                  Sasis: {robotChassisStyle === 'print_cobalt' ? '3D Cobalt' : robotChassisStyle === 'print_carbon' ? '3D Carbon' : '3D Putih'}
                 </button>
                 <button
                   type="button"
