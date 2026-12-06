@@ -1,32 +1,28 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Play,
+  Pause,
   Square,
   RotateCcw,
   Maximize2,
   Minimize2,
   Upload,
-  Settings,
-  Sliders,
-  Cpu,
-  Zap,
-  Sparkles,
   CheckCircle2,
   OctagonAlert,
+  PanelRightClose,
+  PanelRightOpen,
+  Route,
+  FileText,
+  Download,
+  ZoomIn,
+  ZoomOut,
+  X,
 } from 'lucide-react';
 import {
   type RobotHardwareConfig,
   type RobotPlan,
   type RobotPlanStep,
   type ActiveExecutionHighlight,
-  type RobotMcuId,
-  type SensorCount,
-  type SensorReadMode,
-  type UltrasonicMode,
-  type MotorPresetId,
-  MOTOR_PRESETS,
-  getBoardPinOptions,
-  getSensorPresetOptions,
   getDefaultSensorPattern,
   getRobotActionSpeeds,
   estimateRobotPins,
@@ -35,6 +31,7 @@ import {
   normalizeSensorPattern,
   parseRobotPlansFromCode,
 } from '../types/robotSimulator';
+import { RobotSimulatorPanel } from './RobotSimulatorPanel';
 
 interface RobotArena3DProps {
   isRunning: boolean;
@@ -143,13 +140,22 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   const [finishPos, setFinishPos] = useState<{ x: number; y: number }>({ x: 1035, y: 155 });
   const [initialHeadingDeg, setInitialHeadingDeg] = useState<number>(-90); // -90 = facing UP
 
-  // Active configuration modals / drawers
-  const [activeDrawer, setActiveDrawer] = useState<'none' | 'hardware' | 'pid' | 'pdf_samples' | 'plan' | 'oled'>('none');
+  // Docked right engineering inspector & modals
+  const [rightTab, setRightTab] = useState<'gui' | 'plan' | 'pid' | 'hardware'>('gui');
+  const [showRightPanel, setShowRightPanel] = useState<boolean>(true);
+  const [showPdfModal, setShowPdfModal] = useState<boolean>(false);
   const [robotChassisStyle, setRobotChassisStyle] = useState<'ichibot' | 'classic'>('ichibot');
   const [showTrail, setShowTrail] = useState<boolean>(true);
   const [freeMoveMode, setFreeMoveMode] = useState<boolean>(false);
   const [isGelengActive, setIsGelengActive] = useState<boolean>(false);
-  const [activeCheckpoint, setActiveCheckpoint] = useState<number>(0); // 0 = ST, 1..9 = CP1..CP9
+  const [isPaused, setIsPaused] = useState<boolean>(false);
+  const [resetStartOnStop, setResetStartOnStop] = useState<boolean>(false);
+  const [sensorSensitivity, setSensorSensitivity] = useState<number>(50); // 10..90% optical threshold
+  const [calSlot, setCalSlot] = useState<number>(1); // CAL:1..4
+  const [sensorAnalog, setSensorAnalog] = useState<number[]>(
+    Array(hardwareConfig.sensorCount).fill(3800)
+  );
+  const [activeCheckpoint, setActiveCheckpoint] = useState<number>(0); // 0 = ST, 1..6 = CP1..CP6
   const [checkpoints, setCheckpoints] = useState<Record<number, CheckpointPose>>({
     1: { x: 155, y: 520, deg: -90, stepIndex: 0, saved: true },
     2: { x: 155, y: 340, deg: 0, stepIndex: 1, saved: true },
@@ -157,7 +163,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     4: { x: 720, y: 155, deg: 90, stepIndex: 3, saved: true },
     5: { x: 720, y: 520, deg: 0, stepIndex: 4, saved: true },
   });
-  const [oledMenuPage, setOledMenuPage] = useState<'home' | 'sensor' | 'plan' | 'pid'>('home');
+  const [oledMenuPage, setOledMenuPage] = useState<'home' | 'calibrate' | 'plan' | 'pid'>('home');
   const [oledCursor, setOledCursor] = useState<number>(0);
 
   const [playbackRate, setPlaybackRate] = useState(1);
@@ -658,18 +664,21 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     [startPos.x, startPos.y, initialHeadingDeg, onHighlightChange]
   );
 
-  // Sample pixel darkness on offscreen track bitmap
+  // Sample pixel darkness on offscreen track bitmap (uses calibrated optical sensitivity threshold)
+  const sensorAnalogRef = useRef<number[]>(Array(hardwareConfig.sensorCount).fill(3800));
   const sampleSensorsAtPose = useCallback(
     (rx: number, ry: number, rTheta: number, lineColor: 'HITAM' | 'PUTIH'): boolean[] => {
       const img = trackImageDataRef.current;
       const count = hardwareConfig.sensorCount;
       const results: boolean[] = Array(count).fill(false);
+      const analogVals: number[] = Array(count).fill(3800);
       if (!img) return results;
 
       const rScale = (hardwareConfig.robotScale || 1.0) * 1.18;
       const sensorWingWidth =
         count === 2 ? 16 : count === 4 ? 24 : Math.max(33, Math.min(44, 24 + count * 1.6));
       const sSpan = count === 2 ? 16 : count === 4 ? 30 : (sensorWingWidth - 5) * 2;
+      const lumaThreshold = Math.round((sensorSensitivity / 100) * 230);
 
       const cosT = Math.cos(rTheta);
       const sinT = Math.sin(rTheta);
@@ -687,13 +696,16 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           const g = img.data[idx + 1];
           const b = img.data[idx + 2];
           const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-          const isDark = luma < 115;
+          // 12-bit optical ADC reading (0 = deep black, 4095 = pure white)
+          analogVals[i] = Math.round((luma / 255) * 4095);
+          const isDark = luma < lumaThreshold;
           results[i] = lineColor === 'HITAM' ? isDark : !isDark;
         }
       }
+      sensorAnalogRef.current = analogVals;
       return results;
     },
-    [hardwareConfig.sensorCount, hardwareConfig.robotScale]
+    [hardwareConfig.sensorCount, hardwareConfig.robotScale, sensorSensitivity]
   );
 
   // Upload PDF or Image Track handler (renders via pdf.js CDN or fallback vector/image parser)
@@ -907,6 +919,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   useEffect(() => {
     if (isRunning) {
       setIsGelengActive(false);
+      setIsPaused(false);
       const cp = activeCheckpoint >= 1 ? checkpoints[activeCheckpoint] : null;
       const spawnX = cp?.saved ? cp.x : startPos.x;
       const spawnY = cp?.saved ? cp.y : startPos.y;
@@ -935,13 +948,21 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       trailRef.current = [{ x: spawnX, y: spawnY }];
       stepMarkersRef.current = [{ x: spawnX, y: spawnY, stepIndex: chosenStep ?? 0, action: 'START' }];
       setPlacementTool('none');
-      setActiveDrawer('none');
-      setExecStatus({ stepIndex: null, stage: 'READY', message: 'Robot mulai bergerak', stoppedByInterrupt: false });
+      setShowPdfModal(false);
+      setExecStatus({ stepIndex: null, stage: 'READY', message: 'Simulasi berjalan', stoppedByInterrupt: false });
       setSimElapsedSec(0);
       setEncoderLeft(0);
       setEncoderRight(0);
       setLiveSpeeds({ l: 0, r: 0 });
     } else {
+      setIsPaused(false);
+      if (resetStartOnStop) {
+        const cp = activeCheckpoint >= 1 ? checkpoints[activeCheckpoint] : null;
+        const rx = cp?.saved ? cp.x : startPos.x;
+        const ry = cp?.saved ? cp.y : startPos.y;
+        const rdeg = cp?.saved ? cp.deg : initialHeadingDeg;
+        resetRobotToStart(rx, ry, rdeg);
+      }
       onHighlightChange?.({
         running: false,
         planId: null,
@@ -963,7 +984,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
 
       const s = simStateRef.current;
 
-      if (isRunning && !s.finished && currentPlan && currentPlan.items.length > 0) {
+      if (isRunning && !isPaused && !s.finished && currentPlan && currentPlan.items.length > 0) {
         const items = currentPlan.items;
         const currentItem = items[s.itemCursor];
 
@@ -973,7 +994,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           setExecStatus({
             stepIndex: null,
             stage: 'FINISHED',
-            message: `✅ Plan ${currentPlan.planId} Selesai (${(s.elapsedMs / 1000).toFixed(2)}s)`,
+            message: `Plan ${currentPlan.planId} selesai (${(s.elapsedMs / 1000).toFixed(2)}s)`,
             stoppedByInterrupt: false,
           });
           onHighlightChange?.({
@@ -990,7 +1011,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           setExecStatus({
             stepIndex: s.itemCursor,
             stage: 'STOPPED',
-            message: `🛑 Stop Disini (Tahap ${currentItem.stage})`,
+            message: `Stop disini (${currentItem.stage})`,
             stoppedByInterrupt: true,
           });
           onHighlightChange?.({
@@ -1285,7 +1306,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             setExecStatus({
               stepIndex: step.index,
               stage: 'FINISH',
-              message: `🏆 Robot Mencapai Titik Finis! Waktu: ${(s.elapsedMs / 1000).toFixed(2)}s`,
+              message: `Finis tercapai · ${(s.elapsedMs / 1000).toFixed(2)}s`,
               stoppedByInterrupt: false,
             });
           }
@@ -1295,13 +1316,20 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           setEncoderLeft(Math.round(s.encL));
           setEncoderRight(Math.round(s.encR));
           setLiveSpeeds(s.finished ? { l: 0, r: 0 } : { l: Math.round(cmdSpeedL), r: Math.round(cmdSpeedR) });
+          setSensorAnalog(sensorAnalogRef.current);
         }
       } else if (!isRunning) {
-        // Sample sensors passively when idle so LEDs react as user moves robot
+        // Sample sensors passively when idle so LEDs & calibration bars react live
         const passiveSensors = sampleSensorsAtPose(s.x, s.y, s.theta, 'HITAM');
         setSensorReadings(previous =>
           previous.length === passiveSensors.length && previous.every((value, index) => value === passiveSensors[index])
             ? previous : passiveSensors
+        );
+        const nextAnalog = sensorAnalogRef.current;
+        setSensorAnalog(prev =>
+          prev.length === nextAnalog.length && prev.every((v, i) => Math.abs(v - nextAnalog[i]) < 40)
+            ? prev
+            : nextAnalog
         );
       }
 
@@ -2367,6 +2395,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [
     isRunning,
+    isPaused,
     currentPlan,
     chosenStep,
     selectedTrackId,
@@ -2502,12 +2531,16 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     onChangeHardwareConfig(merged);
   };
 
-  const boardPins = getBoardPinOptions(hardwareConfig.mcu);
-  const sensorPresets = getSensorPresetOptions(hardwareConfig.sensorCount);
-  const controlStyle = `min-h-8.5 rounded-xl border px-2.5 py-1 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-sky-500 disabled:opacity-60 ${
+  const barBtn = `inline-flex items-center gap-1.5 h-8 rounded-lg border px-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-45 ${
     isLight
-      ? 'border-slate-200/90 bg-white text-slate-800 hover:border-slate-300 shadow-2xs'
-      : 'border-slate-700/80 bg-[#0d1627] text-slate-100 hover:border-slate-600'
+      ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+      : 'bg-[#111725] hover:bg-slate-800 border-slate-800 text-slate-200'
+  }`;
+
+  const barSelect = `h-8 rounded-lg border px-2.5 text-xs font-semibold outline-none cursor-pointer transition disabled:opacity-45 ${
+    isLight
+      ? 'bg-white border-slate-200 text-slate-800 hover:border-slate-300'
+      : 'bg-[#111725] border-slate-800 text-slate-100 hover:border-slate-700'
   }`;
 
   return (
@@ -2515,7 +2548,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       className={`${
         isFullscreen ? 'fixed inset-0 z-[9999]' : 'w-full h-full relative'
       } flex flex-col ${
-        isLight ? 'bg-slate-50 text-slate-800' : 'bg-[#060c17] text-slate-100'
+        isLight ? 'bg-[#f4f6fa] text-slate-800' : 'bg-[#070a12] text-slate-100'
       } select-none overflow-hidden transition-colors`}
     >
       {/* Hidden File Input for PDF / Track Upload */}
@@ -2527,229 +2560,436 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         className="hidden"
       />
 
-      {/* ── UNIFIED STUDIO COMMAND BAR (Friendly, Elegant, Responsive, Neat & Professional) ── */}
+      {/* ── SLIM TOP ENGINEERING TOOLBAR (Single clean row, zero emoji clutter) ── */}
       <header
-        className={`shrink-0 border-b px-3 py-2 transition-colors ${
+        className={`shrink-0 border-b px-3 py-2 flex flex-wrap items-center justify-between gap-2 ${
           isLight
-            ? 'border-slate-200/90 bg-gradient-to-b from-white to-slate-50/95 shadow-2xs'
-            : 'border-slate-800/90 bg-gradient-to-b from-[#0b1324] to-[#080e1b]'
+            ? 'bg-white border-slate-200/90'
+            : 'bg-[#0c101a] border-slate-800/90'
         }`}
       >
-        {/* Row 1: Track & Plan Selection (Left) + Studio Modules & Transport Controls (Right) */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Left Group: Arena Track Capsule + Plan & Start Index Capsule */}
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            {/* Capsule 1: Track & PDF */}
-            <div
-              className={`inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl border ${
-                isLight
-                  ? 'bg-slate-100/90 border-slate-200/90'
-                  : 'bg-[#0c1629] border-slate-800'
+        {/* Left: Track Selection & PDF Tools */}
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <select
+            value={selectedTrackId}
+            disabled={isRunning}
+            aria-label="Lintasan"
+            onChange={(event) => handleSelectTrack(event.target.value)}
+            className={barSelect}
+          >
+            {tracks.map((track) => (
+              <option key={track.id} value={track.id}>
+                {track.name}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            disabled={isRunning}
+            onClick={() => pdfInputRef.current?.click()}
+            className={barBtn}
+            title="Upload file PDF atau gambar lintasan kustom"
+          >
+            <Upload className="w-3.5 h-3.5 opacity-75" />
+            <span className="hidden sm:inline">Upload PDF</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowPdfModal((v) => !v)}
+            className={`${barBtn} ${
+              showPdfModal ? (isLight ? '!bg-slate-900 !text-white !border-slate-900' : '!bg-slate-100 !text-slate-900 !border-slate-100') : ''
+            }`}
+            title="Paket contoh lintasan PDF siap pakai"
+          >
+            <FileText className="w-3.5 h-3.5 opacity-75" />
+            <span className="hidden md:inline">Contoh Track</span>
+          </button>
+        </div>
+
+        {/* Right: Camera, Zoom, Playback Speed, Trail, Fullscreen & Inspector Toggle */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            value={cameraMode}
+            aria-label="Kamera"
+            onChange={(e) => setCameraMode(e.target.value as CameraViewMode)}
+            className={barSelect}
+          >
+            <option value="2d_top">2D Atas</option>
+            <option value="3d_persp">3D Perspektif</option>
+            <option value="chase_cam">Chase Cam</option>
+            <option value="pov_cam">Kamera Robot</option>
+          </select>
+
+          <div
+            className={`inline-flex items-center rounded-lg border overflow-hidden h-8 ${
+              isLight ? 'bg-white border-slate-200' : 'bg-[#111725] border-slate-800'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setCamZoom((z) => Math.max(0.55, Number((z - 0.15).toFixed(2))))}
+              className={`px-1.5 h-full transition cursor-pointer ${
+                isLight ? 'hover:bg-slate-100 text-slate-600' : 'hover:bg-slate-800 text-slate-300'
               }`}
+              title="Perkecil tampilan"
             >
-              <select
-                value={selectedTrackId}
-                disabled={isRunning}
-                aria-label="Lintasan"
-                onChange={(event) => handleSelectTrack(event.target.value)}
-                className={`min-h-7.5 rounded-xl border px-2.5 py-1 text-xs font-extrabold cursor-pointer outline-none transition ${
-                  isLight
-                    ? 'border-slate-200 bg-white text-slate-900 hover:border-sky-300 shadow-2xs'
-                    : 'border-slate-700/80 bg-[#121f38] text-slate-100 hover:border-sky-500/50'
-                }`}
-              >
-                {tracks.map((track) => (
-                  <option key={track.id} value={track.id}>
-                    🏁 {track.name}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                disabled={isRunning}
-                onClick={() => pdfInputRef.current?.click()}
-                className={`inline-flex min-h-7.5 items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer disabled:opacity-50 ${
-                  isLight
-                    ? 'bg-white hover:bg-sky-50 text-sky-700 border-slate-200 hover:border-sky-300'
-                    : 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border-sky-500/30'
-                }`}
-                title="Upload file PDF atau gambar lintasan kustom"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Upload PDF</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveDrawer(activeDrawer === 'pdf_samples' ? 'none' : 'pdf_samples')}
-                className={`inline-flex min-h-7.5 items-center gap-1 rounded-xl border px-2 py-1 text-[11px] font-bold transition cursor-pointer ${
-                  activeDrawer === 'pdf_samples'
-                    ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-xs'
-                    : isLight
-                    ? 'bg-white hover:bg-emerald-50 text-emerald-700 border-slate-200'
-                    : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/25'
-                }`}
-                title="Lihat & unduh paket contoh file PDF lintasan siap pakai"
-              >
-                <span>📄</span>
-                <span className="hidden md:inline"> Track PDF</span>
-              </button>
-            </div>
-
-            {/* Capsule 2: Plan & Start Index */}
-            <div
-              className={`inline-flex items-center gap-1 p-1 rounded-2xl border ${
-                isLight
-                  ? 'bg-slate-100/90 border-slate-200/90'
-                  : 'bg-[#0c1629] border-slate-800'
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <span className="px-1.5 text-[11px] font-mono font-semibold opacity-80">
+              {Math.round(camZoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setCamZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+              className={`px-1.5 h-full transition cursor-pointer ${
+                isLight ? 'hover:bg-slate-100 text-slate-600' : 'hover:bg-slate-800 text-slate-300'
               }`}
+              title="Perbesar tampilan"
             >
-              <select
-                value={currentPlan?.planId ?? ''}
-                disabled={isRunning || !plans.length}
-                aria-label="Plan"
-                onChange={(event) => {
-                  setStartStep(null);
-                  onChangePlans(plans, Number(event.target.value));
-                }}
-                className={`min-h-7.5 rounded-xl border px-2.5 py-1 text-xs font-extrabold cursor-pointer outline-none transition ${
-                  isLight
-                    ? 'border-slate-200 bg-white text-slate-800 hover:border-amber-300 shadow-2xs'
-                    : 'border-slate-700/80 bg-[#121f38] text-amber-300 hover:border-amber-500/50'
-                }`}
-              >
-                {!currentPlan && <option value="">Belum ada Plan</option>}
-                {(plans.length ? plans : currentPlan ? [currentPlan] : []).map((plan) => (
-                  <option key={plan.planId} value={plan.planId}>
-                    📋 Plan {plan.planId}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={chosenStep ?? ''}
-                disabled={isRunning || !steps.length}
-                aria-label="Mulai dari langkah"
-                onChange={(event) =>
-                  setStartStep(event.target.value === '' ? null : Number(event.target.value))
-                }
-                title="Pilih langkah index awal saat simulasi dijalankan"
-                className={`min-h-7.5 rounded-xl border px-2.5 py-1 text-xs font-bold cursor-pointer outline-none transition ${
-                  isLight
-                    ? 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 shadow-2xs'
-                    : 'border-slate-700/80 bg-[#121f38] text-slate-200 hover:border-sky-500/50'
-                }`}
-              >
-                <option value="">🎯 Mulai: Awal (#0)</option>
-                {steps.map((step, index) => (
-                  <option key={index} value={step.index}>
-                    🎯 Mulai: Index #{step.index}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
           </div>
 
-          {/* Right Group: Studio Drawers Capsule + Transport & Sync Capsule */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Capsule 3: Studio Drawers (OLED, Robot Hardware, PID 1-5, Plan Steps) */}
-            <div
-              className={`inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl border ${
-                isLight
-                  ? 'bg-slate-100/90 border-slate-200/90'
-                  : 'bg-[#0c1629] border-slate-800'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => setActiveDrawer(activeDrawer === 'oled' ? 'none' : 'oled')}
-                aria-expanded={activeDrawer === 'oled'}
-                className={`inline-flex min-h-7.5 items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-extrabold transition cursor-pointer ${
-                  activeDrawer === 'oled'
-                    ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-sm shadow-cyan-500/25'
-                    : isLight
-                    ? 'bg-white hover:bg-cyan-50 text-cyan-800 border-slate-200'
-                    : 'bg-[#121f38] hover:bg-cyan-950/70 text-cyan-300 border-slate-700/80'
-                }`}
-                title="Tampilkan Layar Interaktif OLED Ichibot & 6 Tombol Navigasi"
-              >
-                <span>📟</span>
-                <span>OLED</span>
-              </button>
+          <select
+            value={playbackRate}
+            aria-label="Laju simulasi"
+            onChange={(event) => setPlaybackRate(Number(event.target.value))}
+            className={`${barSelect} font-mono`}
+            title="Kecepatan jalannya simulasi"
+          >
+            <option value={0.1}>0.1×</option>
+            <option value={0.25}>0.25×</option>
+            <option value={0.5}>0.5×</option>
+            <option value={1}>1.0×</option>
+            <option value={2}>2.0×</option>
+          </select>
 
-              <button
-                type="button"
-                onClick={() => setActiveDrawer(activeDrawer === 'hardware' ? 'none' : 'hardware')}
-                aria-expanded={activeDrawer === 'hardware'}
-                className={`inline-flex min-h-7.5 items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-extrabold transition cursor-pointer ${
-                  activeDrawer === 'hardware'
-                    ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm shadow-amber-500/25'
-                    : isLight
-                    ? 'bg-white hover:bg-amber-50 text-amber-800 border-slate-200'
-                    : 'bg-[#121f38] hover:bg-amber-500/20 text-amber-300 border-slate-700/80'
-                }`}
-                title="Konfigurasi Sasis Robot, Jumlah Sensor, Motor RPM & Pinout"
-              >
-                <Cpu className="size-3.5" />
-                <span>Robot ({hardwareConfig.sensorCount}S)</span>
-              </button>
+          <button
+            type="button"
+            onClick={() => setShowTrail((v) => !v)}
+            className={`${barBtn} ${
+              showTrail
+                ? isLight
+                  ? '!bg-sky-50 !border-sky-300 !text-sky-700'
+                  : '!bg-sky-500/15 !border-sky-500/40 !text-sky-300'
+                : ''
+            }`}
+            title="Tampilkan atau sembunyikan jejak lintasan robot"
+          >
+            <Route className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">Jejak</span>
+          </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveDrawer(activeDrawer === 'pid' ? 'none' : 'pid')}
-                aria-expanded={activeDrawer === 'pid'}
-                className={`inline-flex min-h-7.5 items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-extrabold transition cursor-pointer ${
-                  activeDrawer === 'pid'
-                    ? 'bg-fuchsia-500 text-white border-fuchsia-400 shadow-sm shadow-fuchsia-500/25'
-                    : isLight
-                    ? 'bg-white hover:bg-fuchsia-50 text-fuchsia-700 border-slate-200'
-                    : 'bg-[#121f38] hover:bg-fuchsia-500/20 text-fuchsia-300 border-slate-700/80'
-                }`}
-                title="Tuning Kombinasi PID 1 - 5"
-              >
-                <Sliders className="size-3.5" />
-                <span>PID</span>
-              </button>
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((f) => !f)}
+            className={barBtn}
+            title={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveDrawer(activeDrawer === 'plan' ? 'none' : 'plan')}
-                aria-expanded={activeDrawer === 'plan'}
-                className={`inline-flex min-h-7.5 items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-extrabold transition cursor-pointer ${
-                  activeDrawer === 'plan'
-                    ? 'bg-sky-500 text-white border-sky-400 shadow-sm shadow-sky-500/25'
-                    : isLight
-                    ? 'bg-white hover:bg-sky-50 text-slate-700 border-slate-200'
-                    : 'bg-[#121f38] hover:bg-slate-800 text-slate-200 border-slate-700/80'
+          <button
+            type="button"
+            onClick={() => setShowRightPanel((v) => !v)}
+            className={`${barBtn} ${
+              showRightPanel
+                ? isLight
+                  ? '!bg-slate-900 !text-white !border-slate-900'
+                  : '!bg-slate-800 !text-white !border-slate-700'
+                : ''
+            }`}
+            title={showRightPanel ? 'Sembunyikan panel kontrol kanan' : 'Tampilkan panel kontrol kanan'}
+          >
+            {showRightPanel ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      </header>
+
+      {/* ── MAIN WORKSPACE SPLIT: LEFT ARENA VIEWPORT + RIGHT DOCKED CONTROLLER PANEL ── */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+        {/* LEFT: ARENA VIEWPORT + BOTTOM RUN CONFIG & TRANSPORT DOCK */}
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+          {/* Unobstructed 3D/2D Track Canvas */}
+          <div className="relative flex-1 min-h-[260px] w-full overflow-hidden">
+            {/* Minimal Top-Right Floating Timer & Live Status HUD */}
+            <div className="absolute top-3 right-3 z-20 flex items-center gap-2 pointer-events-none">
+              {trackResults.length > 0 && (
+                <div
+                  className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] font-semibold backdrop-blur-sm ${
+                    isLight
+                      ? 'bg-white/90 border-slate-200 text-emerald-700 shadow-2xs'
+                      : 'bg-[#0b101b]/90 border-slate-800 text-emerald-400'
+                  }`}
+                >
+                  Best: {Math.min(...trackResults.map((r) => r.seconds)).toFixed(2)}s
+                </div>
+              )}
+              <div
+                className={`px-3 py-1 rounded-lg border font-mono text-xs font-bold backdrop-blur-sm flex items-center gap-2 ${
+                  isLight
+                    ? 'bg-white/92 border-slate-200 text-slate-900 shadow-2xs'
+                    : 'bg-[#0b101b]/90 border-slate-800 text-slate-100'
                 }`}
-                title="Daftar & Editor Langkah Plan"
               >
-                <span>Langkah ({steps.length})</span>
-              </button>
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isRunning
+                      ? isPaused
+                        ? 'bg-amber-500'
+                        : 'bg-emerald-500 animate-pulse'
+                      : 'bg-slate-400'
+                  }`}
+                />
+                <span>Time: {simElapsedSec.toFixed(2)} s</span>
+              </div>
             </div>
 
-            {/* Capsule 4: Transport Run/Reset & Sync Code */}
-            <div
-              className={`inline-flex items-center gap-1 p-1 rounded-2xl border ${
-                isLight
-                  ? 'bg-slate-100/90 border-slate-200/90'
-                  : 'bg-[#0c1629] border-slate-800'
+            {/* Clean PDF Samples Modal Overlay (only when explicitly opened) */}
+            {showPdfModal && (
+              <div
+                className={`absolute top-3 left-3 right-3 z-30 max-w-2xl rounded-xl border p-4 shadow-xl backdrop-blur-md ${
+                  isLight
+                    ? 'bg-white/95 border-slate-200 text-slate-800'
+                    : 'bg-[#0c101a]/95 border-slate-800 text-slate-100'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-500/15">
+                  <div>
+                    <h4 className="text-xs font-bold">Contoh Lintasan PDF Siap Pakai</h4>
+                    <p className="text-[11px] opacity-65">
+                      Klik lintasan untuk langsung dimuat di arena atau unduh file PDF-nya untuk dicetak.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPdfModal(false)}
+                    className={`p-1 rounded-lg cursor-pointer ${
+                      isLight ? 'hover:bg-slate-100' : 'hover:bg-slate-800'
+                    }`}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {[
+                    { id: 'oval', label: 'Basic Oval', href: '/tracks/track-basic-oval.pdf' },
+                    { id: 'maze', label: 'Perempatan Maze', href: '/tracks/track-perempatan-maze.pdf' },
+                    { id: 'pro', label: 'Lintasan Lomba Pro', href: '/tracks/track-lomba-pro.pdf' },
+                  ].map((sample) => (
+                    <div
+                      key={sample.id}
+                      className={`rounded-lg border p-2.5 flex items-center justify-between gap-2 ${
+                        isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#090d16] border-slate-800'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSelectTrack(sample.id);
+                          setShowPdfModal(false);
+                        }}
+                        className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer text-left truncate"
+                      >
+                        {sample.label}
+                      </button>
+                      <a
+                        href={sample.href}
+                        download
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10px] font-semibold shrink-0 ${
+                          isLight
+                            ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                            : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
+                        }`}
+                      >
+                        <Download className="w-3 h-3" />
+                        PDF
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <canvas
+              ref={viewportCanvasRef}
+              width={1280}
+              height={760}
+              aria-label="Lintasan robot"
+              onClick={handleCanvasClick}
+              onMouseDown={(e) => {
+                if (placementTool !== 'none') return;
+                dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
+              }}
+              onMouseMove={(e) => {
+                if (!dragRef.current.active || cameraMode !== '3d_persp') return;
+                const dx = e.clientX - dragRef.current.lastX;
+                const dy = e.clientY - dragRef.current.lastY;
+                dragRef.current.lastX = e.clientX;
+                dragRef.current.lastY = e.clientY;
+                setCamYaw((y) => y + dx * 0.006);
+                setCamPitch((p) => Math.max(0.3, Math.min(1.35, p + dy * 0.005)));
+              }}
+              onMouseUp={() => {
+                dragRef.current.active = false;
+              }}
+              onWheel={(e) => {
+                setCamZoom((z) => Math.max(0.55, Math.min(2.2, z - e.deltaY * 0.0008)));
+              }}
+              className={`w-full h-full block ${
+                placementTool !== 'none' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
               }`}
-            >
+            />
+
+            {/* Placement Mode Banner */}
+            {placementTool !== 'none' && (
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-slate-900 text-white border border-slate-700 text-xs font-semibold shadow-lg flex items-center gap-3">
+                <span>
+                  {placementTool === 'start' && 'Klik pada lantai arena untuk memindahkan titik START'}
+                  {placementTool === 'finish' && 'Klik pada lantai arena untuk memindahkan titik FINIS'}
+                  {placementTool === 'robot' && 'Klik pada lantai arena untuk memindahkan posisi Robot'}
+                  {placementTool === 'draw_line' && 'Klik titik-titik pada arena untuk menggambar garis lintasan'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPlacementTool('none')}
+                  className="px-2.5 py-0.5 rounded-full bg-sky-500 text-slate-950 font-bold text-[11px] cursor-pointer"
+                >
+                  Selesai
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* ── BOTTOM VIEWPORT CONTROL & TRANSPORT BAR (IDLINEBOT-style) ── */}
+          <div
+            className={`shrink-0 border-t px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs ${
+              isLight
+                ? 'bg-white border-slate-200/90 text-slate-700'
+                : 'bg-[#0c101a] border-slate-800/90 text-slate-200'
+            }`}
+          >
+            {/* Left: MEMORY/PLAN + START AT (ST/CP) + START INDEX */}
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[9px] font-bold uppercase tracking-wider opacity-55">Memory / Plan</span>
+                <select
+                  value={currentPlan?.planId ?? ''}
+                  disabled={isRunning || !plans.length}
+                  aria-label="Plan"
+                  onChange={(event) => {
+                    setStartStep(null);
+                    onChangePlans(plans, Number(event.target.value));
+                  }}
+                  className={`${barSelect} h-7 text-[11px]`}
+                >
+                  {!currentPlan && <option value="">Belum ada Plan</option>}
+                  {(plans.length ? plans : currentPlan ? [currentPlan] : []).map((plan) => (
+                    <option key={plan.planId} value={plan.planId}>
+                      Memory {String(plan.planId).padStart(2, '0')} (Plan {plan.planId})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[9px] font-bold uppercase tracking-wider opacity-55">Start At</span>
+                <select
+                  value={activeCheckpoint}
+                  disabled={isRunning}
+                  aria-label="Titik Start atau Checkpoint"
+                  onChange={(e) => handleJumpToCheckpoint(Number(e.target.value))}
+                  className={`${barSelect} h-7 text-[11px] font-mono`}
+                >
+                  <option value={0}>ST (Start Utama)</option>
+                  {[1, 2, 3, 4, 5, 6].map((cpId) => (
+                    <option key={cpId} value={cpId}>
+                      CP {String(cpId).padStart(2, '0')} {checkpoints[cpId]?.saved ? '' : '(Kosong)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[9px] font-bold uppercase tracking-wider opacity-55">Start Index</span>
+                <select
+                  value={chosenStep ?? ''}
+                  disabled={isRunning || !steps.length}
+                  aria-label="Mulai dari langkah"
+                  onChange={(event) =>
+                    setStartStep(event.target.value === '' ? null : Number(event.target.value))
+                  }
+                  className={`${barSelect} h-7 text-[11px] font-mono`}
+                >
+                  <option value="">Awal (#0)</option>
+                  {steps.map((step, index) => (
+                    <option key={index} value={step.index}>
+                      Index #{step.index}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {/* Compact Live Telemetry Strip */}
+              <div
+                className={`hidden xl:flex items-center gap-2.5 self-end h-7 px-2.5 rounded-lg border font-mono text-[11px] ${
+                  isLight ? 'bg-slate-50 border-slate-200 text-slate-600' : 'bg-[#090d16] border-slate-800 text-slate-300'
+                }`}
+              >
+                <span>
+                  PWM <strong className={isLight ? 'text-slate-900' : 'text-white'}>{liveSpeeds.l}/{liveSpeeds.r}</strong>
+                </span>
+                {hardwareConfig.hasEncoder && (
+                  <>
+                    <span className="opacity-30">|</span>
+                    <span>
+                      ENC <strong>{encoderLeft}/{encoderRight}</strong>
+                    </span>
+                  </>
+                )}
+                {hardwareConfig.ultrasonicMode !== 'none' && (
+                  <>
+                    <span className="opacity-30">|</span>
+                    <span>
+                      ULTRA <strong>{ultrasonicCm}cm</strong>
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Right: Transport Controls (Run/Stop, Pause, Reset, Reset Start: ON/OFF) */}
+            <div className="flex flex-wrap items-center gap-1.5 self-end">
               {onToggleRun && (
                 <button
                   type="button"
                   disabled={!isRunning && !steps.length}
                   onClick={onToggleRun}
-                  className={`inline-flex min-h-7.5 items-center gap-1.5 rounded-xl px-3.5 py-1 text-xs font-extrabold text-white shadow-sm transition cursor-pointer disabled:opacity-50 ${
+                  className={`inline-flex items-center gap-1.5 h-8 px-4 rounded-lg text-xs font-semibold text-white transition cursor-pointer disabled:opacity-45 ${
                     isRunning
-                      ? 'bg-gradient-to-r from-rose-600 to-red-500 hover:from-rose-500 hover:to-red-400 shadow-rose-600/25'
-                      : 'bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 shadow-emerald-600/25'
+                      ? 'bg-rose-600 hover:bg-rose-500'
+                      : 'bg-sky-600 hover:bg-sky-500'
                   }`}
                 >
-                  {isRunning ? <Square className="size-3.5 fill-current" /> : <Play className="size-3.5 fill-current" />}
-                  <span>{isRunning ? 'Berhenti' : 'Jalankan'}</span>
+                  {isRunning ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                  <span>{isRunning ? 'Stop' : 'Run'}</span>
+                </button>
+              )}
+
+              {isRunning && (
+                <button
+                  type="button"
+                  onClick={() => setIsPaused((p) => !p)}
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    isPaused
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                  }`}
+                >
+                  {isPaused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5 fill-current" />}
+                  <span>{isPaused ? 'Resume' : 'Pause'}</span>
                 </button>
               )}
 
@@ -2757,1440 +2997,112 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 type="button"
                 onClick={() => resetRobotToStart()}
                 disabled={isRunning}
+                className={barBtn}
                 title="Kembalikan robot ke posisi Start"
-                className={`inline-flex min-h-7.5 items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
-                  isLight
-                    ? 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
-                    : 'bg-[#121f38] hover:bg-slate-800 text-slate-200 border-slate-700/80'
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setResetStartOnStop((v) => !v)}
+                className={`${barBtn} ${
+                  resetStartOnStop
+                    ? isLight
+                      ? '!bg-sky-50 !border-sky-300 !text-sky-700'
+                      : '!bg-sky-500/15 !border-sky-500/40 !text-sky-300'
+                    : ''
                 }`}
+                title="Jika ON, robot otomatis kembali ke posisi Start/CP saat berhenti"
               >
-                <RotateCcw className="size-3.5" />
-                <span className="hidden sm:inline">Reset</span>
+                <span>Reset Start: {resetStartOnStop ? 'ON' : 'OFF'}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => onSyncToCodeAndBlocks(hardwareConfig, plans, activePlanId)}
-                className="inline-flex min-h-7.5 items-center gap-1 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-slate-950 px-2.5 py-1 text-xs font-extrabold shadow-xs cursor-pointer transition"
-                title="Sinkronkan konfigurasi robot, pinout, dan Plan ke Blok & Kode Arduino (.ino)"
-              >
-                <Sparkles className="size-3.5" />
-                <span className="hidden xl:inline">Sync Kode</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* ── SUB-BAR: Checkpoints (ST, CP1-CP6), Free Move, Geleng, Camera & Track Tools ── */}
-        <div
-          className={`mt-1.5 pt-1.5 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] ${
-            isLight ? 'border-slate-200/80' : 'border-slate-800/80'
-          }`}
-        >
-          {/* Left: Checkpoints Capsule + Interactive Robot Test Mode Capsule */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div
-              className={`inline-flex flex-wrap items-center gap-0.5 px-1.5 py-0.5 rounded-xl border ${
-                isLight ? 'bg-slate-100/80 border-slate-200/90' : 'bg-[#0c1629] border-slate-800'
-              }`}
-            >
-              <span className={`text-[9.5px] font-extrabold uppercase tracking-wider mr-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                Posisi:
-              </span>
-              <button
-                type="button"
-                disabled={isRunning}
-                onClick={() => handleJumpToCheckpoint(0)}
-                className={`px-2 py-0.5 rounded-lg font-extrabold text-[10px] border transition cursor-pointer disabled:opacity-50 ${
-                  activeCheckpoint === 0
-                    ? 'bg-purple-600 text-white border-purple-500 shadow-2xs'
+              {/* Compact Status Pill */}
+              <div
+                className={`hidden 2xl:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[11px] font-medium ${
+                  execStatus.stoppedByInterrupt
+                    ? 'border-rose-500/40 bg-rose-500/10 text-rose-500'
                     : isLight
-                    ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
-                    : 'bg-[#121f38] hover:bg-slate-800 text-slate-300 border-slate-700/80'
-                }`}
-                title="Kembali ke Titik Start Utama (ST)"
-              >
-                ST
-              </button>
-              {[1, 2, 3, 4, 5, 6].map((cpId) => {
-                const cp = checkpoints[cpId];
-                const isSelected = activeCheckpoint === cpId;
-                return (
-                  <button
-                    key={cpId}
-                    type="button"
-                    disabled={isRunning}
-                    onClick={() => handleJumpToCheckpoint(cpId)}
-                    className={`px-1.5 py-0.5 rounded-lg font-bold text-[10px] border transition cursor-pointer disabled:opacity-50 ${
-                      isSelected
-                        ? 'bg-orange-500 text-slate-950 border-orange-400 shadow-2xs font-extrabold'
-                        : cp?.saved
-                        ? isLight
-                          ? 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-300'
-                          : 'bg-sky-950/60 hover:bg-sky-900/80 text-sky-300 border-sky-700/60'
-                        : isLight
-                        ? 'bg-white/80 hover:bg-slate-100 text-slate-400 border-slate-200/80'
-                        : 'bg-[#091120] hover:bg-slate-800 text-slate-500 border-slate-800'
-                    }`}
-                    title={
-                      cp?.saved
-                        ? `Lompat ke CP${cpId}: (${cp.x}, ${cp.y}, ${cp.deg}°)`
-                        : `Simpan posisi ke CP${cpId}`
-                    }
-                  >
-                    CP{cpId}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                disabled={isRunning}
-                onClick={handleSaveCurrentToCheckpoint}
-                className={`ml-0.5 px-2 py-0.5 rounded-lg font-extrabold text-[10px] border transition cursor-pointer disabled:opacity-50 ${
-                  isLight
-                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
-                    : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/30'
-                }`}
-                title="Simpan posisi & sudut robot saat ini ke slot Checkpoint aktif"
-              >
-                +Simpan CP
-              </button>
-            </div>
-
-            <div className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                disabled={isRunning}
-                onClick={() => setFreeMoveMode((v) => !v)}
-                className={`px-2.5 py-1 rounded-xl font-bold text-[10px] border transition cursor-pointer disabled:opacity-50 ${
-                  freeMoveMode
-                    ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-extrabold shadow-xs'
-                    : isLight
-                    ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200/90'
-                    : 'bg-[#0c1629] hover:bg-slate-800 text-slate-300 border-slate-800'
-                }`}
-                title="Geser posisi robot dengan klik langsung di arena atau tombol panah keyboard (↑↓←→)"
-              >
-                🕹️ Free Move {freeMoveMode ? 'ON' : ''}
-              </button>
-
-              <button
-                type="button"
-                disabled={isRunning}
-                onClick={() => setIsGelengActive((v) => !v)}
-                className={`px-2.5 py-1 rounded-xl font-bold text-[10px] border transition cursor-pointer disabled:opacity-50 ${
-                  isGelengActive
-                    ? 'bg-rose-500 text-white border-rose-400 animate-pulse shadow-xs'
-                    : isLight
-                    ? 'bg-rose-50/80 hover:bg-rose-100 text-rose-700 border-rose-200'
-                    : 'bg-rose-500/12 hover:bg-rose-500/25 text-rose-300 border-rose-500/25'
-                }`}
-                title="Goyangkan robot kiri-kanan di tempat untuk menguji pembacaan sensor garis"
-              >
-                〰️ Geleng
-              </button>
-            </div>
-          </div>
-
-          {/* Right: Speed, Camera View, Placement Tools & Fullscreen Capsule */}
-          <div
-            className={`inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-xl border ${
-              isLight ? 'bg-slate-100/80 border-slate-200/90' : 'bg-[#0c1629] border-slate-800'
-            }`}
-          >
-            {/* Speed Selector */}
-            <select
-              value={playbackRate}
-              aria-label="Laju simulasi"
-              onChange={(event) => setPlaybackRate(Number(event.target.value))}
-              className={`rounded-lg border px-2 py-0.5 text-[10px] font-extrabold cursor-pointer outline-none ${
-                isLight
-                  ? 'bg-white border-slate-200 text-slate-700'
-                  : 'bg-[#121f38] border-slate-700/80 text-slate-200'
-              }`}
-              title="Kecepatan jalannya simulasi"
-            >
-              <option value={0.1}>⏱️ 0.1× Slow</option>
-              <option value={0.25}>⏱️ 0.25× Sensor</option>
-              <option value={0.5}>⏱️ 0.5× Pelan</option>
-              <option value={1}>⚡ 1× Normal</option>
-              <option value={2}>🚀 2× Cepat</option>
-            </select>
-
-            {/* Camera View Selector */}
-            <select
-              value={cameraMode}
-              aria-label="Kamera"
-              onChange={(e) => setCameraMode(e.target.value as CameraViewMode)}
-              className={`rounded-lg border px-2 py-0.5 text-[10px] font-extrabold cursor-pointer outline-none ${
-                isLight
-                  ? 'bg-white border-slate-200 text-sky-700'
-                  : 'bg-[#121f38] border-slate-700/80 text-sky-300'
-              }`}
-            >
-              <option value="2d_top">📐 2D Atas</option>
-              <option value="3d_persp">🎥 3D Perspektif</option>
-              <option value="chase_cam">🏎️ Chase Cam</option>
-              <option value="pov_cam">👁️ Kamera Robot</option>
-            </select>
-
-            <span className={`mx-0.5 h-3.5 w-px ${isLight ? 'bg-slate-300' : 'bg-slate-700'}`} />
-
-            {/* Quick Placement & Heading Controls */}
-            <button
-              type="button"
-              onClick={() => setPlacementTool(placementTool === 'start' ? 'none' : 'start')}
-              className={`px-2 py-0.5 rounded-lg border font-bold text-[10px] transition cursor-pointer ${
-                placementTool === 'start'
-                  ? 'bg-purple-600 text-white border-purple-400 shadow-2xs'
-                  : isLight
-                  ? 'bg-white hover:bg-purple-50 border-slate-200 text-purple-700'
-                  : 'bg-[#121f38] hover:bg-slate-800 border-slate-700/80 text-purple-300'
-              }`}
-              title="Klik di lintasan untuk memindahkan titik START"
-            >
-              📍 Start
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPlacementTool(placementTool === 'finish' ? 'none' : 'finish')}
-              className={`px-2 py-0.5 rounded-lg border font-bold text-[10px] transition cursor-pointer ${
-                placementTool === 'finish'
-                  ? 'bg-emerald-600 text-white border-emerald-400 shadow-2xs'
-                  : isLight
-                  ? 'bg-white hover:bg-emerald-50 border-slate-200 text-emerald-700'
-                  : 'bg-[#121f38] hover:bg-slate-800 border-slate-700/80 text-emerald-300'
-              }`}
-              title="Klik di lintasan untuk memindahkan titik FINIS"
-            >
-              🏁 Finis
-            </button>
-
-            <div
-              className={`inline-flex items-center gap-0.5 border rounded-lg px-1.5 py-0.5 text-[10px] ${
-                isLight ? 'bg-white border-slate-200' : 'bg-[#121f38] border-slate-700/80'
-              }`}
-              title="Sudut hadap awal robot (derajat)"
-            >
-              <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>∠</span>
-              <input
-                type="number"
-                value={initialHeadingDeg}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value, 10) || 0;
-                  setInitialHeadingDeg(val);
-                  resetRobotToStart(startPos.x, startPos.y, val);
-                }}
-                className={`w-9 bg-transparent font-mono font-bold text-center outline-none ${
-                  isLight ? 'text-amber-700' : 'text-amber-300'
-                }`}
-              />
-              <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>°</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowTrail((v) => !v)}
-              className={`px-2 py-0.5 rounded-lg font-bold text-[10px] border transition cursor-pointer ${
-                showTrail
-                  ? isLight
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                  : isLight
-                  ? 'bg-white text-slate-500 border-slate-200'
-                  : 'bg-[#121f38] text-slate-400 border-slate-700/80'
-              }`}
-              title="Tampilkan/Sembunyikan garis jejak lintasan robot"
-            >
-              🟢 Jejak
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsFullscreen((f) => !f)}
-              className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[10px] cursor-pointer transition shadow-2xs"
-              title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
-            >
-              {isFullscreen ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* ── MAIN 3D ARENA VIEWPORT (100% Unobstructed Track!) ── */}
-      <div className="relative flex-1 w-full min-h-[220px] overflow-hidden">
-        {activeDrawer === 'oled' && (
-          <div className="absolute top-2 right-2 z-30 w-[330px] rounded-2xl border border-cyan-500/40 bg-[#070b14]/95 p-3.5 text-slate-100 shadow-2xl backdrop-blur-md">
-            <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-800">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-                <span className="text-[11px] font-black tracking-wider uppercase text-cyan-300">
-                  ICHIBOT ULTIMATE 5 • OLED
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveDrawer('none')}
-                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-300 cursor-pointer"
-              >
-                ✕ Tutup
-              </button>
-            </div>
-
-            {/* Interactive 6-Button + 128x64 OLED Layout */}
-            <div className="grid grid-cols-[44px_1fr_44px] items-center gap-2">
-              {/* Left 3 Tactile Buttons: UPL, OKL, DWNL */}
-              <div className="flex flex-col gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const pages: Array<'home' | 'sensor' | 'plan' | 'pid'> = ['home', 'sensor', 'plan', 'pid'];
-                    const idx = pages.indexOf(oledMenuPage);
-                    setOledMenuPage(pages[(idx + pages.length - 1) % pages.length]);
-                  }}
-                  className="py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-black text-[9px] shadow border border-emerald-400/50 cursor-pointer"
-                  title="UPL: Menu Sebelumnya"
-                >
-                  UPL
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (oledMenuPage === 'home' && onToggleRun) {
-                      onToggleRun();
-                    } else if (oledMenuPage === 'sensor') {
-                      setIsGelengActive((v) => !v);
-                    } else if (oledMenuPage === 'plan') {
-                      onSyncToCodeAndBlocks(hardwareConfig, plans, activePlanId);
-                    } else if (oledMenuPage === 'pid') {
-                      setActiveDrawer('pid');
-                    }
-                  }}
-                  className="py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-black text-[9px] shadow border border-emerald-300 cursor-pointer"
-                  title="OKL: Pilih / Jalankan"
-                >
-                  OKL
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const pages: Array<'home' | 'sensor' | 'plan' | 'pid'> = ['home', 'sensor', 'plan', 'pid'];
-                    const idx = pages.indexOf(oledMenuPage);
-                    setOledMenuPage(pages[(idx + 1) % pages.length]);
-                  }}
-                  className="py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-black text-[9px] shadow border border-emerald-400/50 cursor-pointer"
-                  title="DWNL: Menu Berikutnya"
-                >
-                  DWNL
-                </button>
-              </div>
-
-              {/* Center 128x64 Monochrome Cyan/White OLED Screen */}
-              <div className="h-[132px] rounded-xl border-2 border-cyan-500/60 bg-[#020409] p-2.5 font-mono text-[10px] flex flex-col justify-between shadow-[inset_0_0_18px_rgba(34,211,238,0.18)]">
-                <div className="flex items-center justify-between border-b border-cyan-900/80 pb-1 text-[9px] text-cyan-400 font-bold">
-                  <span>ULTIMATE 5S</span>
-                  <span>PLAN:{currentPlan?.planId ?? 1}</span>
-                  <span>{hardwareConfig.sensorCount}S</span>
-                </div>
-
-                {oledMenuPage === 'home' && (
-                  <div className="my-auto space-y-1 text-center">
-                    <div className="text-xs font-black text-white tracking-wider">ICHIBOT SIMULATOR</div>
-                    <div className="text-[9.5px] text-cyan-300">
-                      IDX: #{execStatus.stepIndex ?? chosenStep ?? 0} • {isRunning ? 'RUNNING' : 'READY'}
-                    </div>
-                    <div className="text-[9px] text-emerald-400">
-                      PWM L:{liveSpeeds.l} R:{liveSpeeds.r} | {simElapsedSec.toFixed(1)}s
-                    </div>
-                  </div>
-                )}
-
-                {oledMenuPage === 'sensor' && (
-                  <div className="my-auto space-y-1.5">
-                    <div className="text-[9px] text-cyan-300 font-bold text-center">CAL / VIEW SENSORS</div>
-                    <div className="flex items-center justify-center gap-0.5 h-8 px-1 bg-slate-950 rounded border border-cyan-950">
-                      {sensorReadings.map((act, idx) => (
-                        <div
-                          key={idx}
-                          className={`flex-1 rounded-xs transition-all ${
-                            act ? 'h-6 bg-rose-500 shadow-[0_0_6px_#ff1e56]' : 'h-2 bg-cyan-900/60'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <div className="text-[8.5px] text-center text-slate-400">
-                      OKL: Geleng • UPR/DWNR: Jml Sensor ({hardwareConfig.sensorCount})
-                    </div>
-                  </div>
-                )}
-
-                {oledMenuPage === 'plan' && (
-                  <div className="my-auto space-y-1 text-center">
-                    <div className="text-[9.5px] text-cyan-300 font-bold">SELECT PLAN &amp; INDEX</div>
-                    <div className="text-xs font-extrabold text-amber-300">
-                      ACTIVE PLAN {currentPlan?.planId ?? 1} ({steps.length} Step)
-                    </div>
-                    <div className="text-[9px] text-slate-300">
-                      Start Idx: {chosenStep === null ? '0 (Awal)' : `#${chosenStep}`}
-                    </div>
-                  </div>
-                )}
-
-                {oledMenuPage === 'pid' && (
-                  <div className="my-auto space-y-1">
-                    <div className="text-[9.5px] text-cyan-300 font-bold text-center">
-                      {hardwareConfig.pids[oledCursor % 5]?.label || 'PID 1'}
-                    </div>
-                    <div className="grid grid-cols-3 gap-1 text-center text-[9px] bg-slate-950 py-1 rounded border border-cyan-950">
-                      <div>Kp:<b className="text-amber-300">{hardwareConfig.pids[oledCursor % 5]?.kp}</b></div>
-                      <div>Ki:<b className="text-emerald-300">{hardwareConfig.pids[oledCursor % 5]?.ki}</b></div>
-                      <div>Kd:<b className="text-sky-300">{hardwareConfig.pids[oledCursor % 5]?.kd}</b></div>
-                    </div>
-                    <div className="text-[8.5px] text-center text-slate-400">
-                      UPR/DWNR: Pilih PID 1-5 • OKL: Edit Detail
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between border-t border-cyan-900/80 pt-1 text-[8.5px] text-cyan-400">
-                  <span>{oledMenuPage === 'home' ? (isRunning ? '[OKL]STOP' : '[OKL]RUN') : '[OKL]ACT'}</span>
-                  <span>www.ichibot.id</span>
-                </div>
-              </div>
-
-              {/* Right 3 Tactile Buttons: UPR, OKR, DWNR */}
-              <div className="flex flex-col gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (oledMenuPage === 'plan' && plans.length > 0 && !isRunning) {
-                      const curIdx = plans.findIndex((p) => p.planId === currentPlan?.planId);
-                      const nextPlan = plans[(curIdx + 1) % plans.length];
-                      if (nextPlan) onChangePlans(plans, nextPlan.planId);
-                    } else if (oledMenuPage === 'sensor' && !isRunning) {
-                      const counts: SensorCount[] = [2, 4, 5, 6, 8, 12, 14];
-                      const nextSc = counts[(counts.indexOf(hardwareConfig.sensorCount) + 1) % counts.length];
-                      updateHardware({ sensorCount: nextSc, sensorMode: nextSc >= 6 ? 'mux_4067' : 'direct' }, true, true);
-                    } else {
-                      setOledCursor((c) => (c + 1) % 5);
-                    }
-                  }}
-                  className="py-2 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-black text-[9px] shadow border border-rose-400/50 cursor-pointer"
-                  title="UPR: Naik / Ganti Nilai"
-                >
-                  UPR
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSyncToCodeAndBlocks(hardwareConfig, plans, activePlanId);
-                  }}
-                  className="py-2 rounded-lg bg-rose-500 hover:bg-rose-400 active:scale-95 text-white font-black text-[9px] shadow border border-rose-300 cursor-pointer"
-                  title="OKR: Sync ke Kode Arduino & Blok"
-                >
-                  OKR
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (oledMenuPage === 'plan' && steps.length > 0 && !isRunning) {
-                      const curStepIdx = steps.findIndex((s) => s.index === chosenStep);
-                      const nextStep = curStepIdx + 1 < steps.length ? steps[curStepIdx + 1].index : null;
-                      setStartStep(nextStep);
-                    } else {
-                      setOledCursor((c) => (c + 4) % 5);
-                    }
-                  }}
-                  className="py-2 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-black text-[9px] shadow border border-rose-400/50 cursor-pointer"
-                  title="DWNR: Turun / Langkah Berikutnya"
-                >
-                  DWNR
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-        {activeDrawer === 'plan' && (
-          <section
-            aria-label="Langkah Plan"
-            className={`absolute inset-x-2 top-2 z-30 max-h-[calc(100%-1rem)] overflow-auto rounded-2xl border p-3.5 shadow-2xl backdrop-blur-md ${
-              isLight
-                ? 'border-sky-300/90 bg-white/95 text-slate-800'
-                : 'border-sky-500/40 bg-[#0b1324]/95 text-slate-100'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-500/20">
-              <div>
-                <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-                  <span>📑</span>
-                  <span>{currentPlan ? `Langkah Plan ${currentPlan.planId}` : 'Langkah Plan'}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    isLight ? 'bg-sky-100 text-sky-700' : 'bg-sky-500/20 text-sky-300'
-                  }`}>
-                    {steps.length} Index
-                  </span>
-                </h3>
-                <p className={`text-[11px] mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Klik baris langkah untuk membuka pengaturan pola sensor, kecepatan PWM kiri/kanan, rem, dan PID.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={addStep}
-                  disabled={!currentPlan || isRunning || newStepIndex === undefined}
-                  className={`inline-flex min-h-8 items-center gap-1 rounded-xl border px-3 py-1 text-xs font-extrabold transition cursor-pointer disabled:opacity-50 ${
-                    isLight
-                      ? 'bg-sky-600 hover:bg-sky-500 text-white border-sky-500 shadow-xs'
-                      : 'bg-sky-500 hover:bg-sky-400 text-slate-950 border-sky-400 shadow-xs'
-                  }`}
-                >
-                  + Tambah langkah
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveDrawer('none')}
-                  className={`inline-flex min-h-8 items-center rounded-xl border px-3 py-1 text-xs font-bold transition cursor-pointer ${
-                    isLight
-                      ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
-                  }`}
-                >
-                  Tutup
-                </button>
-              </div>
-            </div>
-            {currentPlan?.items.length ? (
-              <ol className="mt-2.5 space-y-1.5">
-                {currentPlan.items.map((item, position) => {
-                  if (item.type !== 'step') return position === 0 || currentPlan.items[position - 1].type === 'stop_here'
-                    ? <li key={position} className="py-1.5 px-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 font-bold text-xs">🛑 Stop · {item.stage}</li> : null;
-                  const active = isRunning && execStatus.stepIndex === item.index;
-                  const nextItem = currentPlan.items[position + 1];
-                  const numericFields = [
-                    ['index', 'Index', 0, 99], ['triggerValue', 'Durasi gerakan', 0, 20000], ['brake', 'Rem (ms)', 0, 1000],
-                    ['speedL', 'PWM kiri', -255, 255], ['speedR', 'PWM kanan', -255, 255], ['speedA', 'Speed A', -255, 255],
-                    ['timerValue', 'Durasi Speed A', 0, 10000],
-                  ] as const;
-                  const unitOptions = [['ms', 'Milidetik'], ['enc_l', 'Encoder kiri'], ['enc_r', 'Encoder kanan']] as const;
-                  const choices = [
-                    ['triggerMode', 'Pemicu', [['SENSOR', 'Sensor garis'], ['MOTION', 'Langsung bergerak']]],
-                    ['sensorPattern', 'Pola sensor', [
-                      ...(sensorPresets.some(preset => preset.pattern === item.sensorPattern) ? [] : [[item.sensorPattern, item.sensorPattern]]),
-                      ...sensorPresets.map(preset => [preset.pattern, `${preset.label} · ${preset.pattern}`]),
-                    ]],
-                    ['logicOp', 'Logika sensor', [['EQUAL', 'EQUAL'], ['AND', 'AND'], ['OR', 'OR'], ['XOR', 'XOR']]],
-                    ['action', 'Gerakan', [['MAJU', 'Maju'], ['MUNDUR', 'Mundur'], ['LEFT', 'Belok kiri'], ['RIGHT', 'Belok kanan'], ['PAUSE', 'Jeda']]],
-                    ['triggerUnit', 'Satuan durasi gerakan', unitOptions],
-                    ['pidId', 'Profil PID', [['0', 'Tanpa PID'], ...hardwareConfig.pids.map(profile => [String(profile.id), `PID ${profile.id} · ${profile.label}`])]],
-                    ['timerUnit', 'Satuan Speed A', unitOptions],
-                    ['lineColor', 'Warna garis', [['HITAM', 'Hitam'], ['PUTIH', 'Putih']]],
-                  ] as const;
-                  const actionLabel = choices[3][2].find(([value]) => value === item.action)?.[1];
-                  return (
-                    <li
-                      key={item.blockId ?? position}
-                      aria-current={active ? 'step' : undefined}
-                      className={`rounded-xl border transition-all overflow-hidden ${
-                        active
-                          ? isLight
-                            ? 'bg-sky-50 border-sky-400 ring-1 ring-sky-400/50'
-                            : 'bg-sky-950/70 border-sky-400 ring-1 ring-sky-400/50'
-                          : expandedStep === position
-                          ? isLight
-                            ? 'bg-slate-50/90 border-slate-300'
-                            : 'bg-[#101b31] border-slate-700'
-                          : isLight
-                          ? 'bg-white hover:bg-slate-50 border-slate-200/90'
-                          : 'bg-[#0d1628] hover:bg-[#111d34] border-slate-800'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        aria-expanded={expandedStep === position}
-                        onClick={() => setExpandedStep(value => value === position ? null : position)}
-                        className="flex min-h-10 w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className={`px-2 py-0.5 rounded-lg font-mono font-extrabold text-[11px] ${
-                            active
-                              ? 'bg-sky-500 text-slate-950'
-                              : isLight
-                              ? 'bg-slate-100 text-slate-800 border border-slate-200'
-                              : 'bg-slate-800 text-sky-300 border border-slate-700'
-                          }`}>
-                            Langkah {item.index} · {actionLabel}
-                          </span>
-                          <span className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] border ${
-                            isLight ? 'bg-slate-50 border-slate-200 text-slate-600' : 'bg-slate-900/80 border-slate-800 text-slate-300'
-                          }`}>
-                            {item.triggerMode === 'SENSOR' ? `Pola: ${item.sensorPattern}` : 'Gerak Langsung'}
-                          </span>
-                          {nextItem?.type === 'stop_here' && (
-                            <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 text-[10px] font-extrabold">
-                              🛑 Stop
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold ${
-                            isLight ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                          }`}>
-                            {item.speedL} / {item.speedR} PWM
-                          </span>
-                          <span className="text-[10px] opacity-60">{expandedStep === position ? '▲' : '▼'}</span>
-                        </div>
-                      </button>
-                      {expandedStep === position && (
-                        <fieldset disabled={isRunning || !plans.length} className={`grid grid-cols-2 gap-2.5 px-3 pb-3 pt-2 border-t text-xs sm:grid-cols-4 ${
-                          isLight ? 'border-slate-200/80' : 'border-slate-800'
-                        }`}>
-                          {choices.map(([field, label, options]) => (
-                            <label key={field} className="grid min-w-0 gap-1 font-semibold">
-                              <span className={`text-[10.5px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>{label}</span>
-                              <select
-                                value={item[field]}
-                                className={controlStyle}
-                                onChange={event => editStep(position, { [field]: field === 'pidId' ? Number(event.target.value) : event.target.value })}
-                              >
-                                {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-                              </select>
-                            </label>
-                          ))}
-                          {numericFields.map(([field, label, min, max]) => (
-                            <label key={field} className="grid min-w-0 gap-1 font-semibold">
-                              <span className={`text-[10.5px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>{label}</span>
-                              <input
-                                key={item[field]}
-                                type="number"
-                                min={min}
-                                max={max}
-                                defaultValue={item[field]}
-                                className={controlStyle}
-                                onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                                onBlur={event => {
-                                  const input = event.currentTarget;
-                                  const value = Number.isFinite(input.valueAsNumber) ? Math.min(max, Math.max(min, Math.round(input.valueAsNumber))) : item[field];
-                                  input.value = String(value);
-                                  if (value !== item[field]) editStep(position, { [field]: value });
-                                }}
-                              />
-                            </label>
-                          ))}
-                          <label className="grid min-w-0 gap-1 font-semibold">
-                            <span className={`text-[10.5px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>Berhenti setelah</span>
-                            <select
-                              value={nextItem?.type === 'stop_here' ? nextItem.stage : ''}
-                              className={controlStyle}
-                              onChange={event => changeStop(position, event.target.value as '' | 'ACTION' | 'SPEED_A')}
-                            >
-                              <option value="">Lanjut ke langkah berikutnya</option>
-                              <option value="ACTION">Gerakan dan rem</option>
-                              <option value="SPEED_A">Speed A</option>
-                            </select>
-                          </label>
-                          <div className="flex items-end">
-                            <button
-                              type="button"
-                              className={`w-full min-h-8.5 rounded-xl border px-2.5 py-1 text-xs font-extrabold transition cursor-pointer ${
-                                isLight
-                                  ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
-                                  : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border-rose-500/30'
-                              }`}
-                              onClick={() => {
-                                replacePlanItems(currentPlan.items.filter((_, i) => i !== position && !(i === position + 1 && nextItem?.type === 'stop_here')));
-                                setExpandedStep(null);
-                              }}
-                            >
-                              Hapus langkah
-                            </button>
-                          </div>
-                        </fieldset>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            ) : <p className="mt-3 text-xs">Susun Plan di editor blok untuk mulai.</p>}
-          </section>
-        )}
-        {/* Floating Collapsible Drawers with Close Button */}
-        {activeDrawer === 'pdf_samples' && (
-          <div
-            className={`absolute top-2 left-2 right-2 z-30 px-4 py-3 rounded-xl backdrop-blur-md border shadow-2xl flex flex-wrap items-center justify-between gap-3 text-xs ${
-              isLight
-                ? 'bg-white/95 border-emerald-400 text-slate-800'
-                : 'bg-[#0e1b30]/95 border-emerald-500/40 text-slate-100'
-            }`}
-          >
-            <div>
-              <div className={`font-bold ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`}>
-                📄 Paket Contoh File PDF Track Siap Pakai
-              </div>
-              <div className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                Klik nama track untuk langsung mencoba di arena, atau unduh file PDF-nya.
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                { id: 'oval', label: 'Track 1: Basic Oval', href: '/tracks/track-basic-oval.pdf' },
-                { id: 'maze', label: 'Track 2: Perempatan Maze', href: '/tracks/track-perempatan-maze.pdf' },
-                { id: 'pro', label: 'Track 3: Lomba Pro', href: '/tracks/track-lomba-pro.pdf' },
-              ].map((sample) => (
-                <div
-                  key={sample.id}
-                  className={`flex items-center gap-1.5 border rounded-lg px-2.5 py-1.5 ${
-                    isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#091220] border-slate-700'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleSelectTrack(sample.id);
-                      setActiveDrawer('none');
-                    }}
-                    className={`font-bold cursor-pointer ${
-                      isLight ? 'text-sky-600 hover:text-sky-700' : 'text-sky-300 hover:text-sky-200'
-                    }`}
-                  >
-                    {sample.label}
-                  </button>
-                  <a
-                    href={sample.href}
-                    download
-                    className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                      isLight
-                        ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-700'
-                        : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300'
-                    }`}
-                  >
-                    ⬇ PDF
-                  </a>
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() => setActiveDrawer('none')}
-                className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
-                  isLight
-                    ? 'bg-slate-200 hover:bg-slate-300 text-slate-700'
-                    : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                    ? 'border-slate-200 bg-slate-50 text-slate-600'
+                    : 'border-slate-800 bg-[#090d16] text-slate-300'
                 }`}
               >
-                ✕ Tutup
-              </button>
-            </div>
-          </div>
-        )}
-
-        {activeDrawer === 'hardware' && (
-          <div
-            className={`absolute top-2 left-2 right-2 z-30 px-4 py-3 rounded-xl backdrop-blur-md border shadow-2xl space-y-3 text-xs max-h-[85%] overflow-y-auto ${
-              isLight
-                ? 'bg-white/95 border-amber-400 text-slate-800'
-                : 'bg-[#0e1b30]/95 border-amber-500/40 text-slate-100'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div className={`font-extrabold flex items-center gap-2 ${isLight ? 'text-amber-700' : 'text-amber-300'}`}>
-                <Settings className="w-4 h-4" /> ⚙️ Konfigurasi Robot Real, Motor RPM & Smart Auto-Pinout
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => updateHardware({}, true, true)}
-                  className={`px-2.5 py-1 rounded-lg border font-bold text-[11px] cursor-pointer ${
-                    isLight
-                      ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
-                      : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/40'
-                  }`}
-                >
-                  ✨ Estimasi Pin & PID Otomatis
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveDrawer('none')}
-                  className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
-                    isLight
-                      ? 'bg-slate-200 hover:bg-slate-300 text-slate-700'
-                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                  }`}
-                >
-                  ✕ Tutup
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-              {/* Robot Preset */}
-              <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#091220] border-slate-800'}`}>
-                <label className={`block text-[10px] font-bold uppercase mb-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Jenis Robot
-                </label>
-                <select
-                  value={hardwareConfig.preset}
-                  onChange={(e) => {
-                    const preset = e.target.value as RobotHardwareConfig['preset'];
-                    const name =
-                      preset === 'line_follower'
-                        ? 'Robot Line Follower'
-                        : preset === 'maze_solver'
-                          ? 'Maze Solver Pro'
-                          : 'Robot Bebas';
-                    updateHardware({ preset, robotName: name });
-                  }}
-                  className={`w-full border rounded px-2 py-1 font-semibold ${
-                    isLight ? 'bg-white text-slate-800 border-slate-300' : 'bg-[#111e34] text-slate-100 border-slate-700'
-                  }`}
-                >
-                  <option value="line_follower">🏎️ Line Follower</option>
-                  <option value="maze_solver">🧩 Maze Solver Pro</option>
-                  <option value="free_robot">🤖 Robot Bebas (Custom)</option>
-                </select>
-              </div>
-
-              {/* Microcontroller */}
-              <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#091220] border-slate-800'}`}>
-                <label className={`block text-[10px] font-bold uppercase mb-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Mikrokontroler
-                </label>
-                <select
-                  value={hardwareConfig.mcu}
-                  onChange={(e) =>
-                    updateHardware({ mcu: e.target.value as RobotMcuId }, true, false)
-                  }
-                  className={`w-full border rounded px-2 py-1 font-bold ${
-                    isLight ? 'bg-white text-sky-700 border-slate-300' : 'bg-[#111e34] text-sky-300 border-slate-700'
-                  }`}
-                >
-                  <option value="Arduino Uno">Arduino Uno</option>
-                  <option value="Arduino Nano">Arduino Nano</option>
-                  <option value="Arduino Mega">Arduino Mega</option>
-                  <option value="ESP32 DevKit V1">ESP32 DevKit V1</option>
-                  <option value="NodeMCU / ESP8266">NodeMCU / ESP8266</option>
-                </select>
-              </div>
-
-              {/* Jumlah Sensor Garis */}
-              <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#091220] border-slate-800'}`}>
-                <label className={`block text-[10px] font-bold uppercase mb-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Jumlah Sensor Garis (0 / X)
-                </label>
-                <select
-                  value={hardwareConfig.sensorCount}
-                  onChange={(e) => {
-                    const sc = parseInt(e.target.value, 10) as SensorCount;
-                    const mode: SensorReadMode =
-                      (sc === 2 || sc === 4)
-                        ? 'direct'
-                        : (sc >= 6 ? 'mux_4067' : (hardwareConfig.sensorMode === 'direct' ? 'mux_4051' : hardwareConfig.sensorMode));
-                    updateHardware({ sensorCount: sc, sensorMode: mode }, true, true);
-                  }}
-                  className={`w-full border rounded px-2 py-1 font-bold ${
-                    isLight ? 'bg-white text-emerald-700 border-slate-300' : 'bg-[#111e34] text-emerald-300 border-slate-700'
-                  }`}
-                >
-                  {[2, 4, 5, 6, 8, 12, 14].map((n) => (
-                    <option key={n} value={n}>
-                      {n} Sensor {n === 14 ? '(Ichibot Ultimate 5)' : `(Pola: ${'0'.repeat(Math.min(2, n)) + 'x'.repeat(Math.max(0, n - 4)) + (n > 2 ? '0'.repeat(Math.min(2, n - 2)) : '')})`}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Mode Pembacaan Sensor (Direct vs Multiplexer) */}
-              <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#091220] border-slate-800'}`}>
-                <label className={`block text-[10px] font-bold uppercase mb-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Mode Baca Sensor / Mux
-                </label>
-                {hardwareConfig.sensorCount === 2 || hardwareConfig.sensorCount === 4 ? (
-                  <div className={`px-2 py-1.5 rounded text-xs font-semibold flex items-center justify-between ${
-                    isLight ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-emerald-950/40 text-emerald-300 border border-emerald-800/60'
-                  }`}>
-                    <span>⚡ Tanpa Multiplexer (Direct Pin)</span>
-                    <span className="text-[10px] opacity-75">Otomatis ({hardwareConfig.sensorCount} Sensor)</span>
-                  </div>
+                {execStatus.stoppedByInterrupt ? (
+                  <OctagonAlert className="w-3.5 h-3.5 shrink-0" />
                 ) : (
-                  <select
-                    value={hardwareConfig.sensorMode}
-                    onChange={(e) =>
-                      updateHardware({ sensorMode: e.target.value as SensorReadMode }, true, false)
-                    }
-                    className={`w-full border rounded px-2 py-1 font-semibold ${
-                      isLight ? 'bg-white text-slate-800 border-slate-300' : 'bg-[#111e34] text-slate-100 border-slate-700'
-                    }`}
-                  >
-                    <option value="mux_4067">Multiplexer CD74HC4067 (S0..S3 + SIG)</option>
-                    <option value="mux_4051">Multiplexer 74HC4051 (S0..S2 + SIG)</option>
-                    <option value="direct">Pin Sensor Langsung (Direct ADC/Digital)</option>
-                  </select>
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
                 )}
-              </div>
-
-              {/* Jenis Motor & RPM */}
-              <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#091220] border-slate-800'}`}>
-                <label className={`block text-[10px] font-bold uppercase mb-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Jenis Motor DC
-                </label>
-                <select
-                  value={hardwareConfig.motorPreset}
-                  onChange={(e) => {
-                    const mp = e.target.value as MotorPresetId;
-                    const info = MOTOR_PRESETS[mp];
-                    updateHardware(
-                      {
-                        motorPreset: mp,
-                        motorRpm: info.rpm,
-                        wheelDiameterMm: info.wheelMm,
-                      },
-                      false,
-                      true
-                    );
-                  }}
-                  className={`w-full border rounded px-2 py-1 font-bold ${
-                    isLight ? 'bg-white text-amber-700 border-slate-300' : 'bg-[#111e34] text-amber-300 border-slate-700'
-                  }`}
-                >
-                  {Object.entries(MOTOR_PRESETS).map(([id, m]) => (
-                    <option key={id} value={id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Input RPM Motor Manual */}
-              <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#091220] border-slate-800'}`}>
-                <label className={`block text-[10px] font-bold uppercase mb-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Kecepatan Motor (RPM) & Ø Roda
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
-                    min={50}
-                    max={3000}
-                    value={hardwareConfig.motorRpm}
-                    onChange={(e) =>
-                      updateHardware(
-                        {
-                          motorPreset: 'custom',
-                          motorRpm: Math.max(50, parseInt(e.target.value, 10) || 300),
-                        },
-                        false,
-                        true
-                      )
-                    }
-                    className={`w-20 border rounded px-2 py-1 font-mono font-bold ${
-                      isLight ? 'bg-white text-amber-700 border-slate-300' : 'bg-[#111e34] text-amber-300 border-slate-700'
-                    }`}
-                  />
-                  <span className={`text-[10px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>RPM</span>
-                  <input
-                    type="number"
-                    min={20}
-                    max={120}
-                    value={hardwareConfig.wheelDiameterMm}
-                    onChange={(e) =>
-                      updateHardware({
-                        wheelDiameterMm: Math.max(20, parseInt(e.target.value, 10) || 34),
-                      })
-                    }
-                    className={`w-14 border rounded px-1.5 py-1 font-mono ${
-                      isLight ? 'bg-white text-slate-800 border-slate-300' : 'bg-[#111e34] text-slate-200 border-slate-700'
-                    }`}
-                  />
-                  <span className={`text-[10px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>mm</span>
-                </div>
-              </div>
-
-              {/* Wheel Encoder Toggle */}
-              <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#091220] border-slate-800'}`}>
-                <label className={`block text-[10px] font-bold uppercase mb-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Encoder Roda (L & R)
-                </label>
-                <select
-                  value={hardwareConfig.hasEncoder ? 'yes' : 'no'}
-                  onChange={(e) => updateHardware({ hasEncoder: e.target.value === 'yes' })}
-                  className={`w-full border rounded px-2 py-1 font-bold ${
-                    isLight ? 'bg-white text-cyan-700 border-slate-300' : 'bg-[#111e34] text-cyan-300 border-slate-700'
-                  }`}
-                >
-                  <option value="yes">✅ Ada Encoder (ms / Enc L / Enc R)</option>
-                  <option value="no">❌ Tidak Ada Encoder (Hanya ms)</option>
-                </select>
-              </div>
-
-              {/* Ultrasonic Sensor Toggle */}
-              <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#091220] border-slate-800'}`}>
-                <label className={`block text-[10px] font-bold uppercase mb-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Sensor Ultrasonic
-                </label>
-                <select
-                  value={hardwareConfig.ultrasonicMode}
-                  onChange={(e) =>
-                    updateHardware({ ultrasonicMode: e.target.value as UltrasonicMode })
-                  }
-                  className={`w-full border rounded px-2 py-1 font-semibold ${
-                    isLight ? 'bg-white text-slate-800 border-slate-300' : 'bg-[#111e34] text-slate-100 border-slate-700'
-                  }`}
-                >
-                  <option value="none">Tidak Pakai Ultrasonic</option>
-                  <option value="front">1 Ultrasonic (Depan)</option>
-                  <option value="three">3 Ultrasonic (Depan, Kiri, Kanan)</option>
-                </select>
+                <span className="truncate max-w-[200px]">{execStatus.message}</span>
               </div>
             </div>
-
-            {/* Desain Sasis, Skala Robot, Gambar Jalur & Finis Otomatis */}
-            <div className={`flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-[11px] ${isLight ? 'border-slate-200' : 'border-slate-800'}`}>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setRobotChassisStyle((s) => (s === 'ichibot' ? 'classic' : 'ichibot'))}
-                  className={`px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer ${
-                    robotChassisStyle === 'ichibot'
-                      ? isLight
-                        ? 'bg-indigo-50 text-indigo-700 border-indigo-300'
-                        : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
-                      : isLight
-                      ? 'bg-slate-100 text-slate-700 border-slate-300'
-                      : 'bg-slate-800 text-slate-300 border-slate-700'
-                  }`}
-                >
-                  🏎️ Sasis: {robotChassisStyle === 'ichibot' ? 'Ichibot Ultimate 5' : 'Classic T-Chassis'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const scales = [0.85, 1.0, 1.25, 1.45];
-                    const nextScale = scales[(scales.indexOf(hardwareConfig.robotScale) + 1) % scales.length] || 1.0;
-                    updateHardware({ robotScale: nextScale });
-                  }}
-                  className={`px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
-                    isLight
-                      ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-amber-800'
-                      : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-amber-300'
-                  }`}
-                >
-                  🔍 Ukuran Robot: {hardwareConfig.robotScale}×
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedTrackId('empty');
-                    setLastDrawPoint(null);
-                    setPlacementTool(placementTool === 'draw_line' ? 'none' : 'draw_line');
-                    setActiveDrawer('none');
-                  }}
-                  className={`px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
-                    placementTool === 'draw_line'
-                      ? 'bg-sky-600 text-white border-sky-400'
-                      : isLight
-                      ? 'bg-sky-50 hover:bg-sky-100 border-sky-200 text-sky-700'
-                      : 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-500/30 text-sky-300'
-                  }`}
-                >
-                  ✏️ Gambar Jalur Sendiri
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAutoFinish((v) => !v)}
-                  className={`px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
-                    autoFinish
-                      ? isLight
-                        ? 'bg-teal-50 text-teal-700 border-teal-300'
-                        : 'bg-teal-500/20 text-teal-300 border-teal-500/40'
-                      : isLight
-                      ? 'bg-slate-100 text-slate-500 border-slate-300'
-                      : 'bg-slate-800 text-slate-400 border-slate-700'
-                  }`}
-                >
-                  🏁 Finis Otomatis: {autoFinish ? 'ON' : 'OFF'}
-                </button>
-              </div>
-            </div>
-
-            {/* Pin Selector Row (PWM, Multiplexer S0..S3/SIG, Encoder Interrupt) */}
-            <div
-              className={`flex flex-wrap items-center gap-3 pt-1 border-t text-[11px] ${
-                isLight ? 'border-slate-200' : 'border-slate-800'
-              }`}
-            >
-              <span className={`font-bold ${isLight ? 'text-sky-700' : 'text-sky-400'}`}>
-                🔌 Pilihan Pin Otomatis ({hardwareConfig.mcu}):
-              </span>
-              <label className="flex items-center gap-1">
-                <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>PWM L:</span>
-                <select
-                  value={hardwareConfig.pins.pwmL}
-                  onChange={(e) =>
-                    updateHardware({ pins: { ...hardwareConfig.pins, pwmL: e.target.value } })
-                  }
-                  className={`border rounded px-1.5 py-0.5 font-mono ${
-                    isLight ? 'bg-white border-slate-300 text-amber-700' : 'bg-[#111e34] border-slate-700 text-amber-300'
-                  }`}
-                >
-                  {boardPins.pwmPins.map((p) => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-1">
-                <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>PWM R:</span>
-                <select
-                  value={hardwareConfig.pins.pwmR}
-                  onChange={(e) =>
-                    updateHardware({ pins: { ...hardwareConfig.pins, pwmR: e.target.value } })
-                  }
-                  className={`border rounded px-1.5 py-0.5 font-mono ${
-                    isLight ? 'bg-white border-slate-300 text-amber-700' : 'bg-[#111e34] border-slate-700 text-amber-300'
-                  }`}
-                >
-                  {boardPins.pwmPins.map((p) => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
-              </label>
-
-              {hardwareConfig.sensorMode !== 'direct' && hardwareConfig.sensorCount !== 2 && hardwareConfig.sensorCount !== 4 ? (
-                <>
-                  <span className={`font-mono ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`}>
-                    Mux S0..S3: [{hardwareConfig.pins.muxS0}, {hardwareConfig.pins.muxS1}, {hardwareConfig.pins.muxS2}
-                    {hardwareConfig.sensorMode === 'mux_4067' ? `, ${hardwareConfig.pins.muxS3}` : ''}]
-                  </span>
-                  <label className="flex items-center gap-1">
-                    <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Mux SIG:</span>
-                    <select
-                      value={hardwareConfig.pins.muxSig}
-                      onChange={(e) =>
-                        updateHardware({ pins: { ...hardwareConfig.pins, muxSig: e.target.value } })
-                      }
-                      className={`border rounded px-1.5 py-0.5 font-mono ${
-                        isLight ? 'bg-white border-slate-300 text-emerald-700' : 'bg-[#111e34] border-slate-700 text-emerald-300'
-                      }`}
-                    >
-                      {boardPins.analogPins.map((p) => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
-                    </select>
-                  </label>
-                </>
-              ) : (
-                <span className={`font-mono ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`}>
-                  Direct Pin Sensor: [{hardwareConfig.pins.sensorDirectPins.slice(0, hardwareConfig.sensorCount).join(', ')}] (Tanpa Mux)
-                </span>
-              )}
-
-              {hardwareConfig.hasEncoder && (
-                <span className={`font-mono ${isLight ? 'text-cyan-700' : 'text-cyan-300'}`}>
-                  Interrupt Enc L/R: [{hardwareConfig.pins.encLA}, {hardwareConfig.pins.encRA}]
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {activeDrawer === 'pid' && (
-          <div
-            className={`absolute top-2 left-2 right-2 z-30 px-4 py-3 rounded-xl backdrop-blur-md border shadow-2xl space-y-2.5 text-xs ${
-              isLight
-                ? 'bg-white/95 border-fuchsia-400 text-slate-800'
-                : 'bg-[#12112a]/95 border-fuchsia-500/40 text-slate-100'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className={`font-extrabold ${isLight ? 'text-fuchsia-700' : 'text-fuchsia-300'}`}>
-                  🎛️ Kombinasi PID 1 – 5 (Menyesuaikan Motor {hardwareConfig.motorRpm} RPM & {hardwareConfig.sensorCount} Sensor)
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateHardware({
-                      pids: computeAutoPidProfiles(hardwareConfig.motorRpm, hardwareConfig.sensorCount),
-                    })
-                  }
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold text-[11px] cursor-pointer ${
-                    isLight
-                      ? 'bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 border-fuchsia-300'
-                      : 'bg-fuchsia-500/20 hover:bg-fuchsia-500/30 text-fuchsia-200 border-fuchsia-500/40'
-                  }`}
-                >
-                  <Zap className="w-3.5 h-3.5" /> Reset Kombinasi Auto PID 1–5
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveDrawer('none')}
-                  className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
-                    isLight
-                      ? 'bg-slate-200 hover:bg-slate-300 text-slate-700'
-                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                  }`}
-                >
-                  ✕ Tutup
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
-              {hardwareConfig.pids.map((pid, idx) => (
-                <div
-                  key={pid.id}
-                  className={`border rounded-lg p-2 space-y-1.5 ${
-                    isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#090d1a] border-slate-800'
-                  }`}
-                >
-                  <div className={`font-bold text-[11px] truncate ${isLight ? 'text-fuchsia-700' : 'text-fuchsia-300'}`}>
-                    {pid.label}
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                    <label className="flex flex-col">
-                      <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Kp</span>
-                      <input
-                        type="number"
-                        step="0.5"
-                        value={pid.kp}
-                        onChange={(e) => {
-                          const nextPids = [...hardwareConfig.pids] as RobotHardwareConfig['pids'];
-                          nextPids[idx] = { ...pid, kp: parseFloat(e.target.value) || 0 };
-                          updateHardware({ pids: nextPids });
-                        }}
-                        className={`border rounded px-1.5 py-0.5 font-mono font-bold ${
-                          isLight ? 'bg-white border-slate-300 text-amber-700' : 'bg-[#11192e] border-slate-700 text-amber-300'
-                        }`}
-                      />
-                    </label>
-                    <label className="flex flex-col">
-                      <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Ki</span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={pid.ki}
-                        onChange={(e) => {
-                          const nextPids = [...hardwareConfig.pids] as RobotHardwareConfig['pids'];
-                          nextPids[idx] = { ...pid, ki: parseFloat(e.target.value) || 0 };
-                          updateHardware({ pids: nextPids });
-                        }}
-                        className={`border rounded px-1.5 py-0.5 font-mono font-bold ${
-                          isLight ? 'bg-white border-slate-300 text-emerald-700' : 'bg-[#11192e] border-slate-700 text-emerald-300'
-                        }`}
-                      />
-                    </label>
-                    <label className="flex flex-col">
-                      <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>Kd</span>
-                      <input
-                        type="number"
-                        step="0.5"
-                        value={pid.kd}
-                        onChange={(e) => {
-                          const nextPids = [...hardwareConfig.pids] as RobotHardwareConfig['pids'];
-                          nextPids[idx] = { ...pid, kd: parseFloat(e.target.value) || 0 };
-                          updateHardware({ pids: nextPids });
-                        }}
-                        className={`border rounded px-1.5 py-0.5 font-mono font-bold ${
-                          isLight ? 'bg-white border-slate-300 text-sky-700' : 'bg-[#11192e] border-slate-700 text-sky-300'
-                        }`}
-                      />
-                    </label>
-                    <label className="flex flex-col">
-                      <span className={isLight ? 'text-slate-500' : 'text-slate-400'}>dt (ms)</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={pid.dt}
-                        onChange={(e) => {
-                          const nextPids = [...hardwareConfig.pids] as RobotHardwareConfig['pids'];
-                          nextPids[idx] = { ...pid, dt: Math.max(1, parseInt(e.target.value, 10) || 10) };
-                          updateHardware({ pids: nextPids });
-                        }}
-                        className={`border rounded px-1.5 py-0.5 font-mono font-bold ${
-                          isLight ? 'bg-white border-slate-300 text-purple-700' : 'bg-[#11192e] border-slate-700 text-purple-300'
-                        }`}
-                      />
-                    </label>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <canvas
-          ref={viewportCanvasRef}
-          width={1280}
-          height={760}
-          aria-label="Lintasan robot"
-          onClick={handleCanvasClick}
-          onMouseDown={(e) => {
-            if (placementTool !== 'none') return;
-            dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
-          }}
-          onMouseMove={(e) => {
-            if (!dragRef.current.active || cameraMode !== '3d_persp') return;
-            const dx = e.clientX - dragRef.current.lastX;
-            const dy = e.clientY - dragRef.current.lastY;
-            dragRef.current.lastX = e.clientX;
-            dragRef.current.lastY = e.clientY;
-            setCamYaw((y) => y + dx * 0.006);
-            setCamPitch((p) => Math.max(0.3, Math.min(1.35, p + dy * 0.005)));
-          }}
-          onMouseUp={() => {
-            dragRef.current.active = false;
-          }}
-          onWheel={(e) => {
-            setCamZoom((z) => Math.max(0.55, Math.min(2.2, z - e.deltaY * 0.0008)));
-          }}
-          className={`w-full h-full block ${
-            placementTool !== 'none' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
-          }`}
-        />
-
-        {/* Placement Mode Helper Toast */}
-        {placementTool !== 'none' && (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-amber-500 text-slate-950 font-extrabold text-xs shadow-xl flex items-center gap-2">
-            <span>
-              {placementTool === 'start' && 'Klik pada lantai arena untuk memindahkan titik START'}
-              {placementTool === 'finish' && 'Klik pada lantai arena untuk memindahkan titik FINIS'}
-              {placementTool === 'robot' && 'Klik pada lantai arena untuk memindahkan posisi Robot'}
-              {placementTool === 'draw_line' && 'Klik titik-titik pada arena untuk menggambar garis lintasan'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPlacementTool('none')}
-              className="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] cursor-pointer"
-            >
-              Selesai
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* ── STUDIO BOTTOM TELEMETRY & SENSOR STATUS DOCK (Never covers the Arena Track!) ── */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-t text-xs shrink-0 transition-colors ${
-          isLight
-            ? 'bg-gradient-to-t from-slate-100/90 to-white border-slate-200/90 text-slate-700'
-            : 'bg-gradient-to-t from-[#060c17] to-[#0a1324] border-slate-800/90 text-slate-100'
-        }`}
-      >
-        {trackResults.length > 0 && (
-          <p className={`w-full text-[11px] font-bold flex items-center gap-2 ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`}>
-            <span>🏆</span>
-            <span>
-              Finis terakhir: {trackResults[0].seconds.toFixed(2)} dtk · Terbaik sesi ini: {Math.min(...trackResults.map(result => result.seconds)).toFixed(2)} dtk
-            </span>
-          </p>
-        )}
-        {/* Left: Timer, RPM & Motor Speeds */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border font-mono shadow-2xs ${
-              isLight ? 'bg-white border-slate-200/90' : 'bg-[#0e182c] border-slate-800'
-            }`}
-          >
-            <span className={`text-[10px] font-extrabold ${isLight ? 'text-amber-600' : 'text-amber-400'}`}>⏱️ WAKTU</span>
-            <span className={`font-black text-xs ${isLight ? 'text-slate-900' : 'text-white'}`}>
-              {simElapsedSec.toFixed(2)}s
-            </span>
-          </div>
-
-          <div
-            className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border font-mono text-[11px] shadow-2xs ${
-              isLight
-                ? 'bg-white border-slate-200/90 text-slate-700'
-                : 'bg-[#0e182c] border-slate-800 text-slate-300'
-            }`}
-          >
-            <span className={`font-extrabold ${isLight ? 'text-amber-700' : 'text-amber-300'}`}>
-              ⚡ {hardwareConfig.motorRpm} RPM
-            </span>
-            <span className={isLight ? 'text-slate-300' : 'text-slate-700'}>|</span>
-            <span>
-              PWM L/R:{' '}
-              <b className={isLight ? 'text-slate-900' : 'text-white'}>{liveSpeeds.l}</b> /{' '}
-              <b className={isLight ? 'text-slate-900' : 'text-white'}>{liveSpeeds.r}</b>
-            </span>
-            {hardwareConfig.hasEncoder && (
-              <>
-                <span className={isLight ? 'text-slate-300' : 'text-slate-700'}>|</span>
-                <span className={isLight ? 'text-cyan-700' : 'text-cyan-300'}>
-                  Enc: <b>{encoderLeft}</b>/<b>{encoderRight}</b>
-                </span>
-              </>
-            )}
-            {hardwareConfig.ultrasonicMode !== 'none' && (
-              <>
-                <span className={isLight ? 'text-slate-300' : 'text-slate-700'}>|</span>
-                <span className={isLight ? 'text-sky-700' : 'text-sky-300'}>
-                  Ultra: <b>{ultrasonicCm}cm</b>
-                </span>
-              </>
-            )}
           </div>
         </div>
 
-        {/* Center: Kids-Friendly Live Sensor Array ('0' = Garis, 'X' = Luar Garis) */}
-        <div
-          className={`flex items-center gap-2 border px-2.5 py-1 rounded-xl shadow-2xs ${
-            isLight ? 'bg-white border-slate-200/90' : 'bg-[#0e182c] border-slate-800'
-          }`}
-        >
-          <span
-            className={`text-[10px] font-extrabold uppercase tracking-wider ${
-              isLight ? 'text-sky-700' : 'text-sky-300'
-            }`}
-          >
-            Sensor ({hardwareConfig.sensorCount}):
-          </span>
-          <div className="flex items-center gap-1">
-            {sensorReadings.map((active, i) => (
-              <span
-                key={i}
-                title={active ? `Sensor ${i + 1}: 0 (Membaca Garis)` : `Sensor ${i + 1}: X (Tidak Membaca Garis)`}
-                className={`w-4 h-4 rounded-md flex items-center justify-center font-mono text-[10px] font-extrabold border transition-all ${
-                  active
-                    ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-[0_0_8px_rgba(34,197,94,0.8)] scale-105'
-                    : isLight
-                      ? 'bg-slate-50 text-rose-600 border-slate-200'
-                      : 'bg-slate-900 text-rose-400 border-slate-700/80'
-                }`}
-              >
-                {active ? '0' : 'X'}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* Right: Active Running Block / Step Index Status */}
-        <div
-          className={`px-3 py-1 rounded-xl border text-[11px] font-extrabold flex items-center gap-1.5 transition-all shadow-2xs ${
-            execStatus.stoppedByInterrupt
-              ? isLight
-                ? 'bg-rose-50 border-rose-400 text-rose-700 animate-pulse'
-                : 'bg-rose-950/90 border-rose-500 text-rose-200 animate-pulse'
-              : isRunning
-                ? isLight
-                  ? 'bg-emerald-50 border-emerald-400 text-emerald-700'
-                  : 'bg-emerald-950/90 border-emerald-400 text-emerald-200'
-                : isLight
-                  ? 'bg-white border-slate-200/90 text-slate-600'
-                  : 'bg-[#0e182c] border-slate-800 text-slate-300'
-          }`}
-        >
-          {execStatus.stoppedByInterrupt ? (
-            <OctagonAlert className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-rose-600' : 'text-rose-400'}`} />
-          ) : (
-            <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-emerald-600' : 'text-emerald-400'}`} />
-          )}
-          <span className="truncate max-w-[300px]">{execStatus.message}</span>
-        </div>
+        {/* RIGHT: CLEAN DOCKED ROBOT CONTROLLER & ENGINEERING INSPECTOR */}
+        {showRightPanel && (
+          <RobotSimulatorPanel
+            isLight={isLight}
+            isRunning={isRunning}
+            isPaused={isPaused}
+            rightTab={rightTab}
+            setRightTab={setRightTab}
+            hardwareConfig={hardwareConfig}
+            updateHardware={updateHardware}
+            plans={plans}
+            activePlanId={activePlanId}
+            currentPlan={currentPlan}
+            steps={steps}
+            chosenStep={chosenStep}
+            setStartStep={setStartStep}
+            onChangePlans={onChangePlans}
+            onSyncToCodeAndBlocks={onSyncToCodeAndBlocks}
+            onToggleRun={onToggleRun}
+            expandedStep={expandedStep}
+            setExpandedStep={setExpandedStep}
+            newStepIndex={newStepIndex}
+            addStep={addStep}
+            editStep={editStep}
+            changeStop={changeStop}
+            replacePlanItems={replacePlanItems}
+            oledMenuPage={oledMenuPage}
+            setOledMenuPage={setOledMenuPage}
+            oledCursor={oledCursor}
+            setOledCursor={setOledCursor}
+            sensorReadings={sensorReadings}
+            sensorAnalog={sensorAnalog}
+            sensorSensitivity={sensorSensitivity}
+            setSensorSensitivity={setSensorSensitivity}
+            calSlot={calSlot}
+            setCalSlot={setCalSlot}
+            liveSpeeds={liveSpeeds}
+            simElapsedSec={simElapsedSec}
+            execStatus={execStatus}
+            freeMoveMode={freeMoveMode}
+            setFreeMoveMode={setFreeMoveMode}
+            isGelengActive={isGelengActive}
+            setIsGelengActive={setIsGelengActive}
+            placementTool={placementTool}
+            setPlacementTool={setPlacementTool}
+            initialHeadingDeg={initialHeadingDeg}
+            onHeadingChange={(val) => {
+              setInitialHeadingDeg(val);
+              resetRobotToStart(startPos.x, startPos.y, val);
+            }}
+            onSaveCheckpoint={handleSaveCurrentToCheckpoint}
+            activeCheckpoint={activeCheckpoint}
+            robotChassisStyle={robotChassisStyle}
+            setRobotChassisStyle={setRobotChassisStyle}
+            autoFinish={autoFinish}
+            setAutoFinish={setAutoFinish}
+            onStartDrawTrack={() => {
+              setSelectedTrackId('empty');
+              setLastDrawPoint(null);
+              setPlacementTool(placementTool === 'draw_line' ? 'none' : 'draw_line');
+            }}
+          />
+        )}
       </div>
     </div>
   );

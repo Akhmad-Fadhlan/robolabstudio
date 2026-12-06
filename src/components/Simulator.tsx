@@ -2543,51 +2543,59 @@ export const Simulator: React.FC<SimulatorProps> = ({
     <div
       className={`flex items-center justify-between gap-2 px-3 py-1.5 border-b shrink-0 ${
         isLight
-          ? 'bg-white/95 border-slate-200 text-slate-800'
-          : 'bg-[#0b0f1c] border-slate-800/90 text-slate-100'
+          ? 'bg-white border-slate-200 text-slate-800'
+          : 'bg-[#11151d] border-[#1f2633] text-slate-100'
       }`}
     >
-      <div className="flex items-center gap-1.5">
+      <div
+        className={`inline-flex items-center p-0.5 rounded-lg border ${
+          isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#0b0e14] border-[#242c3b]'
+        }`}
+      >
         <button
           type="button"
           onClick={() => setSimMode('robot')}
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
             activeSimMode === 'robot'
-              ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/25'
+              ? isLight
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'bg-[#1d2432] text-white shadow-sm'
               : isLight
-              ? 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-              : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300'
+              ? 'text-slate-600 hover:text-slate-900'
+              : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Bot className="w-3.5 h-3.5" />
-          <span>🤖 Simulator Robot 3D</span>
-          <span className="px-1.5 py-0.2 text-[9px] rounded bg-black/20 text-white font-bold">
-            Track PDF • PID 1-5
-          </span>
+          <Bot className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+          <span>Simulator Robot</span>
         </button>
         <button
           type="button"
           onClick={() => setSimMode('circuit')}
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
             activeSimMode === 'circuit'
-              ? 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-sky-500/25'
+              ? isLight
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'bg-[#1d2432] text-white shadow-sm'
               : isLight
-              ? 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-              : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300'
+              ? 'text-slate-600 hover:text-slate-900'
+              : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Cpu className="w-3.5 h-3.5" />
-          <span>🔌 Simulator Rangkaian</span>
+          <Cpu className="w-3.5 h-3.5 text-slate-500" />
+          <span>Simulator Rangkaian</span>
         </button>
       </div>
-      <div className="hidden sm:flex items-center gap-2 text-[10px] font-semibold opacity-75">
+      <div
+        className={`hidden sm:flex items-center gap-2 text-[11px] font-medium ${
+          isLight ? 'text-slate-500' : 'text-slate-400'
+        }`}
+      >
         {activeSimMode === 'robot' ? (
-          <span>
-            Sensor: <b>{robotHw.sensorCount} Titik (0/X)</b> • Motor: <b>{robotHw.motorRpm} RPM</b> •{' '}
-            <b>{robotHw.hasEncoder ? 'Encoder L/R Aktif' : 'Timer ms'}</b>
+          <span className="font-mono">
+            {robotHw.sensorCount}CH · {robotHw.motorRpm} RPM · {robotHw.hasEncoder ? 'Encoder L/R' : 'Timer ms'}
           </span>
         ) : (
-          <span>Board: <b>{board}</b></span>
+          <span className="font-mono">Board: {board}</span>
         )}
       </div>
     </div>
