@@ -95,8 +95,8 @@ interface RobotSimulatorPanelProps {
   onHeadingChange: (deg: number) => void;
   onSaveCheckpoint: () => void;
   activeCheckpoint: number;
-  robotChassisStyle: 'ichibot' | 'classic';
-  setRobotChassisStyle: React.Dispatch<React.SetStateAction<'ichibot' | 'classic'>>;
+  robotChassisStyle: 'idlinebot' | 'ichibot' | 'classic';
+  setRobotChassisStyle: React.Dispatch<React.SetStateAction<'idlinebot' | 'ichibot' | 'classic'>>;
   autoFinish: boolean;
   setAutoFinish: React.Dispatch<React.SetStateAction<boolean>>;
   onStartDrawTrack: () => void;
@@ -1171,14 +1171,18 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setRobotChassisStyle((s) => (s === 'ichibot' ? 'classic' : 'ichibot'))}
+                  onClick={() =>
+                    setRobotChassisStyle((s) =>
+                      s === 'idlinebot' ? 'ichibot' : s === 'ichibot' ? 'classic' : 'idlinebot'
+                    )
+                  }
                   className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                     isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
                   }`}
                 >
-                  Sasis: {robotChassisStyle === 'ichibot' ? 'Kompetisi' : 'Classic'}
+                  Sasis: {robotChassisStyle === 'idlinebot' ? 'IDLINEBOT' : robotChassisStyle === 'ichibot' ? 'Ichibot' : 'Classic'}
                 </button>
                 <button
                   type="button"

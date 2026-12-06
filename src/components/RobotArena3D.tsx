@@ -85,10 +85,16 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   theme = 'dark',
 }) => {
   const isLight = theme === 'light';
-  const [cameraMode, setCameraMode] = useState<CameraViewMode>('2d_top');
-  const [camYaw, setCamYaw] = useState<number>(-0.32); // radians
-  const [camPitch, setCamPitch] = useState<number>(0.78); // tilt
-  const [camZoom, setCamZoom] = useState<number>(1.0);
+  const [cameraMode, setCameraMode] = useState<CameraViewMode>('chase_cam');
+  const [camYaw, setCamYaw] = useState<number>(-0.32); // radians (3d_persp orbit)
+  const [camPitch, setCamPitch] = useState<number>(0.78); // tilt (3d_persp)
+  const [camZoom, setCamZoom] = useState<number>(1.0); // 2d_top & 3d_persp zoom
+  // IDLINEBOT-style Chase Cam & Robot Cam parameters (2.5x · 45° · 100°)
+  const [chaseZoom, setChaseZoom] = useState<number>(2.5);
+  const [chaseTiltDeg, setChaseTiltDeg] = useState<number>(45);
+  const [chaseFovDeg, setChaseFovDeg] = useState<number>(100);
+  const [chaseYawOffset, setChaseYawOffset] = useState<number>(0);
+  const [chaseFollowHeading, setChaseFollowHeading] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Track & Arena state
@@ -144,7 +150,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   const [rightTab, setRightTab] = useState<'gui' | 'plan' | 'pid' | 'hardware'>('gui');
   const [showRightPanel, setShowRightPanel] = useState<boolean>(true);
   const [showPdfModal, setShowPdfModal] = useState<boolean>(false);
-  const [robotChassisStyle, setRobotChassisStyle] = useState<'ichibot' | 'classic'>('ichibot');
+  const [robotChassisStyle, setRobotChassisStyle] = useState<'idlinebot' | 'ichibot' | 'classic'>('idlinebot');
   const [showTrail, setShowTrail] = useState<boolean>(true);
   const [freeMoveMode, setFreeMoveMode] = useState<boolean>(false);
   const [isGelengActive, setIsGelengActive] = useState<boolean>(false);
@@ -282,11 +288,17 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     finished: false,
   });
 
-  // Drag orbit state
+  // Drag orbit state & smooth chase/robot camera tracker
   const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
     active: false,
     lastX: 0,
     lastY: 0,
+  });
+  const smoothCamRef = useRef<{ x: number; y: number; theta: number; initialized: boolean }>({
+    x: 155,
+    y: 665,
+    theta: -Math.PI / 2,
+    initialized: false,
   });
 
   // Rebuild offscreen 1200x800 track surface canvas whenever selectedTrackId or customSegments change
@@ -1361,18 +1373,180 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       const cw = canvas.width;
       const ch = canvas.height;
       const s = simStateRef.current;
+      const rScale = (hardwareConfig.robotScale || 1.0) * 1.18;
+      const isPerspCam = cameraMode === 'chase_cam' || cameraMode === 'pov_cam';
 
-      // Background adapting to Light / Dark theme
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
-      if (isLight) {
-        bgGrad.addColorStop(0, '#e0f2fe');
-        bgGrad.addColorStop(1, '#e2e8f0');
+      // Smoothly update chase/robot camera tracker (snap on reset/teleport, silky lerp during motion)
+      const sc = smoothCamRef.current;
+      const jumpDist = Math.hypot(s.x - sc.x, s.y - sc.y);
+      if (!sc.initialized || jumpDist > 120) {
+        sc.x = s.x;
+        sc.y = s.y;
+        sc.theta = s.theta;
+        sc.initialized = true;
       } else {
-        bgGrad.addColorStop(0, '#07111f');
-        bgGrad.addColorStop(1, '#040912');
+        const posAlpha = cameraMode === 'pov_cam' ? 0.48 : 0.18;
+        const rotAlpha = cameraMode === 'pov_cam' ? 0.36 : 0.13;
+        sc.x += (s.x - sc.x) * posAlpha;
+        sc.y += (s.y - sc.y) * posAlpha;
+        let dTheta = s.theta - sc.theta;
+        while (dTheta > Math.PI) dTheta -= Math.PI * 2;
+        while (dTheta < -Math.PI) dTheta += Math.PI * 2;
+        sc.theta += dTheta * rotAlpha;
       }
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, cw, ch);
+
+      // Build exact orthonormal 3D perspective camera basis (R = right, U = up, F = forward)
+      interface PerspCam {
+        cx: number;
+        cy: number;
+        cz: number;
+        Fx: number;
+        Fy: number;
+        Fz: number;
+        Rx: number;
+        Ry: number;
+        Rz: number;
+        Ux: number;
+        Uy: number;
+        Uz: number;
+        focal: number;
+        cyScreen: number;
+        nearPlane: number;
+        horizonY: number;
+      }
+
+      let perspCam: PerspCam | null = null;
+      if (isPerspCam) {
+        const clampedFov = Math.max(58, Math.min(125, chaseFovDeg));
+        const focal = (cw * 0.5) / Math.tan(((clampedFov * Math.PI) / 180) * 0.5);
+        if (cameraMode === 'pov_cam') {
+          // Onboard / Over-Nose Kamera Robot: mounted behind OLED looking forward over sensor wing
+          const hHeading = sc.theta + chaseYawOffset * 0.35;
+          const hCos = Math.cos(hHeading);
+          const hSin = Math.sin(hHeading);
+          const povTiltDeg = Math.max(60, Math.min(82, 78 + (chaseTiltDeg - 45) * 0.25));
+          const povTilt = (povTiltDeg * Math.PI) / 180;
+          const sinT = Math.sin(povTilt);
+          const cosT = Math.cos(povTilt);
+          const zoomNorm = Math.max(0.7, Math.min(1.55, chaseZoom / 2.5));
+          const camBack = (74 / zoomNorm) * rScale;
+          const camHeight = (46 / Math.sqrt(zoomNorm)) * rScale;
+          const cyScreen = ch * 0.44;
+          const horizonY = cyScreen - (cosT / Math.max(0.05, sinT)) * focal;
+          perspCam = {
+            cx: sc.x - hCos * camBack,
+            cy: sc.y - hSin * camBack,
+            cz: camHeight,
+            Fx: hCos * sinT,
+            Fy: hSin * sinT,
+            Fz: -cosT,
+            Rx: -hSin,
+            Ry: hCos,
+            Rz: 0,
+            Ux: hCos * cosT,
+            Uy: hSin * cosT,
+            Uz: sinT,
+            focal,
+            cyScreen,
+            nearPlane: 10,
+            horizonY,
+          };
+        } else {
+          // IDLINEBOT-style 3D Chase Cam (default 2.5x · 45° · 100°)
+          const hHeading = chaseFollowHeading ? sc.theta + chaseYawOffset : -Math.PI / 2 + chaseYawOffset;
+          const hCos = Math.cos(hHeading);
+          const hSin = Math.sin(hHeading);
+          const tiltRad = (Math.max(8, Math.min(76, chaseTiltDeg)) * Math.PI) / 180;
+          const sinT = Math.sin(tiltRad);
+          const cosT = Math.cos(tiltRad);
+          const lookAhead = chaseFollowHeading ? 18 * rScale : 0;
+          const tx = sc.x + Math.cos(sc.theta) * lookAhead;
+          const ty = sc.y + Math.sin(sc.theta) * lookAhead;
+          const tz = 6 * rScale;
+          const dist = 420 / Math.max(0.65, chaseZoom);
+          const cyScreen = ch * 0.52;
+          const horizonY = cyScreen - (cosT / Math.max(0.05, sinT)) * focal;
+          perspCam = {
+            cx: tx - hCos * dist * sinT,
+            cy: ty - hSin * dist * sinT,
+            cz: tz + dist * cosT,
+            Fx: hCos * sinT,
+            Fy: hSin * sinT,
+            Fz: -cosT,
+            Rx: -hSin,
+            Ry: hCos,
+            Rz: 0,
+            Ux: hCos * cosT,
+            Uy: hSin * cosT,
+            Uz: sinT,
+            focal,
+            cyScreen,
+            nearPlane: 12,
+            horizonY,
+          };
+        }
+      }
+
+      // Transform a 3D world point into perspective camera space
+      const toCamSpace = (cam: PerspCam, wx: number, wy: number, wz: number) => {
+        const dx = wx - cam.cx;
+        const dy = wy - cam.cy;
+        const dz = wz - cam.cz;
+        return {
+          x: dx * cam.Rx + dy * cam.Ry + dz * cam.Rz,
+          y: dx * cam.Ux + dy * cam.Uy + dz * cam.Uz,
+          z: dx * cam.Fx + dy * cam.Fy + dz * cam.Fz,
+        };
+      };
+
+      const projectCamPoint = (cam: PerspCam, cxp: number, cyp: number, czp: number) => {
+        const zSafe = Math.max(cam.nearPlane, czp);
+        const scale = cam.focal / zSafe;
+        return {
+          sx: cw * 0.5 + cxp * scale,
+          sy: cam.cyScreen - cyp * scale,
+          scale,
+          camZ: czp,
+        };
+      };
+
+      // Background adapting to Light / Dark theme & Studio Horizon for Chase / Robot Cam
+      if (perspCam) {
+        const hy = Math.max(0, Math.min(ch, perspCam.horizonY));
+        if (hy > 0) {
+          const skyGrad = ctx.createLinearGradient(0, 0, 0, hy);
+          if (isLight) {
+            skyGrad.addColorStop(0, '#dfe7f1');
+            skyGrad.addColorStop(1, '#eef2f7');
+          } else {
+            skyGrad.addColorStop(0, '#070c17');
+            skyGrad.addColorStop(1, '#111a2c');
+          }
+          ctx.fillStyle = skyGrad;
+          ctx.fillRect(0, 0, cw, hy + 2);
+        }
+        const floorGrad = ctx.createLinearGradient(0, hy, 0, ch);
+        if (isLight) {
+          floorGrad.addColorStop(0, '#e8edf4');
+          floorGrad.addColorStop(1, '#f1f5f9');
+        } else {
+          floorGrad.addColorStop(0, '#0d1424');
+          floorGrad.addColorStop(1, '#090e1a');
+        }
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, hy, cw, ch - hy);
+      } else {
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
+        if (isLight) {
+          bgGrad.addColorStop(0, '#e8eef6');
+          bgGrad.addColorStop(1, '#eef2f6');
+        } else {
+          bgGrad.addColorStop(0, '#08101e');
+          bgGrad.addColorStop(1, '#050912');
+        }
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, cw, ch);
+      }
 
       // Project 3D world point (wx in 0..TRACK_W, wy in 0..TRACK_H, wz height) to 2D screen
       const project3D = (wx: number, wy: number, wz = 0): { sx: number; sy: number; scale: number } => {
@@ -1385,23 +1559,10 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           };
         }
 
-        if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
-          const forwardDist = cameraMode === 'pov_cam' ? -30 : 190;
-          const camX = s.x - Math.cos(s.theta) * forwardDist;
-          const camY = s.y - Math.sin(s.theta) * forwardDist;
-          const dx = wx - camX;
-          const dy = wy - camY;
-          // Rotate into robot camera frame
-          const forward = dx * Math.cos(s.theta) + dy * Math.sin(s.theta);
-          const right = -dx * Math.sin(s.theta) + dy * Math.cos(s.theta);
-          const depth = Math.max(40, forward + 160);
-          const fov = (cameraMode === 'pov_cam' ? 520 : 620) * camZoom;
-          const camHeight = cameraMode === 'pov_cam' ? 65 : 190;
-          return {
-            sx: cw / 2 + (right / depth) * fov,
-            sy: ch * 0.34 + ((camHeight - wz) / depth) * fov,
-            scale: fov / depth,
-          };
+        if (perspCam) {
+          const cp = toCamSpace(perspCam, wx, wy, wz);
+          const p = projectCamPoint(perspCam, cp.x, cp.y, cp.z);
+          return { sx: p.sx, sy: p.sy, scale: p.scale };
         }
 
         // Default: 3D Axonometric Orbit (matches affine floor surface 100% pixel-for-pixel)
@@ -1418,183 +1579,526 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         return { sx, sy, scale: baseScale };
       };
 
-      // Draw 3D Arena Outer Frame / Walls
-      const wallMargin = 38;
-      const wallHeight = 32;
-      const outerCornersBase = [
-        project3D(-wallMargin, -wallMargin, 0),
-        project3D(TRACK_W + wallMargin, -wallMargin, 0),
-        project3D(TRACK_W + wallMargin, TRACK_H + wallMargin, 0),
-        project3D(-wallMargin, TRACK_H + wallMargin, 0),
-      ];
-      const outerCornersTop = [
-        project3D(-wallMargin, -wallMargin, wallHeight),
-        project3D(TRACK_W + wallMargin, -wallMargin, wallHeight),
-        project3D(TRACK_W + wallMargin, TRACK_H + wallMargin, wallHeight),
-        project3D(-wallMargin, TRACK_H + wallMargin, wallHeight),
-      ];
-      const innerCornersTop = [
-        project3D(0, 0, wallHeight),
-        project3D(TRACK_W, 0, wallHeight),
-        project3D(TRACK_W, TRACK_H, wallHeight),
-        project3D(0, TRACK_H, wallHeight),
-      ];
+      if (perspCam) {
+        const cam = perspCam;
 
-      // Shadow under 3D table
-      ctx.save();
-      ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.18)' : 'rgba(0, 0, 0, 0.55)';
-      ctx.beginPath();
-      outerCornersBase.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy + 18) : ctx.lineTo(pt.sx, pt.sy + 18)));
-      ctx.closePath();
-      ctx.fill();
+        // Helper: draw near-plane clipped 3D world line segment
+        const drawPerspSegment = (
+          x1: number,
+          y1: number,
+          z1: number,
+          x2: number,
+          y2: number,
+          z2: number
+        ) => {
+          const a = toCamSpace(cam, x1, y1, z1);
+          const b = toCamSpace(cam, x2, y2, z2);
+          if (a.z < cam.nearPlane && b.z < cam.nearPlane) return;
+          let ax = a.x, ay = a.y, az = a.z;
+          let bx = b.x, by = b.y, bz = b.z;
+          if (az < cam.nearPlane) {
+            const t = (cam.nearPlane - az) / (bz - az);
+            ax += (bx - ax) * t;
+            ay += (by - ay) * t;
+            az = cam.nearPlane;
+          } else if (bz < cam.nearPlane) {
+            const t = (cam.nearPlane - bz) / (az - bz);
+            bx += (ax - bx) * t;
+            by += (ay - by) * t;
+            bz = cam.nearPlane;
+          }
+          const pa = projectCamPoint(cam, ax, ay, az);
+          const pb = projectCamPoint(cam, bx, by, bz);
+          ctx.beginPath();
+          ctx.moveTo(pa.sx, pa.sy);
+          ctx.lineTo(pb.sx, pb.sy);
+          ctx.stroke();
+        };
 
-      // Side extrusions of the 3D table border
-      for (let i = 0; i < 4; i++) {
-        const next = (i + 1) % 4;
-        ctx.fillStyle = isLight
-          ? i % 2 === 0 ? '#94a3b8' : '#cbd5e1'
-          : i % 2 === 0 ? '#1e293b' : '#334155';
+        // 1. Clean Subtle Engineering Studio Floor Grid extending around the arena
+        ctx.save();
+        ctx.strokeStyle = isLight ? 'rgba(148, 163, 184, 0.24)' : 'rgba(51, 65, 85, 0.28)';
+        ctx.lineWidth = 1;
+        const gridMinX = -400;
+        const gridMaxX = TRACK_W + 400;
+        const gridMinY = -400;
+        const gridMaxY = TRACK_H + 400;
+        const gridStep = 100;
+        for (let gx = gridMinX; gx <= gridMaxX; gx += gridStep) {
+          drawPerspSegment(gx, gridMinY, 0, gx, gridMaxY, 0);
+        }
+        for (let gy = gridMinY; gy <= gridMaxY; gy += gridStep) {
+          drawPerspSegment(gridMinX, gy, 0, gridMaxX, gy, 0);
+        }
+        ctx.restore();
+
+        // 2. Perspective-Exact Subdivided Textured Track Surface (near-plane clipped triangles)
+        type MeshVert = { cx: number; cy: number; cz: number; u: number; v: number };
+
+        const drawTexturedTriangle = (
+          p0: { sx: number; sy: number; u: number; v: number },
+          p1: { sx: number; sy: number; u: number; v: number },
+          p2: { sx: number; sy: number; u: number; v: number }
+        ) => {
+          // Quick viewport bounds cull
+          const minX = Math.min(p0.sx, p1.sx, p2.sx);
+          const maxX = Math.max(p0.sx, p1.sx, p2.sx);
+          const minY = Math.min(p0.sy, p1.sy, p2.sy);
+          const maxY = Math.max(p0.sy, p1.sy, p2.sy);
+          if (maxX < -20 || minX > cw + 20 || maxY < -20 || minY > ch + 20) return;
+
+          const du1 = p1.u - p0.u;
+          const dv1 = p1.v - p0.v;
+          const du2 = p2.u - p0.u;
+          const dv2 = p2.v - p0.v;
+          const det = du1 * dv2 - du2 * dv1;
+          if (Math.abs(det) < 1e-6) return;
+
+          const invDet = 1 / det;
+          const dx1 = p1.sx - p0.sx;
+          const dy1 = p1.sy - p0.sy;
+          const dx2 = p2.sx - p0.sx;
+          const dy2 = p2.sy - p0.sy;
+
+          const a = (dx1 * dv2 - dx2 * dv1) * invDet;
+          const b = (dy1 * dv2 - dy2 * dv1) * invDet;
+          const c = (du1 * dx2 - du2 * dx1) * invDet;
+          const d = (du1 * dy2 - du2 * dy1) * invDet;
+          const e = p0.sx - a * p0.u - c * p0.v;
+          const f = p0.sy - b * p0.u - d * p0.v;
+
+          // Expand clip polygon by 0.65px from centroid to eliminate sub-pixel seams
+          const mx = (p0.sx + p1.sx + p2.sx) / 3;
+          const my = (p0.sy + p1.sy + p2.sy) / 3;
+          const expand = (px: number, py: number) => {
+            const vx = px - mx;
+            const vy = py - my;
+            const len = Math.hypot(vx, vy) || 1;
+            return [px + (vx / len) * 0.65, py + (vy / len) * 0.65] as const;
+          };
+          const [e0x, e0y] = expand(p0.sx, p0.sy);
+          const [e1x, e1y] = expand(p1.sx, p1.sy);
+          const [e2x, e2y] = expand(p2.sx, p2.sy);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(e0x, e0y);
+          ctx.lineTo(e1x, e1y);
+          ctx.lineTo(e2x, e2y);
+          ctx.closePath();
+          ctx.clip();
+          ctx.setTransform(a, b, c, d, e, f);
+          ctx.drawImage(trackSurface, 0, 0);
+          ctx.restore();
+        };
+
+        const renderTrackQuad = (u0: number, v0: number, u1: number, v1: number) => {
+          const c0 = toCamSpace(cam, u0, v0, 0);
+          const c1 = toCamSpace(cam, u1, v0, 0);
+          const c2 = toCamSpace(cam, u1, v1, 0);
+          const c3 = toCamSpace(cam, u0, v1, 0);
+
+          const near = cam.nearPlane;
+          if (c0.z < near && c1.z < near && c2.z < near && c3.z < near) return;
+
+          if (c0.z >= near && c1.z >= near && c2.z >= near && c3.z >= near) {
+            const p0 = projectCamPoint(cam, c0.x, c0.y, c0.z);
+            const p1 = projectCamPoint(cam, c1.x, c1.y, c1.z);
+            const p2 = projectCamPoint(cam, c2.x, c2.y, c2.z);
+            const p3 = projectCamPoint(cam, c3.x, c3.y, c3.z);
+            const minX = Math.min(p0.sx, p1.sx, p2.sx, p3.sx);
+            const maxX = Math.max(p0.sx, p1.sx, p2.sx, p3.sx);
+            const minY = Math.min(p0.sy, p1.sy, p2.sy, p3.sy);
+            const maxY = Math.max(p0.sy, p1.sy, p2.sy, p3.sy);
+            if (maxX < -30 || minX > cw + 30 || maxY < -30 || minY > ch + 30) return;
+
+            drawTexturedTriangle(
+              { sx: p0.sx, sy: p0.sy, u: u0, v: v0 },
+              { sx: p1.sx, sy: p1.sy, u: u1, v: v0 },
+              { sx: p2.sx, sy: p2.sy, u: u1, v: v1 }
+            );
+            drawTexturedTriangle(
+              { sx: p0.sx, sy: p0.sy, u: u0, v: v0 },
+              { sx: p2.sx, sy: p2.sy, u: u1, v: v1 },
+              { sx: p3.sx, sy: p3.sy, u: u0, v: v1 }
+            );
+            return;
+          }
+
+          // Clip quad against nearPlane (Sutherland-Hodgman)
+          const poly: MeshVert[] = [
+            { cx: c0.x, cy: c0.y, cz: c0.z, u: u0, v: v0 },
+            { cx: c1.x, cy: c1.y, cz: c1.z, u: u1, v: v0 },
+            { cx: c2.x, cy: c2.y, cz: c2.z, u: u1, v: v1 },
+            { cx: c3.x, cy: c3.y, cz: c3.z, u: u0, v: v1 },
+          ];
+          const clipped: MeshVert[] = [];
+          for (let i = 0; i < poly.length; i++) {
+            const cur = poly[i];
+            const nxt = poly[(i + 1) % poly.length];
+            const curIn = cur.cz >= near;
+            const nxtIn = nxt.cz >= near;
+            if (curIn) clipped.push(cur);
+            if (curIn !== nxtIn) {
+              const t = (near - cur.cz) / (nxt.cz - cur.cz);
+              clipped.push({
+                cx: cur.cx + (nxt.cx - cur.cx) * t,
+                cy: cur.cy + (nxt.cy - cur.cy) * t,
+                cz: near,
+                u: cur.u + (nxt.u - cur.u) * t,
+                v: cur.v + (nxt.v - cur.v) * t,
+              });
+            }
+          }
+          if (clipped.length < 3) return;
+          const screenClipped = clipped.map((v) => {
+            const p = projectCamPoint(cam, v.cx, v.cy, v.cz);
+            return { sx: p.sx, sy: p.sy, u: v.u, v: v.v };
+          });
+          for (let k = 1; k < screenClipped.length - 1; k++) {
+            drawTexturedTriangle(screenClipped[0], screenClipped[k], screenClipped[k + 1]);
+          }
+        };
+
+        const meshCols = 24;
+        const meshRows = 16;
+        const cellW = TRACK_W / meshCols;
+        const cellH = TRACK_H / meshRows;
+        for (let r = 0; r < meshRows; r++) {
+          const v0 = r * cellH;
+          const v1 = v0 + cellH;
+          for (let col = 0; col < meshCols; col++) {
+            const u0 = col * cellW;
+            const u1 = u0 + cellW;
+            const midX = (u0 + u1) * 0.5;
+            const midY = (v0 + v1) * 0.5;
+            const nearRobot = Math.hypot(midX - s.x, midY - s.y) < (cameraMode === 'pov_cam' ? 280 : 190);
+            if (nearRobot) {
+              // Adaptive 2x2 subdivision near robot/camera for razor-sharp sub-pixel alignment
+              const um = (u0 + u1) * 0.5;
+              const vm = (v0 + v1) * 0.5;
+              renderTrackQuad(u0, v0, um, vm);
+              renderTrackQuad(um, v0, u1, vm);
+              renderTrackQuad(u0, vm, um, v1);
+              renderTrackQuad(um, vm, u1, v1);
+            } else {
+              renderTrackQuad(u0, v0, u1, v1);
+            }
+          }
+        }
+
+        // Crisp subtle arena mat perimeter line
+        ctx.save();
+        ctx.strokeStyle = isLight ? 'rgba(100, 116, 139, 0.45)' : 'rgba(100, 116, 139, 0.4)';
+        ctx.lineWidth = 2;
+        drawPerspSegment(0, 0, 0.3, TRACK_W, 0, 0.3);
+        drawPerspSegment(TRACK_W, 0, 0.3, TRACK_W, TRACK_H, 0.3);
+        drawPerspSegment(TRACK_W, TRACK_H, 0.3, 0, TRACK_H, 0.3);
+        drawPerspSegment(0, TRACK_H, 0.3, 0, 0, 0.3);
+        ctx.restore();
+
+        // 3. Projected Floor Overlays (START, FINIS, Checkpoints, Trail, Ultrasonic)
+        const drawFloorPolygon = (
+          pts: Array<[number, number]>,
+          fillStyle: string,
+          strokeStyle?: string,
+          lineWidth = 1.5
+        ) => {
+          const camPts = pts.map(([wx, wy]) => toCamSpace(cam, wx, wy, 0.4));
+          if (camPts.some((p) => p.z < cam.nearPlane)) return;
+          const sPts = camPts.map((p) => projectCamPoint(cam, p.x, p.y, p.z));
+          ctx.beginPath();
+          sPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy)));
+          ctx.closePath();
+          ctx.fillStyle = fillStyle;
+          ctx.fill();
+          if (strokeStyle) {
+            ctx.strokeStyle = strokeStyle;
+            ctx.lineWidth = lineWidth;
+            ctx.stroke();
+          }
+        };
+
+        // START zone (IDLINEBOT-style clean perpendicular start ticks + subtle pad)
+        drawFloorPolygon(
+          [
+            [startPos.x - 32, startPos.y - 32],
+            [startPos.x + 32, startPos.y - 32],
+            [startPos.x + 32, startPos.y + 32],
+            [startPos.x - 32, startPos.y + 32],
+          ],
+          'rgba(56, 189, 248, 0.14)',
+          'rgba(2, 132, 199, 0.72)',
+          1.8
+        );
+        const startC = toCamSpace(cam, startPos.x, startPos.y + 44, 0.5);
+        if (startC.z >= cam.nearPlane) {
+          const sp = projectCamPoint(cam, startC.x, startC.y, startC.z);
+          ctx.fillStyle = isLight ? '#0369a1' : '#38bdf8';
+          ctx.font = `700 ${Math.max(10, Math.min(16, Math.round(11 * sp.scale * 0.5)))}px ui-monospace, monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText('START', sp.sx, sp.sy);
+          ctx.textAlign = 'start';
+        }
+
+        // FINISH zone (crisp emerald ring)
+        const finPts: Array<[number, number]> = [];
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2;
+          finPts.push([finishPos.x + Math.cos(a) * 34, finishPos.y + Math.sin(a) * 34]);
+        }
+        drawFloorPolygon(finPts, 'rgba(16, 185, 129, 0.18)', 'rgba(5, 150, 105, 0.85)', 2);
+        const finC = toCamSpace(cam, finishPos.x, finishPos.y - 44, 0.5);
+        if (finC.z >= cam.nearPlane) {
+          const fp = projectCamPoint(cam, finC.x, finC.y, finC.z);
+          ctx.fillStyle = isLight ? '#047857' : '#34d399';
+          ctx.font = `700 ${Math.max(10, Math.min(16, Math.round(11 * fp.scale * 0.5)))}px ui-monospace, monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText('FINIS', fp.sx, fp.sy);
+          ctx.textAlign = 'start';
+        }
+
+        // Checkpoints (IDLINEBOT-style perpendicular gray/sky tick bars flanking the track)
+        Object.entries(checkpoints).forEach(([cpKey, cp]) => {
+          if (!cp.saved) return;
+          const isCurrentCp = activeCheckpoint === Number(cpKey);
+          const cpRad = (cp.deg * Math.PI) / 180;
+          const px = -Math.sin(cpRad);
+          const py = Math.cos(cpRad);
+          ctx.save();
+          ctx.strokeStyle = isCurrentCp ? '#0284c7' : isLight ? '#64748b' : '#94a3b8';
+          ctx.lineWidth = isCurrentCp ? 3.5 : 2.5;
+          ctx.lineCap = 'round';
+          // Two perpendicular tick bars flanking the line (just like IDLINEBOT!)
+          drawPerspSegment(cp.x + px * 16, cp.y + py * 16, 0.5, cp.x + px * 40, cp.y + py * 40, 0.5);
+          drawPerspSegment(cp.x - px * 16, cp.y - py * 16, 0.5, cp.x - px * 40, cp.y - py * 40, 0.5);
+          ctx.restore();
+          const cpC = toCamSpace(cam, cp.x + px * 50, cp.y + py * 50, 0.6);
+          if (cpC.z >= cam.nearPlane) {
+            const pt = projectCamPoint(cam, cpC.x, cpC.y, cpC.z);
+            ctx.fillStyle = isCurrentCp ? '#0284c7' : isLight ? '#475569' : '#cbd5e1';
+            ctx.font = '700 10px ui-monospace, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`CP${cpKey}`, pt.sx, pt.sy + 3);
+            ctx.textAlign = 'start';
+          }
+        });
+
+        // Robot movement trajectory trail & step markers
+        if (showTrail && trailRef.current.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(22, 163, 74, 0.85)';
+          ctx.lineWidth = cameraMode === 'pov_cam' ? 4 : 3.2;
+          ctx.lineCap = 'round';
+          const pts = trailRef.current;
+          for (let i = 1; i < pts.length; i++) {
+            drawPerspSegment(pts[i - 1].x, pts[i - 1].y, 0.6, pts[i].x, pts[i].y, 0.6);
+          }
+          ctx.restore();
+
+          stepMarkersRef.current.forEach((mk) => {
+            const mc = toCamSpace(cam, mk.x, mk.y, 1.0);
+            if (mc.z < cam.nearPlane) return;
+            const mp = projectCamPoint(cam, mc.x, mc.y, mc.z);
+            const rad = Math.max(5.5, Math.min(11, 5.5 * mp.scale * 0.45));
+            ctx.fillStyle = '#0284c7';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(mp.sx, mp.sy, rad, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 9px ui-monospace, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${mk.stepIndex}`, mp.sx, mp.sy + 3);
+            ctx.textAlign = 'start';
+          });
+        }
+
+        // Ultrasonic Raycast Cone
+        if (hardwareConfig.ultrasonicMode !== 'none') {
+          const angles =
+            hardwareConfig.ultrasonicMode === 'three'
+              ? [s.theta - 0.6, s.theta, s.theta + 0.6]
+              : [s.theta];
+          for (const ang of angles) {
+            const conePts: Array<[number, number]> = [[s.x, s.y]];
+            for (let k = -4; k <= 4; k++) {
+              const a = ang + (k / 4) * 0.18;
+              conePts.push([s.x + Math.cos(a) * 110, s.y + Math.sin(a) * 110]);
+            }
+            drawFloorPolygon(conePts, 'rgba(56, 189, 248, 0.15)', 'rgba(56, 189, 248, 0.55)', 1.2);
+          }
+        }
+      } else {
+        // ── 2D TOP-DOWN & 3D AXONOMETRIC TABLE RENDERER ──
+        const wallMargin = 38;
+        const wallHeight = 32;
+        const outerCornersBase = [
+          project3D(-wallMargin, -wallMargin, 0),
+          project3D(TRACK_W + wallMargin, -wallMargin, 0),
+          project3D(TRACK_W + wallMargin, TRACK_H + wallMargin, 0),
+          project3D(-wallMargin, TRACK_H + wallMargin, 0),
+        ];
+        const outerCornersTop = [
+          project3D(-wallMargin, -wallMargin, wallHeight),
+          project3D(TRACK_W + wallMargin, -wallMargin, wallHeight),
+          project3D(TRACK_W + wallMargin, TRACK_H + wallMargin, wallHeight),
+          project3D(-wallMargin, TRACK_H + wallMargin, wallHeight),
+        ];
+        const innerCornersTop = [
+          project3D(0, 0, wallHeight),
+          project3D(TRACK_W, 0, wallHeight),
+          project3D(TRACK_W, TRACK_H, wallHeight),
+          project3D(0, TRACK_H, wallHeight),
+        ];
+
+        ctx.save();
+        ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(0, 0, 0, 0.55)';
         ctx.beginPath();
-        ctx.moveTo(outerCornersBase[i].sx, outerCornersBase[i].sy);
-        ctx.lineTo(outerCornersBase[next].sx, outerCornersBase[next].sy);
-        ctx.lineTo(outerCornersTop[next].sx, outerCornersTop[next].sy);
-        ctx.lineTo(outerCornersTop[i].sx, outerCornersTop[i].sy);
+        outerCornersBase.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy + 18) : ctx.lineTo(pt.sx, pt.sy + 18)));
         ctx.closePath();
         ctx.fill();
-      }
 
-      // Top rim of the 3D arena border
-      ctx.fillStyle = isLight ? '#cbd5e1' : '#3b4a63';
-      ctx.beginPath();
-      outerCornersTop.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
-      ctx.closePath();
-      ctx.fill();
-
-      // Render Track Surface via affine transform matching the 3D table plane
-      const p00 = project3D(0, 0, 0);
-      const p10 = project3D(TRACK_W, 0, 0);
-      const p01 = project3D(0, TRACK_H, 0);
-
-      ctx.save();
-      ctx.beginPath();
-      const c0 = p00;
-      const c1 = p10;
-      const c2 = project3D(TRACK_W, TRACK_H, 0);
-      const c3 = p01;
-      ctx.moveTo(c0.sx, c0.sy);
-      ctx.lineTo(c1.sx, c1.sy);
-      ctx.lineTo(c2.sx, c2.sy);
-      ctx.lineTo(c3.sx, c3.sy);
-      ctx.closePath();
-      ctx.clip();
-
-      const a = (p10.sx - p00.sx) / TRACK_W;
-      const b = (p10.sy - p00.sy) / TRACK_W;
-      const c = (p01.sx - p00.sx) / TRACK_H;
-      const d = (p01.sy - p00.sy) / TRACK_H;
-      ctx.setTransform(a, b, c, d, p00.sx, p00.sy);
-      ctx.drawImage(trackSurface, 0, 0);
-
-      // Draw START zone on track plane
-      ctx.fillStyle = 'rgba(168, 85, 247, 0.28)';
-      ctx.strokeStyle = '#9333ea';
-      ctx.lineWidth = 3;
-      ctx.fillRect(startPos.x - 36, startPos.y - 36, 72, 72);
-      ctx.strokeRect(startPos.x - 36, startPos.y - 36, 72, 72);
-      ctx.fillStyle = '#6b21a8';
-      ctx.font = 'bold 16px sans-serif';
-      ctx.fillText('START', startPos.x - 26, startPos.y + 54);
-
-      // Draw FINISH zone on track plane
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.30)';
-      ctx.strokeStyle = '#059669';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(finishPos.x, finishPos.y, 38, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#047857';
-      ctx.font = 'bold 16px sans-serif';
-      ctx.fillText('FINIS', finishPos.x - 22, finishPos.y - 45);
-
-      // Draw Saved Checkpoints (CP1..CP9) on track plane
-      Object.entries(checkpoints).forEach(([cpKey, cp]) => {
-        if (!cp.saved) return;
-        const isCurrentCp = activeCheckpoint === Number(cpKey);
-        ctx.fillStyle = isCurrentCp ? 'rgba(249, 115, 22, 0.28)' : 'rgba(56, 189, 248, 0.18)';
-        ctx.strokeStyle = isCurrentCp ? '#f97316' : '#0284c7';
-        ctx.lineWidth = isCurrentCp ? 2.5 : 1.5;
-        ctx.beginPath();
-        ctx.arc(cp.x, cp.y, 18, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = isCurrentCp ? '#c2410c' : '#0369a1';
-        ctx.font = 'bold 11px sans-serif';
-        ctx.fillText(`CP${cpKey}`, cp.x - 11, cp.y + 4);
-      });
-
-      // Draw Ichibot-Style Green Robot Movement Trail & Orange Step Transition Markers on track plane
-      if (showTrail && trailRef.current.length > 1) {
-        ctx.strokeStyle = 'rgba(22, 163, 74, 0.85)';
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        trailRef.current.forEach((pt, idx) =>
-          idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)
-        );
-        ctx.stroke();
-
-        // Orange step index transition markers along the green trail
-        stepMarkersRef.current.forEach((mk) => {
-          ctx.fillStyle = '#f97316';
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+          const next = (i + 1) % 4;
+          ctx.fillStyle = isLight
+            ? i % 2 === 0 ? '#94a3b8' : '#cbd5e1'
+            : i % 2 === 0 ? '#1e293b' : '#334155';
           ctx.beginPath();
-          ctx.arc(mk.x, mk.y, 9, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 9px monospace';
-          ctx.fillText(`${mk.stepIndex}`, mk.x - (mk.stepIndex >= 10 ? 5.5 : 3), mk.y + 3);
-        });
-      }
-
-      // Draw Ultrasonic Raycast Cone if enabled
-      if (hardwareConfig.ultrasonicMode !== 'none') {
-        const angles =
-          hardwareConfig.ultrasonicMode === 'three'
-            ? [s.theta - 0.6, s.theta, s.theta + 0.6]
-            : [s.theta];
-        for (const ang of angles) {
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(s.x, s.y);
-          ctx.arc(s.x, s.y, 110, ang - 0.18, ang + 0.18);
+          ctx.moveTo(outerCornersBase[i].sx, outerCornersBase[i].sy);
+          ctx.lineTo(outerCornersBase[next].sx, outerCornersBase[next].sy);
+          ctx.lineTo(outerCornersTop[next].sx, outerCornersTop[next].sy);
+          ctx.lineTo(outerCornersTop[i].sx, outerCornersTop[i].sy);
           ctx.closePath();
           ctx.fill();
-          ctx.stroke();
         }
+
+        ctx.fillStyle = isLight ? '#cbd5e1' : '#3b4a63';
+        ctx.beginPath();
+        outerCornersTop.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
+        ctx.closePath();
+        ctx.fill();
+
+        const p00 = project3D(0, 0, 0);
+        const p10 = project3D(TRACK_W, 0, 0);
+        const p01 = project3D(0, TRACK_H, 0);
+
+        ctx.save();
+        ctx.beginPath();
+        const c0 = p00;
+        const c1 = p10;
+        const c2 = project3D(TRACK_W, TRACK_H, 0);
+        const c3 = p01;
+        ctx.moveTo(c0.sx, c0.sy);
+        ctx.lineTo(c1.sx, c1.sy);
+        ctx.lineTo(c2.sx, c2.sy);
+        ctx.lineTo(c3.sx, c3.sy);
+        ctx.closePath();
+        ctx.clip();
+
+        const a = (p10.sx - p00.sx) / TRACK_W;
+        const b = (p10.sy - p00.sy) / TRACK_W;
+        const c = (p01.sx - p00.sx) / TRACK_H;
+        const d = (p01.sy - p00.sy) / TRACK_H;
+        ctx.setTransform(a, b, c, d, p00.sx, p00.sy);
+        ctx.drawImage(trackSurface, 0, 0);
+
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(startPos.x - 34, startPos.y - 34, 68, 68);
+        ctx.strokeRect(startPos.x - 34, startPos.y - 34, 68, 68);
+        ctx.fillStyle = '#0369a1';
+        ctx.font = 'bold 14px ui-monospace, monospace';
+        ctx.fillText('START', startPos.x - 24, startPos.y + 52);
+
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(finishPos.x, finishPos.y, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#047857';
+        ctx.font = 'bold 14px ui-monospace, monospace';
+        ctx.fillText('FINIS', finishPos.x - 21, finishPos.y - 44);
+
+        Object.entries(checkpoints).forEach(([cpKey, cp]) => {
+          if (!cp.saved) return;
+          const isCurrentCp = activeCheckpoint === Number(cpKey);
+          ctx.fillStyle = isCurrentCp ? 'rgba(2, 132, 199, 0.24)' : 'rgba(100, 116, 139, 0.16)';
+          ctx.strokeStyle = isCurrentCp ? '#0284c7' : '#64748b';
+          ctx.lineWidth = isCurrentCp ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.arc(cp.x, cp.y, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = isCurrentCp ? '#0369a1' : '#475569';
+          ctx.font = 'bold 11px ui-monospace, monospace';
+          ctx.fillText(`CP${cpKey}`, cp.x - 11, cp.y + 4);
+        });
+
+        if (showTrail && trailRef.current.length > 1) {
+          ctx.strokeStyle = 'rgba(22, 163, 74, 0.85)';
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          trailRef.current.forEach((pt, idx) =>
+            idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)
+          );
+          ctx.stroke();
+
+          stepMarkersRef.current.forEach((mk) => {
+            ctx.fillStyle = '#0284c7';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(mk.x, mk.y, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 9px monospace';
+            ctx.fillText(`${mk.stepIndex}`, mk.x - (mk.stepIndex >= 10 ? 5.5 : 3), mk.y + 3);
+          });
+        }
+
+        if (hardwareConfig.ultrasonicMode !== 'none') {
+          const angles =
+            hardwareConfig.ultrasonicMode === 'three'
+              ? [s.theta - 0.6, s.theta, s.theta + 0.6]
+              : [s.theta];
+          for (const ang of angles) {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(s.x, s.y);
+            ctx.arc(s.x, s.y, 110, ang - 0.18, ang + 0.18);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        innerCornersTop.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
       }
 
-      ctx.restore();
-
-      // Inner border highlight
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      innerCornersTop.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
-      ctx.closePath();
-      ctx.stroke();
-      ctx.restore();
-
       // ============================================================================
-      // REALISTIC 3D LINE FOLLOWER ROBOT RENDERER (Ichibot Ultimate 5 & Classic T-Chassis)
+      // REALISTIC 3D LINE FOLLOWER ROBOT RENDERER (IDLINEBOT Blue PCB, Ichibot Pro, Classic)
       // ============================================================================
-      const rScale = (hardwareConfig.robotScale || 1.0) * 1.18;
-      const isIchibotStyle = robotChassisStyle === 'ichibot';
+      const isIdlinebotStyle = robotChassisStyle === 'idlinebot';
+      const isIchibotStyle = robotChassisStyle === 'ichibot' || isIdlinebotStyle;
 
       const localToWorld = (lx: number, ly: number) => ({
         wx: s.x + lx * rScale * Math.cos(s.theta) - ly * rScale * Math.sin(s.theta),
@@ -1709,14 +2213,20 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             ctx.fill();
             ctx.stroke();
 
-            // Crimson Competition Rubber Tire with Rounded Shoulders
+            // Competition Rubber Tire with Rounded Shoulders
             const tireY = ySign > 0 ? 20.5 : -32;
             const tireGrad = ctx.createLinearGradient(-25, tireY, 4, tireY + 11.5);
-            tireGrad.addColorStop(0, '#991b1b');
-            tireGrad.addColorStop(0.5, '#ef4444');
-            tireGrad.addColorStop(1, '#7f1d1d');
+            if (isIdlinebotStyle) {
+              tireGrad.addColorStop(0, '#0f172a');
+              tireGrad.addColorStop(0.5, '#334155');
+              tireGrad.addColorStop(1, '#0f172a');
+            } else {
+              tireGrad.addColorStop(0, '#991b1b');
+              tireGrad.addColorStop(0.5, '#ef4444');
+              tireGrad.addColorStop(1, '#7f1d1d');
+            }
             ctx.fillStyle = tireGrad;
-            ctx.strokeStyle = '#fca5a5';
+            ctx.strokeStyle = isIdlinebotStyle ? '#64748b' : '#fca5a5';
             ctx.lineWidth = 0.9;
             ctx.beginPath();
             ctx.roundRect(-25, tireY, 29, 11.5, 3.2);
@@ -1733,7 +2243,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             ctx.stroke();
 
             // Animated Tire Tread Grooves
-            ctx.strokeStyle = 'rgba(69, 10, 10, 0.78)';
+            ctx.strokeStyle = isIdlinebotStyle ? 'rgba(2, 6, 23, 0.85)' : 'rgba(69, 10, 10, 0.78)';
             ctx.lineWidth = 1.3;
             const treadPhase = ((s.wheelAngle * 5.5) % 5.5 + 5.5) % 5.5;
             for (let tx = -22 + treadPhase; tx <= 1.5; tx += 5.5) {
@@ -1744,13 +2254,19 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             }
           }
 
-          // 3. Smooth Curved Ichibot Ultimate 5 Matte-Black Carbon PCB Main Chassis
+          // 3. Smooth Curved Competition PCB Main Chassis (IDLINEBOT Blue PCB / Ichibot Matte Black)
           const pcbGrad = ctx.createLinearGradient(-36, -26, 28, 26);
-          pcbGrad.addColorStop(0, '#090d16');
-          pcbGrad.addColorStop(0.5, '#151c2c');
-          pcbGrad.addColorStop(1, '#0b101b');
+          if (isIdlinebotStyle) {
+            pcbGrad.addColorStop(0, '#1d4ed8');
+            pcbGrad.addColorStop(0.5, '#2563eb');
+            pcbGrad.addColorStop(1, '#1e40af');
+          } else {
+            pcbGrad.addColorStop(0, '#090d16');
+            pcbGrad.addColorStop(0.5, '#151c2c');
+            pcbGrad.addColorStop(1, '#0b101b');
+          }
           ctx.fillStyle = pcbGrad;
-          ctx.strokeStyle = '#e2e8f0';
+          ctx.strokeStyle = isIdlinebotStyle ? '#93c5fd' : '#e2e8f0';
           ctx.lineWidth = 1.35;
 
           ctx.beginPath();
@@ -1786,11 +2302,17 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
 
           // 4. Sweeping Crescent Front Sensor Wing with Signature Hook Tips
           const wingGrad = ctx.createLinearGradient(20, -sw, 44, sw);
-          wingGrad.addColorStop(0, '#0a0e18');
-          wingGrad.addColorStop(0.5, '#172033');
-          wingGrad.addColorStop(1, '#0a0e18');
+          if (isIdlinebotStyle) {
+            wingGrad.addColorStop(0, '#1e40af');
+            wingGrad.addColorStop(0.5, '#2563eb');
+            wingGrad.addColorStop(1, '#1e3a8a');
+          } else {
+            wingGrad.addColorStop(0, '#0a0e18');
+            wingGrad.addColorStop(0.5, '#172033');
+            wingGrad.addColorStop(1, '#0a0e18');
+          }
           ctx.fillStyle = wingGrad;
-          ctx.strokeStyle = '#f8fafc';
+          ctx.strokeStyle = isIdlinebotStyle ? '#bfdbfe' : '#f8fafc';
           ctx.lineWidth = 1.35;
 
           ctx.beginPath();
@@ -2006,10 +2528,10 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
               ],
               1,
               19.5,
-              '#dc2626',
-              '#991b1b',
-              '#b91c1c',
-              '#fca5a5',
+              isIdlinebotStyle ? '#1e293b' : '#dc2626',
+              isIdlinebotStyle ? '#0f172a' : '#991b1b',
+              isIdlinebotStyle ? '#334155' : '#b91c1c',
+              isIdlinebotStyle ? '#64748b' : '#fca5a5',
               1.1
             );
 
@@ -2029,7 +2551,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
               0.8
             );
 
-            ctx.strokeStyle = '#450a0a';
+            ctx.strokeStyle = isIdlinebotStyle ? '#020617' : '#450a0a';
             ctx.lineWidth = 1.5;
             const treadPhase = ((s.wheelAngle * 6) % 6 + 6) % 6;
             for (let tx = -22 + treadPhase; tx <= 2; tx += 6) {
@@ -2043,6 +2565,41 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
               ctx.stroke();
             }
           }
+
+          // Draw crescent sensor wing BEFORE main chassis body for clean front-to-back depth order in Chase/Robot Cam
+          const crescentPts: Array<[number, number]> = [
+            [43.5, 0],
+            [42.2, -sensorWingWidth * 0.28],
+            [39.5, -sensorWingWidth * 0.56],
+            [35.5, -sensorWingWidth * 0.82],
+            [30, -sensorWingWidth],
+            [21, -sensorWingWidth],
+            [19.5, -sensorWingWidth * 0.85],
+            [25.5, -sensorWingWidth * 0.76],
+            [28.5, -sensorWingWidth * 0.45],
+            [28.5, -11.5],
+            [24, -7.5],
+            [24, 7.5],
+            [28.5, 11.5],
+            [28.5, sensorWingWidth * 0.45],
+            [25.5, sensorWingWidth * 0.76],
+            [19.5, sensorWingWidth * 0.85],
+            [21, sensorWingWidth],
+            [30, sensorWingWidth],
+            [35.5, sensorWingWidth * 0.82],
+            [39.5, sensorWingWidth * 0.56],
+            [42.2, sensorWingWidth * 0.28],
+          ];
+          drawExtrudedLocalPoly(
+            crescentPts,
+            3.5,
+            11.2,
+            isIdlinebotStyle ? '#1d4ed8' : '#0c101a',
+            isIdlinebotStyle ? '#172554' : '#020617',
+            isIdlinebotStyle ? '#1e40af' : '#1e293b',
+            isIdlinebotStyle ? '#93c5fd' : '#e2e8f0',
+            1.35
+          );
 
           const deltaBodyPts: Array<[number, number]> = [
             [26, -7.5],
@@ -2071,45 +2628,11 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             deltaBodyPts,
             5,
             12.5,
-            '#111622',
-            '#060911',
-            '#1e293b',
-            '#94a3b8',
-            1.5
-          );
-
-          const crescentPts: Array<[number, number]> = [
-            [43.5, 0],
-            [42.2, -sensorWingWidth * 0.28],
-            [39.5, -sensorWingWidth * 0.56],
-            [35.5, -sensorWingWidth * 0.82],
-            [30, -sensorWingWidth],
-            [21, -sensorWingWidth],
-            [19.5, -sensorWingWidth * 0.85],
-            [25.5, -sensorWingWidth * 0.76],
-            [28.5, -sensorWingWidth * 0.45],
-            [28.5, -11.5],
-            [24, -7.5],
-            [24, 7.5],
-            [28.5, 11.5],
-            [28.5, sensorWingWidth * 0.45],
-            [25.5, sensorWingWidth * 0.76],
-            [19.5, sensorWingWidth * 0.85],
-            [21, sensorWingWidth],
-            [30, sensorWingWidth],
-            [35.5, sensorWingWidth * 0.82],
-            [39.5, sensorWingWidth * 0.56],
-            [42.2, sensorWingWidth * 0.28],
-          ];
-          drawExtrudedLocalPoly(
-            crescentPts,
-            3.5,
-            11.2,
-            '#0c101a',
-            '#020617',
-            '#1e293b',
-            '#e2e8f0',
-            1.4
+            isIdlinebotStyle ? '#2563eb' : '#111622',
+            isIdlinebotStyle ? '#1e3a8a' : '#060911',
+            isIdlinebotStyle ? '#1d4ed8' : '#1e293b',
+            isIdlinebotStyle ? '#93c5fd' : '#94a3b8',
+            1.45
           );
 
           drawExtrudedLocalPoly(
@@ -2155,60 +2678,62 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             ],
             12.6,
             16.5,
-            '#050811',
+            '#050914',
             '#0f172a',
             '#1e293b',
             '#38bdf8',
-            1.2
+            1.25
           );
 
-          const oledTop = localToWorld(4.5, 0);
-          const oledMid = localToWorld(0.5, 0);
-          const oledBot = localToWorld(-4.5, 0);
-          const pOledTop = project3D(oledTop.wx, oledTop.wy, 17 * rScale);
-          const pOledMid = project3D(oledMid.wx, oledMid.wy, 17 * rScale);
-          const pOledBot = project3D(oledBot.wx, oledBot.wy, 17 * rScale);
-          ctx.fillStyle = '#38bdf8';
-          ctx.beginPath();
-          ctx.arc(pOledTop.sx, pOledTop.sy, Math.max(1.8, 2.5 * pOledTop.scale), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#f8fafc';
-          ctx.beginPath();
-          ctx.arc(pOledMid.sx, pOledMid.sy, Math.max(1.5, 2.1 * pOledMid.scale), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#22c55e';
-          ctx.beginPath();
-          ctx.arc(pOledBot.sx, pOledBot.sy, Math.max(1.5, 2.0 * pOledBot.scale), 0, Math.PI * 2);
-          ctx.fill();
+          // Crisp projected OLED telemetry graphic lines on the 3D robot screen
+          const oledLines: Array<{ x: number; y1: number; y2: number; color: string; width: number }> = [
+            { x: 7.2, y1: -6.8, y2: 6.8, color: '#38bdf8', width: 2.2 },
+            { x: 3.4, y1: -6.8, y2: 4.5, color: '#e2e8f0', width: 1.8 },
+            { x: -0.6, y1: -6.8, y2: 6.8, color: isRunning ? '#22d3ee' : '#64748b', width: 1.6 },
+            { x: -4.8, y1: -6.8, y2: 2.2, color: isRunning ? '#4ade80' : '#475569', width: 1.8 },
+          ];
+          for (const ln of oledLines) {
+            const wA = localToWorld(ln.x, ln.y1);
+            const wB = localToWorld(ln.x, ln.y2);
+            const pA = project3D(wA.wx, wA.wy, 16.8 * rScale);
+            const pB = project3D(wB.wx, wB.wy, 16.8 * rScale);
+            ctx.strokeStyle = ln.color;
+            ctx.lineWidth = Math.max(1.2, ln.width * Math.min(1.6, pA.scale * 0.45));
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(pA.sx, pA.sy);
+            ctx.lineTo(pB.sx, pB.sy);
+            ctx.stroke();
+          }
 
           const btnOffsets = [6.5, 1.5, -3.5];
           for (const bx of btnOffsets) {
             const bLeft = localToWorld(bx, -17.5);
             const pLeft = project3D(bLeft.wx, bLeft.wy, 13.8 * rScale);
-            ctx.fillStyle = '#10b981';
-            ctx.strokeStyle = '#ecfdf5';
+            ctx.fillStyle = isIdlinebotStyle ? '#0f172a' : '#10b981';
+            ctx.strokeStyle = isIdlinebotStyle ? '#93c5fd' : '#ecfdf5';
             ctx.lineWidth = 0.9;
             ctx.beginPath();
-            ctx.arc(pLeft.sx, pLeft.sy, Math.max(2, 2.8 * pLeft.scale * rScale), 0, Math.PI * 2);
+            ctx.arc(pLeft.sx, pLeft.sy, Math.max(1.8, 2.5 * pLeft.scale * rScale), 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
 
             const bRight = localToWorld(bx, 17.5);
             const pRight = project3D(bRight.wx, bRight.wy, 13.8 * rScale);
-            ctx.fillStyle = '#ef4444';
-            ctx.strokeStyle = '#fef2f2';
+            ctx.fillStyle = isIdlinebotStyle ? '#0f172a' : '#ef4444';
+            ctx.strokeStyle = isIdlinebotStyle ? '#93c5fd' : '#fef2f2';
             ctx.lineWidth = 0.9;
             ctx.beginPath();
-            ctx.arc(pRight.sx, pRight.sy, Math.max(2, 2.8 * pRight.scale * rScale), 0, Math.PI * 2);
+            ctx.arc(pRight.sx, pRight.sy, Math.max(1.8, 2.5 * pRight.scale * rScale), 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
           }
 
           const rearLogo = localToWorld(-30.5, 0);
           const pRearLogo = project3D(rearLogo.wx, rearLogo.wy, 13.2 * rScale);
-          ctx.fillStyle = '#38bdf8';
+          ctx.fillStyle = isRunning ? '#22d3ee' : '#38bdf8';
           ctx.beginPath();
-          ctx.arc(pRearLogo.sx, pRearLogo.sy, Math.max(1.8, 2.6 * pRearLogo.scale), 0, Math.PI * 2);
+          ctx.arc(pRearLogo.sx, pRearLogo.sy, Math.max(1.8, 2.4 * pRearLogo.scale), 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
@@ -2348,7 +2873,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       ctx.closePath();
       ctx.fill();
 
-      // Front Sensor Array LEDs (Ichibot Style: Bright Magenta-Red '#ff1e56' when ON Line '0', Dark Slate when OFF Line 'X')
+      // Front Sensor Array LEDs (IDLINEBOT: glowing Cyan '#22d3ee', Ichibot: Magenta-Red '#ff1e56', Classic: Emerald '#22c55e')
       const sCount = hardwareConfig.sensorCount;
       for (let i = 0; i < sCount; i++) {
         const frac = sCount <= 1 ? 0 : i / (sCount - 1) - 0.5;
@@ -2361,31 +2886,41 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         // Floor projection beam dot
         const floor2d = project3D(spWorld.wx, spWorld.wy, 1);
         ctx.fillStyle = isOnLine
-          ? isIchibotStyle
+          ? isIdlinebotStyle
+            ? 'rgba(34, 211, 238, 0.55)'
+            : isIchibotStyle
             ? 'rgba(255, 30, 86, 0.52)'
             : 'rgba(34, 197, 94, 0.45)'
-          : 'rgba(148, 163, 184, 0.18)';
+          : 'rgba(148, 163, 184, 0.16)';
         ctx.beginPath();
-        ctx.arc(floor2d.sx, floor2d.sy, Math.max(2.2, 4.0 * floor2d.scale * rScale), 0, Math.PI * 2);
+        ctx.arc(floor2d.sx, floor2d.sy, Math.max(2.0, 3.6 * floor2d.scale * rScale), 0, Math.PI * 2);
         ctx.fill();
 
         // Top PCB LED indicator with bright halo when detecting line ('0')
         const sp2d = project3D(spWorld.wx, spWorld.wy, 11.8 * rScale);
         if (isOnLine) {
-          ctx.fillStyle = isIchibotStyle ? 'rgba(255, 0, 68, 0.55)' : 'rgba(34, 197, 94, 0.45)';
+          ctx.fillStyle = isIdlinebotStyle
+            ? 'rgba(56, 189, 248, 0.52)'
+            : isIchibotStyle
+            ? 'rgba(255, 0, 68, 0.55)'
+            : 'rgba(34, 197, 94, 0.45)';
           ctx.beginPath();
-          ctx.arc(sp2d.sx, sp2d.sy, Math.max(4.5, 7.6 * sp2d.scale * rScale), 0, Math.PI * 2);
+          ctx.arc(sp2d.sx, sp2d.sy, Math.max(4.5, 7.2 * sp2d.scale * rScale), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.fillStyle = isOnLine
-          ? isIchibotStyle
+          ? isIdlinebotStyle
+            ? '#22d3ee'
+            : isIchibotStyle
             ? '#ff1e56'
             : '#22c55e'
+          : isIdlinebotStyle
+          ? '#0f172a'
           : '#1e293b';
-        ctx.strokeStyle = isOnLine ? '#ffffff' : '#94a3b8';
-        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = isOnLine ? '#ffffff' : isIdlinebotStyle ? '#38bdf8' : '#94a3b8';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(sp2d.sx, sp2d.sy, Math.max(2.6, 4.0 * sp2d.scale * rScale), 0, Math.PI * 2);
+        ctx.arc(sp2d.sx, sp2d.sy, Math.max(2.4, 3.6 * sp2d.scale * rScale), 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
@@ -2405,6 +2940,11 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     camYaw,
     camPitch,
     camZoom,
+    chaseZoom,
+    chaseTiltDeg,
+    chaseFovDeg,
+    chaseYawOffset,
+    chaseFollowHeading,
     startPos,
     finishPos,
     autoFinish,
@@ -2433,62 +2973,100 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     const ch = canvas.height;
     const sx = ((e.clientX - rect.left) / rect.width) * cw;
     const sy = ((e.clientY - rect.top) / rect.height) * ch;
-    const s = simStateRef.current;
-
-    const projectFloorPoint = (wx: number, wy: number): { sx: number; sy: number } => {
-      if (cameraMode === '2d_top') {
-        const fitScale = Math.min((cw - 60) / TRACK_W, (ch - 60) / TRACK_H) * camZoom;
-        return {
-          sx: cw / 2 + (wx - TRACK_W / 2) * fitScale,
-          sy: ch / 2 + (wy - TRACK_H / 2) * fitScale,
-        };
-      }
-      if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
-        const forwardDist = cameraMode === 'pov_cam' ? -30 : 190;
-        const camX = s.x - Math.cos(s.theta) * forwardDist;
-        const camY = s.y - Math.sin(s.theta) * forwardDist;
-        const dx = wx - camX;
-        const dy = wy - camY;
-        const forward = dx * Math.cos(s.theta) + dy * Math.sin(s.theta);
-        const right = -dx * Math.sin(s.theta) + dy * Math.cos(s.theta);
-        const depth = Math.max(40, forward + 160);
-        const fov = (cameraMode === 'pov_cam' ? 520 : 620) * camZoom;
-        const camHeight = cameraMode === 'pov_cam' ? 65 : 190;
-        return {
-          sx: cw / 2 + (right / depth) * fov,
-          sy: ch * 0.34 + (camHeight / depth) * fov,
-        };
-      }
-      const cx = wx - TRACK_W / 2;
-      const cy = wy - TRACK_H / 2;
-      const cosY = Math.cos(camYaw);
-      const sinY = Math.sin(camYaw);
-      const rx = cx * cosY - cy * sinY;
-      const ry = cx * sinY + cy * cosY;
-      const baseScale = Math.min(cw / 1420, ch / 860) * camZoom;
-      return {
-        sx: cw * 0.50 + rx * baseScale,
-        sy: ch * 0.50 + ry * Math.cos(camPitch) * baseScale,
-      };
-    };
-
-    const p00 = projectFloorPoint(0, 0);
-    const p10 = projectFloorPoint(TRACK_W, 0);
-    const p01 = projectFloorPoint(0, TRACK_H);
-
-    const a = (p10.sx - p00.sx) / TRACK_W;
-    const b = (p10.sy - p00.sy) / TRACK_W;
-    const c = (p01.sx - p00.sx) / TRACK_H;
-    const d = (p01.sy - p00.sy) / TRACK_H;
-    const det = a * d - b * c;
 
     let clickX = ((e.clientX - rect.left) / rect.width) * TRACK_W;
     let clickY = ((e.clientY - rect.top) / rect.height) * TRACK_H;
-    if (Math.abs(det) > 1e-8) {
-      const dx = sx - p00.sx;
-      const dy = sy - p00.sy;
-      clickX = (d * dx - c * dy) / det;
-      clickY = (-b * dx + a * dy) / det;
+
+    if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
+      // Exact 3D ray-to-floor (wz = 0) intersection matching perspCam in tick()
+      const sc = smoothCamRef.current;
+      const rScaleCam = (hardwareConfig.robotScale || 1.0) * 1.18;
+      const clampedFov = Math.max(58, Math.min(125, chaseFovDeg));
+      const focal = (cw * 0.5) / Math.tan(((clampedFov * Math.PI) / 180) * 0.5);
+
+      let cx: number, cy: number, cz: number;
+      let hCos: number, hSin: number, sinT: number, cosT: number, cyScreen: number;
+
+      if (cameraMode === 'pov_cam') {
+        const hHeading = sc.theta + chaseYawOffset * 0.35;
+        hCos = Math.cos(hHeading);
+        hSin = Math.sin(hHeading);
+        const povTilt = (Math.max(60, Math.min(82, 78 + (chaseTiltDeg - 45) * 0.25)) * Math.PI) / 180;
+        sinT = Math.sin(povTilt);
+        cosT = Math.cos(povTilt);
+        const zoomNorm = Math.max(0.7, Math.min(1.55, chaseZoom / 2.5));
+        const camBack = (74 / zoomNorm) * rScaleCam;
+        cx = sc.x - hCos * camBack;
+        cy = sc.y - hSin * camBack;
+        cz = (46 / Math.sqrt(zoomNorm)) * rScaleCam;
+        cyScreen = ch * 0.44;
+      } else {
+        const hHeading = chaseFollowHeading ? sc.theta + chaseYawOffset : -Math.PI / 2 + chaseYawOffset;
+        hCos = Math.cos(hHeading);
+        hSin = Math.sin(hHeading);
+        const tiltRad = (Math.max(8, Math.min(76, chaseTiltDeg)) * Math.PI) / 180;
+        sinT = Math.sin(tiltRad);
+        cosT = Math.cos(tiltRad);
+        const lookAhead = chaseFollowHeading ? 18 * rScaleCam : 0;
+        const tx = sc.x + Math.cos(sc.theta) * lookAhead;
+        const ty = sc.y + Math.sin(sc.theta) * lookAhead;
+        const dist = 420 / Math.max(0.65, chaseZoom);
+        cx = tx - hCos * dist * sinT;
+        cy = ty - hSin * dist * sinT;
+        cz = 6 * rScaleCam + dist * cosT;
+        cyScreen = ch * 0.52;
+      }
+
+      const Fx = hCos * sinT, Fy = hSin * sinT, Fz = -cosT;
+      const Rx = -hSin, Ry = hCos;
+      const Ux = hCos * cosT, Uy = hSin * cosT, Uz = sinT;
+      const ndcX = (sx - cw * 0.5) / focal;
+      const ndcY = (cyScreen - sy) / focal;
+      const rayX = Fx + ndcX * Rx + ndcY * Ux;
+      const rayY = Fy + ndcX * Ry + ndcY * Uy;
+      const rayZ = Fz + ndcY * Uz;
+      if (rayZ < -1e-4) {
+        const t = -cz / rayZ;
+        clickX = cx + t * rayX;
+        clickY = cy + t * rayY;
+      }
+    } else {
+      const projectFloorPoint = (wx: number, wy: number): { sx: number; sy: number } => {
+        if (cameraMode === '2d_top') {
+          const fitScale = Math.min((cw - 60) / TRACK_W, (ch - 60) / TRACK_H) * camZoom;
+          return {
+            sx: cw / 2 + (wx - TRACK_W / 2) * fitScale,
+            sy: ch / 2 + (wy - TRACK_H / 2) * fitScale,
+          };
+        }
+        const cx = wx - TRACK_W / 2;
+        const cy = wy - TRACK_H / 2;
+        const cosY = Math.cos(camYaw);
+        const sinY = Math.sin(camYaw);
+        const rx = cx * cosY - cy * sinY;
+        const ry = cx * sinY + cy * cosY;
+        const baseScale = Math.min(cw / 1420, ch / 860) * camZoom;
+        return {
+          sx: cw * 0.50 + rx * baseScale,
+          sy: ch * 0.50 + ry * Math.cos(camPitch) * baseScale,
+        };
+      };
+
+      const p00 = projectFloorPoint(0, 0);
+      const p10 = projectFloorPoint(TRACK_W, 0);
+      const p01 = projectFloorPoint(0, TRACK_H);
+
+      const a = (p10.sx - p00.sx) / TRACK_W;
+      const b = (p10.sy - p00.sy) / TRACK_W;
+      const c = (p01.sx - p00.sx) / TRACK_H;
+      const d = (p01.sy - p00.sy) / TRACK_H;
+      const det = a * d - b * c;
+      if (Math.abs(det) > 1e-8) {
+        const dx = sx - p00.sx;
+        const dy = sy - p00.sy;
+        clickX = (d * dx - c * dy) / det;
+        clickY = (-b * dx + a * dy) / det;
+      }
     }
 
     const tx = Math.max(36, Math.min(TRACK_W - 36, Math.round(clickX)));
@@ -2616,10 +3194,10 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             onChange={(e) => setCameraMode(e.target.value as CameraViewMode)}
             className={barSelect}
           >
-            <option value="2d_top">2D Atas</option>
-            <option value="3d_persp">3D Perspektif</option>
             <option value="chase_cam">Chase Cam</option>
             <option value="pov_cam">Kamera Robot</option>
+            <option value="3d_persp">3D Perspektif</option>
+            <option value="2d_top">2D Atas</option>
           </select>
 
           <div
@@ -2629,7 +3207,13 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           >
             <button
               type="button"
-              onClick={() => setCamZoom((z) => Math.max(0.55, Number((z - 0.15).toFixed(2))))}
+              onClick={() => {
+                if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
+                  setChaseZoom((z) => Math.max(0.8, Number((z - 0.25).toFixed(2))));
+                } else {
+                  setCamZoom((z) => Math.max(0.55, Number((z - 0.15).toFixed(2))));
+                }
+              }}
               className={`px-1.5 h-full transition cursor-pointer ${
                 isLight ? 'hover:bg-slate-100 text-slate-600' : 'hover:bg-slate-800 text-slate-300'
               }`}
@@ -2638,11 +3222,19 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
             <span className="px-1.5 text-[11px] font-mono font-semibold opacity-80">
-              {Math.round(camZoom * 100)}%
+              {cameraMode === 'chase_cam' || cameraMode === 'pov_cam'
+                ? `${chaseZoom.toFixed(1)}×`
+                : `${Math.round(camZoom * 100)}%`}
             </span>
             <button
               type="button"
-              onClick={() => setCamZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+              onClick={() => {
+                if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
+                  setChaseZoom((z) => Math.min(4.0, Number((z + 0.25).toFixed(2))));
+                } else {
+                  setCamZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))));
+                }
+              }}
               className={`px-1.5 h-full transition cursor-pointer ${
                 isLight ? 'hover:bg-slate-100 text-slate-600' : 'hover:bg-slate-800 text-slate-300'
               }`}
@@ -2824,24 +3416,160 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
               }}
               onMouseMove={(e) => {
-                if (!dragRef.current.active || cameraMode !== '3d_persp') return;
+                if (!dragRef.current.active) return;
                 const dx = e.clientX - dragRef.current.lastX;
                 const dy = e.clientY - dragRef.current.lastY;
                 dragRef.current.lastX = e.clientX;
                 dragRef.current.lastY = e.clientY;
-                setCamYaw((y) => y + dx * 0.006);
-                setCamPitch((p) => Math.max(0.3, Math.min(1.35, p + dy * 0.005)));
+                if (cameraMode === '3d_persp') {
+                  setCamYaw((y) => y + dx * 0.006);
+                  setCamPitch((p) => Math.max(0.3, Math.min(1.35, p + dy * 0.005)));
+                } else if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
+                  setChaseYawOffset((y) => y + dx * 0.007);
+                  setChaseTiltDeg((t) => Math.max(8, Math.min(76, Math.round(t - dy * 0.25))));
+                }
               }}
               onMouseUp={() => {
                 dragRef.current.active = false;
               }}
+              onMouseLeave={() => {
+                dragRef.current.active = false;
+              }}
               onWheel={(e) => {
-                setCamZoom((z) => Math.max(0.55, Math.min(2.2, z - e.deltaY * 0.0008)));
+                if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
+                  setChaseZoom((z) => Math.max(0.8, Math.min(4.0, Number((z - e.deltaY * 0.0012).toFixed(2)))));
+                } else {
+                  setCamZoom((z) => Math.max(0.55, Math.min(2.2, z - e.deltaY * 0.0008)));
+                }
               }}
               className={`w-full h-full block ${
                 placementTool !== 'none' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
               }`}
             />
+
+            {/* IDLINEBOT-Style Bottom-Left Camera Controls (2.5x · 45° · 100° · Follow) */}
+            {(cameraMode === 'chase_cam' || cameraMode === 'pov_cam') && (
+              <div
+                className={`absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-1 px-2 py-1 rounded-lg border backdrop-blur-sm text-[11px] font-mono ${
+                  isLight
+                    ? 'bg-white/90 border-slate-200 text-slate-700 shadow-xs'
+                    : 'bg-[#0b101b]/88 border-slate-800 text-slate-200'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    const presets = [1.5, 2.0, 2.5, 3.2];
+                    const next = presets.find((p) => p > chaseZoom + 0.05) ?? presets[0];
+                    setChaseZoom(next);
+                  }}
+                  title="Klik untuk ganti preset Zoom (atau scroll mouse)"
+                  className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer transition ${
+                    isLight ? 'hover:bg-slate-100' : 'hover:bg-slate-800'
+                  }`}
+                >
+                  {chaseZoom.toFixed(1)}×
+                </button>
+                <span className="opacity-30">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const tilts = [20, 45, 62, 72];
+                    const next = tilts.find((t) => t > chaseTiltDeg + 3) ?? tilts[0];
+                    setChaseTiltDeg(next);
+                  }}
+                  title="Klik untuk ganti sudut kemiringan kamera (atau drag vertikal)"
+                  className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer transition ${
+                    isLight ? 'hover:bg-slate-100' : 'hover:bg-slate-800'
+                  }`}
+                >
+                  {chaseTiltDeg}°
+                </button>
+                <span className="opacity-30">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fovs = [80, 100, 115];
+                    const next = fovs.find((f) => f > chaseFovDeg + 4) ?? fovs[0];
+                    setChaseFovDeg(next);
+                  }}
+                  title="Klik untuk ganti FOV lensa kamera"
+                  className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer transition ${
+                    isLight ? 'hover:bg-slate-100' : 'hover:bg-slate-800'
+                  }`}
+                >
+                  {chaseFovDeg}°
+                </button>
+                {cameraMode === 'chase_cam' && (
+                  <>
+                    <span className="opacity-30">·</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChaseFollowHeading((v) => !v);
+                        setChaseYawOffset(0);
+                      }}
+                      title="Ikuti arah hadap robot atau kunci orientasi lintasan seperti mode kalibrasi"
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold cursor-pointer transition ${
+                        chaseFollowHeading
+                          ? isLight
+                            ? 'bg-sky-100 text-sky-700'
+                            : 'bg-sky-500/20 text-sky-300'
+                          : isLight
+                          ? 'hover:bg-slate-100 text-slate-600'
+                          : 'hover:bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {chaseFollowHeading ? 'Follow Arah' : 'Sudut Tetap'}
+                    </button>
+                  </>
+                )}
+                {(Math.abs(chaseYawOffset) > 0.05 || chaseTiltDeg !== 45 || chaseZoom !== 2.5) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChaseZoom(2.5);
+                      setChaseTiltDeg(45);
+                      setChaseFovDeg(100);
+                      setChaseYawOffset(0);
+                    }}
+                    title="Reset sudut kamera ke standar (2.5× · 45° · 100°)"
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold cursor-pointer transition ${
+                      isLight ? 'hover:bg-slate-100 text-slate-500' : 'hover:bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Minimal Onboard Sensor Strip HUD in Kamera Robot (POV) */}
+            {cameraMode === 'pov_cam' && placementTool === 'none' && (
+              <div
+                className={`absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border backdrop-blur-sm pointer-events-none ${
+                  isLight
+                    ? 'bg-white/90 border-slate-200 text-slate-700 shadow-xs'
+                    : 'bg-[#0b101b]/90 border-slate-800 text-slate-200'
+                }`}
+              >
+                <span className="text-[10px] font-mono font-semibold opacity-65">SENSOR</span>
+                <div className="flex items-center gap-0.5">
+                  {sensorReadings.map((on, idx) => (
+                    <span
+                      key={idx}
+                      className={`w-2 h-3 rounded-[2px] transition-colors ${
+                        on
+                          ? 'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.8)]'
+                          : isLight
+                          ? 'bg-slate-200'
+                          : 'bg-slate-800'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Placement Mode Banner */}
             {placementTool !== 'none' && (
