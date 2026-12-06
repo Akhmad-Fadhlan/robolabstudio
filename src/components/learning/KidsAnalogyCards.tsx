@@ -1,5 +1,427 @@
 import React from 'react';
-import { Sparkles, Compass, Lightbulb, Play } from 'lucide-react';
+import { Lightbulb, Layers, CheckCircle2, Code2 } from 'lucide-react';
+
+interface ConceptData {
+  summary: string;
+  analogyTitle: string;
+  analogy: string;
+  keyPoints: string[];
+  pattern: Array<{ label: string; code: string }>;
+}
+
+const FUNDAMENTAL_CONCEPTS: ConceptData[] = [
+  {
+    summary: 'Menampilkan teks dan angka ke layar terminal agar kita bisa melihat apa yang sedang dikerjakan program.',
+    analogyTitle: 'Seperti papan pengumuman',
+    analogy: 'Bayangkan print() seperti papan informasi di robot. Apa pun teks di dalam tanda kutip akan langsung ditampilkan ke layar sehingga kamu tahu program berjalan dengan benar.',
+    keyPoints: [
+      'Teks selalu ditulis di dalam tanda kutip ("..."), sedangkan angka boleh langsung ditulis.',
+      'Baris yang diawali tanda pagar (#) adalah catatan untuk manusia dan tidak dijalankan komputer.',
+      'Program membaca dan menjalankan perintah berurutan dari baris paling atas ke bawah.',
+    ],
+    pattern: [
+      { label: 'Cetak teks', code: 'print("Halo RoboLab")' },
+      { label: 'Cetak angka', code: 'print(2026)' },
+      { label: 'Catatan', code: '# Ini tidak dijalankan' },
+    ],
+  },
+  {
+    summary: 'Menyimpan data sementara (teks, angka, atau status benar/salah) agar mudah dipakai berulang kali.',
+    analogyTitle: 'Seperti wadah penyimpanan berlabel',
+    analogy: 'Variabel adalah wadah yang kamu beri nama. Kamu bisa menaruh nama robot, level baterai, atau status sensor di dalamnya, lalu mengubah isinya kapan saja dibutuhkan.',
+    keyPoints: [
+      'Teks disebut str ("Rover"), bilangan bulat disebut int (100), dan desimal disebut float (3.5).',
+      'Status ya/tidak disebut bool dan hanya memiliki dua nilai: True atau False.',
+      'Gunakan nama variabel yang jelas tanpa spasi, misalnya kecepatan_motor.',
+    ],
+    pattern: [
+      { label: 'Teks (str)', code: 'nama = "Rover"' },
+      { label: 'Angka (int)', code: 'baterai = 100' },
+      { label: 'Status (bool)', code: 'aktif = True' },
+    ],
+  },
+  {
+    summary: 'Menggabungkan kata, memformat kalimat dengan nilai variabel, dan menghitung panjang teks.',
+    analogyTitle: 'Seperti menyusun potongan kata',
+    analogy: 'String bisa disambung dengan tanda tambah (+), atau disisipkan variabel secara rapi menggunakan f-string supaya pesan status robot lebih enak dibaca.',
+    keyPoints: [
+      'Tanda + menggabungkan dua teks secara langsung; tambahkan spasi " " bila perlu.',
+      'f-string (f"Suhu: {suhu} C") adalah cara paling rapi menggabungkan teks dan angka.',
+      'Fungsi len(teks) menghitung jumlah huruf di dalam sebuah kalimat.',
+    ],
+    pattern: [
+      { label: 'Gabung teks', code: '"Robo" + "Lab"' },
+      { label: 'f-string', code: 'f"Baterai: {baterai}%"' },
+      { label: 'Panjang teks', code: 'len("Robot")' },
+    ],
+  },
+  {
+    summary: 'Membuat program mampu mengambil keputusan berbeda berdasarkan kondisi tertentu.',
+    analogyTitle: 'Seperti persimpangan jalan dengan rambu',
+    analogy: 'Perintah if, elif, dan else membantu robot memilih tindakan. Misalnya: jika baterai rendah maka berhenti mengisi daya, jika cukup maka terus melaju.',
+    keyPoints: [
+      'Syarat setelah if harus menghasilkan benar (True) atau salah (False).',
+      'Perhatikan spasi menjorok ke dalam (indentasi) setelah tanda titik dua (:).',
+      'Gunakan == untuk membandingkan kesamaan, bukan = (yang dipakai untuk menyimpan nilai).',
+    ],
+    pattern: [
+      { label: 'Syarat utama', code: 'if baterai > 20:' },
+      { label: 'Syarat lain', code: 'elif baterai > 10:' },
+      { label: 'Pilihan akhir', code: 'else:' },
+    ],
+  },
+  {
+    summary: 'Mengulang perintah yang sama secara otomatis tanpa harus mengetiknya berkali-kali.',
+    analogyTitle: 'Seperti daftar tugas yang diulang teratur',
+    analogy: 'Daripada menulis perintah kedip lampu 10 kali, cukup gunakan perulangan for untuk jumlah putaran pasti, atau while untuk terus berulang selama syarat terpenuhi.',
+    keyPoints: [
+      'for i in range(5) akan mengulang kode sebanyak 5 kali (mulai dari angka 0 sampai 4).',
+      'while kondisi: akan terus berjalan sampai kondisinya berubah menjadi False.',
+      'Pastikan kondisi while bisa berhenti agar program tidak macet selamanya.',
+    ],
+    pattern: [
+      { label: 'Ulang 5 kali', code: 'for i in range(5):' },
+      { label: 'Selama benar', code: 'while aktif:' },
+      { label: 'Keluar loop', code: 'break' },
+    ],
+  },
+  {
+    summary: 'Membungkus sekumpulan perintah ke dalam satu nama fungsi agar rapi dan bisa dipanggil ulang.',
+    analogyTitle: 'Seperti resep atau tombol pintas',
+    analogy: 'Sekali kamu membuat resep fungsi hitung_jarak(), kamu bisa memanggilnya berkali-kali dengan angka masukan berbeda tanpa menulis ulang rumusnya.',
+    keyPoints: [
+      'Gunakan kata kunci def untuk mendefinisikan fungsi baru.',
+      'Data yang dimasukkan di dalam kurung disebut parameter.',
+      'Kata kunci return mengirimkan hasil perhitungan kembali ke pemanggilnya.',
+    ],
+    pattern: [
+      { label: 'Buat fungsi', code: 'def sapa(nama):' },
+      { label: 'Kirim hasil', code: 'return f"Halo {nama}"' },
+      { label: 'Panggil', code: 'sapa("Budi")' },
+    ],
+  },
+  {
+    summary: 'Mengelompokkan data dan perilaku ke dalam cetak biru (Class) untuk membuat banyak objek.',
+    analogyTitle: 'Seperti cetak biru desain mobil',
+    analogy: 'Satu cetak biru (Class) bisa dipakai untuk membuat banyak mobil nyata (Object) dengan warna dan kecepatan berbeda, namun memiliki fitur dasar yang sama.',
+    keyPoints: [
+      'Class adalah pola rancangannya; Object adalah benda nyata yang dibuat dari pola itu.',
+      'Fungsi __init__ berjalan otomatis saat objek baru pertama kali dibuat.',
+      'Kata kunci self merujuk pada data milik objek itu sendiri.',
+    ],
+    pattern: [
+      { label: 'Cetak biru', code: 'class Robot:' },
+      { label: 'Inisialisasi', code: 'def __init__(self, nama):' },
+      { label: 'Buat objek', code: 'r1 = Robot("Alpha")' },
+    ],
+  },
+  {
+    summary: 'Membuat class baru yang mewarisi fitur dari class induk lalu menambahkan kemampuan khusus.',
+    analogyTitle: 'Seperti keluarga kendaraan',
+    analogy: 'Jika class induk adalah Kendaraan (bisa maju dan berhenti), maka class anak Drone mewarisi kemampuan dasar tersebut sekaligus menambah fitur terbang.',
+    keyPoints: [
+      'Tuliskan nama class induk di dalam tanda kurung saat membuat class anak.',
+      'Pewarisan (Inheritance) mencegah penulisan ulang kode yang sama.',
+      'Class anak boleh memperbarui (override) perilaku metode dari induknya.',
+    ],
+    pattern: [
+      { label: 'Warisi induk', code: 'class Drone(Robot):' },
+      { label: 'Panggil induk', code: 'super().__init__(nama)' },
+      { label: 'Fitur baru', code: 'def terbang(self):' },
+    ],
+  },
+];
+
+const MICROPYTHON_CONCEPTS: ConceptData[] = [
+  {
+    summary: 'Menyalakan dan mematikan pin digital ESP32 secara bergantian untuk mengendalikan LED.',
+    analogyTitle: 'Seperti sakelar lampu ruangan',
+    analogy: 'Pin digital hanya mengenal dua keadaan: menyala (1 / 3.3V) atau padam (0 / 0V). Dengan memberi jeda time.sleep(), lampu berkedip sesuai irama yang kamu tentukan.',
+    keyPoints: [
+      'GPIO2 umumnya juga terhubung ke LED indikator kecil di papan ESP32.',
+      'Selalu pasang resistor 220Ω seri dengan LED eksternal agar LED tidak cepat rusak.',
+      'Nilai 1 berarti HIGH (ada tegangan 3.3V) dan 0 berarti LOW (0V).',
+    ],
+    pattern: [
+      { label: 'Atur pin', code: 'led = Pin(2, Pin.OUT)' },
+      { label: 'Nyalakan', code: 'led.value(1)' },
+      { label: 'Jeda 1 dtk', code: 'time.sleep(1)' },
+    ],
+  },
+  {
+    summary: 'Mengatur tingkat kecerahan LED atau kecepatan motor menggunakan sinyal PWM.',
+    analogyTitle: 'Seperti sakelar dimmer lampu tidur',
+    analogy: 'PWM menyalakan dan mematikan pin sangat cepat (ribuan kali per detik). Semakin lama waktu menyalanya (duty cycle), semakin terang mata kita melihat LED bersinar.',
+    keyPoints: [
+      'Frekuensi 1000 Hz membuat kedipan terlalu cepat bagi mata sehingga tampak mulus.',
+      'Nilai duty di ESP32 berkisar dari 0 (padam) hingga 1023 (terang penuh).',
+      'Teknik yang sama dipakai untuk mengatur kecepatan putaran motor DC.',
+    ],
+    pattern: [
+      { label: 'Aktifkan PWM', code: 'pwm = PWM(Pin(2), freq=1000)' },
+      { label: 'Redup (20%)', code: 'pwm.duty(200)' },
+      { label: 'Penuh (100%)', code: 'pwm.duty(1023)' },
+    ],
+  },
+  {
+    summary: 'Membaca sinyal analog (tegangan berubah mulus) dari potensiometer atau sensor cahaya.',
+    analogyTitle: 'Seperti pengukur volume atau keran air',
+    analogy: 'Berbeda dengan tombol yang hanya ON/OFF, pin ADC bisa membaca posisi di antara keduanya—dari 0 hingga 4095—sesuai besar putaran knop potensiometer.',
+    keyPoints: [
+      'Gunakan pin 3V3 (bukan 5V) untuk sensor analog di ESP32 agar aman bagi chip.',
+      'Pin GPIO34–GPIO39 sangat cocok sebagai input ADC khusus.',
+      'Atur atten(ADC.ATTN_11DB) agar rentang pembacaan penuh 0 hingga 3.3 Volt.',
+    ],
+    pattern: [
+      { label: 'Siapkan ADC', code: 'pot = ADC(Pin(34))' },
+      { label: 'Rentang 3.3V', code: 'pot.atten(ADC.ATTN_11DB)' },
+      { label: 'Baca nilai', code: 'nilai = pot.read()' },
+    ],
+  },
+  {
+    summary: 'Menampilkan teks dan informasi sensor pada layar mini OLED 128×64 lewat 2 kabel I2C.',
+    analogyTitle: 'Seperti layar dashboard mini untuk robot',
+    analogy: 'Dengan protokol I2C, ESP32 cukup memakai dua jalur sinyal—SDA untuk mengirim data huruf dan SCL untuk menyamakan tempo—guna menggambar teks di layar OLED.',
+    keyPoints: [
+      'Pin I2C standar di ESP32 adalah GPIO21 (SDA) dan GPIO22 (SCL).',
+      'Teks yang ditulis dengan oled.text() baru tampil setelah oled.show() dipanggil.',
+      'Panggil oled.fill(0) untuk membersihkan layar sebelum menggambar tampilan baru.',
+    ],
+    pattern: [
+      { label: 'Bus I2C', code: 'i2c = I2C(0, scl=Pin(22), sda=Pin(21))' },
+      { label: 'Tulis teks', code: 'oled.text("Halo!", 0, 0)' },
+      { label: 'Tampilkan', code: 'oled.show()' },
+    ],
+  },
+  {
+    summary: 'Mengukur jarak benda di depan robot memakai pantulan gelombang suara ultrasonik HC-SR04.',
+    analogyTitle: 'Seperti cara kerja sonar kelelawar',
+    analogy: 'Sensor menembakkan suara tak terdengar dari pin TRIG, lalu mengukur berapa lama gema pantulannya kembali ke pin ECHO. Semakin lama pantulannya, semakin jauh bendanya.',
+    keyPoints: [
+      'Jarak dalam sentimeter dihitung dari waktu pantul dibagi 58 (pulang-pergi).',
+      'Pin VCC HC-SR04 butuh 5V (VIN), sedangkan sinyal ECHO sebaiknya diturunkan ke 3.3V.',
+      'Sangat umum dipakai pada robot penghindar halangan atau pengukur tinggi air.',
+    ],
+    pattern: [
+      { label: 'Picu sonar', code: 'trig.value(1); time.sleep_us(10); trig.value(0)' },
+      { label: 'Ukur gema', code: 'durasi = time_pulse_us(echo, 1)' },
+      { label: 'Hitung cm', code: 'jarak = durasi / 58.0' },
+    ],
+  },
+  {
+    summary: 'Menjalankan beberapa pekerjaan sekaligus tanpa saling menunggu menggunakan uasyncio.',
+    analogyTitle: 'Seperti koki yang memasak dua menu bersamaan',
+    analogy: 'Saat air sedang mendidih (await sleep), koki tidak berdiri diam—ia memotong sayur. Begitu pula uasyncio: saat LED 1 menunggu jeda, ESP32 langsung mengurus LED 2.',
+    keyPoints: [
+      'Gunakan async def untuk membuat tugas yang bisa berbagi waktu CPU.',
+      'Selalu pakai await uasyncio.sleep(), bukan time.sleep() biasa yang membekukan sistem.',
+      'Cocok saat robot harus membaca sensor, memutar motor, dan melayani Wi-Fi sekaligus.',
+    ],
+    pattern: [
+      { label: 'Tugas asinkron', code: 'async def tugas_led():' },
+      { label: 'Jeda non-blok', code: 'await asyncio.sleep(0.2)' },
+      { label: 'Jalankan', code: 'asyncio.create_task(tugas_led())' },
+    ],
+  },
+  {
+    summary: 'Menjadikan ESP32 sebagai server web mini agar lampu atau sensor bisa dikendalikan dari browser.',
+    analogyTitle: 'Seperti membuka halaman kendali lewat Wi-Fi',
+    analogy: 'Setelah terhubung ke Wi-Fi, ESP32 mendapat alamat IP. Saat kamu membuka alamat tersebut di HP atau laptop, ESP32 mengirim tombol HTML dan mengeksekusi klikmu.',
+    keyPoints: [
+      'Pastikan ESP32 dan HP/laptop berada pada jaringan Wi-Fi 2.4 GHz yang sama.',
+      'Server mendengarkan permintaan HTTP di port standar 80.',
+      'Periksa alamat IP ESP32 di terminal setelah koneksi Wi-Fi berhasil.',
+    ],
+    pattern: [
+      { label: 'Koneksi Wi-Fi', code: 'wlan.connect("SSID", "SANDI")' },
+      { label: 'Buka port 80', code: 's.bind(("", 80)); s.listen(5)' },
+      { label: 'Kirim HTML', code: 'conn.send(halaman_html)' },
+    ],
+  },
+  {
+    summary: 'Menjaga gerakan atau sudut robot tetap stabil dan tepat sasaran menggunakan algoritma PID.',
+    analogyTitle: 'Seperti cara tangan menyetir mobil tetap di jalur',
+    analogy: 'PID terus membandingkan posisi sekarang dengan target. Jika jauh ia mendorong lebih kuat (P), mengoreksi sisa selisih kecil (I), dan mengerem halus sebelum kelewatan (D).',
+    keyPoints: [
+      'Error adalah selisih antara target (Setpoint) dan pembacaan sensor saat ini.',
+      'Kp mengatur kecepatan respons, Ki menghilangkan sisa error, Kd meredam getaran.',
+      'Mulailah menyetel Kp dulu sambil menjaga Ki dan Kd di angka nol.',
+    ],
+    pattern: [
+      { label: 'Hitung selisih', code: 'error = target - posisi' },
+      { label: 'Keluaran PID', code: 'out = Kp*error + Ki*integ + Kd*deriv' },
+      { label: 'Kirim aktuator', code: 'set_motor_pwm(out)' },
+    ],
+  },
+  {
+    summary: 'Mengirim dan menerima data secara langsung dua arah tanpa perlu memuat ulang halaman.',
+    analogyTitle: 'Seperti sambungan telepon yang terus terbuka',
+    analogy: 'Berbeda dengan web biasa yang harus klik muat ulang, WebSocket membuka jalur komunikasi dua arah yang selalu aktif sehingga data sensor mengalir seketika.',
+    keyPoints: [
+      'Cocok untuk dashboard pemantau sensor secara real-time dan kendali robot jarak jauh.',
+      'Format JSON sering dipakai agar data suhu, status LED, dan perintah mudah dibaca.',
+      'Sertakan logika sambung ulang otomatis jika sinyal Wi-Fi sempat terputus.',
+    ],
+    pattern: [
+      { label: 'Kirim JSON', code: 'ws.send(\'{"led": 1}\')' },
+      { label: 'Terima pesan', code: 'pesan = ws.recv()' },
+      { label: 'Alamat WS', code: 'ws://192.168.1.10/ws' },
+    ],
+  },
+  {
+    summary: 'Menghubungkan perangkat ESP32 dengan kecerdasan buatan Gemini agar merespons perintah bahasa alami.',
+    analogyTitle: 'Seperti asisten suara pribadi untuk perangkat IoT',
+    analogy: 'Kamu cukup berbicara dalam bahasa sehari-hari ("nyalakan lampu kamar"). Gemini AI memahami maksud kalimatmu lalu menerjemahkannya menjadi perintah singkat ke ESP32.',
+    keyPoints: [
+      'AI mengubah kalimat bebas manusia menjadi perintah terstruktur seperti LED_ON atau LED_OFF.',
+      'Jaga kerahasiaan API Key—jangan membagikannya di repositori publik.',
+      'Pastikan perangkat memiliki perilaku aman bila koneksi internet terputus.',
+    ],
+    pattern: [
+      { label: 'Kirim prompt', code: 'prompt = "Nyalakan lampu"' },
+      { label: 'Baca aksi AI', code: 'if "LED_ON" in respons:' },
+      { label: 'Gerakkan pin', code: 'led.value(1)' },
+    ],
+  },
+  {
+    summary: 'Menangkap suara langsung dari mikrofon digital I2S INMP441 menggunakan ESP32.',
+    analogyTitle: 'Seperti telinga digital berketelitian tinggi',
+    analogy: 'Mikrofon I2S mengubah getaran suara langsung menjadi angka digital di dalam modulnya, sehingga lebih bersih dari gangguan noise dibanding mikrofon analog biasa.',
+    keyPoints: [
+      'Pin VDD INMP441 wajib disambungkan ke 3.3V (bukan 5V).',
+      'Tiga jalur utama I2S adalah SCK (clock), WS (pemilih kanal), dan SD (data suara).',
+      'Sambungkan pin L/R ke GND untuk memilih kanal kiri (Mono Left).',
+    ],
+    pattern: [
+      { label: 'Inisialisasi I2S', code: 'I2S(0, sck=Pin(14), ws=Pin(15), sd=Pin(32))' },
+      { label: 'Rekam buffer', code: 'audio_in.readinto(buf)' },
+      { label: 'Cek tombol', code: 'if boot_btn.value() == 0:' },
+    ],
+  },
+];
+
+const HARDWARE_CONCEPTS: ConceptData[] = [
+  {
+    summary: 'Mengenali fungsi setiap zona pin pada papan Arduino Uno sebelum mulai merakit rangkaian.',
+    analogyTitle: 'Seperti peta bagian pada papan kendali',
+    analogy: 'Arduino Uno terbagi menjadi tiga area utama: jalur daya (5V, 3.3V, GND) sebagai sumber listrik, pin Digital (D0–D13) untuk sakelar ON/OFF, dan pin Analog (A0–A5) untuk membaca sensor.',
+    keyPoints: [
+      'Pin D13 sudah tersambung langsung ke lampu kecil bertanda "L" di papan Arduino.',
+      'Semua komponen dan sensor wajib terhubung ke pin GND (Ground) yang sama.',
+      'Hindari memakai D0 dan D1 untuk sensor bila kamu sedang menggunakan Serial Monitor.',
+    ],
+    pattern: [
+      { label: 'Atur arah pin', code: 'pinMode(13, OUTPUT);' },
+      { label: 'Nyalakan LED L', code: 'digitalWrite(13, HIGH);' },
+      { label: 'Jeda 1 detik', code: 'delay(1000);' },
+    ],
+  },
+  {
+    summary: 'Mengendalikan lampu LED atau aktuator dengan mengalirkan tegangan 5V (HIGH) dan 0V (LOW).',
+    analogyTitle: 'Seperti sakelar listrik yang dikendalikan program',
+    analogy: 'Perintah digitalWrite(pin, HIGH) menyambungkan aliran 5V agar lampu menyala, sedangkan LOW memutusnya. Resistor 220Ω berperan menahan arus agar LED tidak kelebihan daya.',
+    keyPoints: [
+      'Kaki panjang LED adalah Anoda (+) dan kaki pendeknya adalah Katoda (−) menuju GND.',
+      'Gunakan resistor 220Ω–330Ω secara seri dengan setiap LED agar arus aman (~15 mA).',
+      'Selalu panggil pinMode(pin, OUTPUT) di dalam setup() terlebih dahulu.',
+    ],
+    pattern: [
+      { label: 'Mode keluar', code: 'pinMode(8, OUTPUT);' },
+      { label: 'Beri 5V', code: 'digitalWrite(8, HIGH);' },
+      { label: 'Putus (0V)', code: 'digitalWrite(8, LOW);' },
+    ],
+  },
+  {
+    summary: 'Membaca tombol tekan dengan stabil menggunakan fitur resistor internal INPUT_PULLUP.',
+    analogyTitle: 'Seperti pegas yang menjaga tombol tidak menggantung',
+    analogy: 'Tanpa pull-up, pin tombol yang dilepas mudah menangkap gangguan listrik di udara sehingga nilainya berubah acak. INPUT_PULLUP menjaga nilai tetap HIGH saat dilepas dan LOW saat ditekan.',
+    keyPoints: [
+      'Dengan INPUT_PULLUP, kamu tidak perlu memasang resistor eksternal tambahan untuk tombol.',
+      'Logikanya bersifat terbalik (Active-LOW): ditekan = LOW (0), dilepas = HIGH (1).',
+      'Pasang satu sisi tombol ke pin D2 dan sisi seberangnya langsung ke GND.',
+    ],
+    pattern: [
+      { label: 'Aktifkan pull-up', code: 'pinMode(2, INPUT_PULLUP);' },
+      { label: 'Baca tombol', code: 'int s = digitalRead(2);' },
+      { label: 'Cek ditekan', code: 'if (s == LOW) { ... }' },
+    ],
+  },
+  {
+    summary: 'Membaca perubahan tegangan analog 0–5V dari potensiometer menjadi angka 0–1023.',
+    analogyTitle: 'Seperti mistar ukur digital untuk tegangan listrik',
+    analogy: 'Pin analog A0–A5 memiliki pengubah ADC 10-bit yang membagi tegangan 0 sampai 5 Volt menjadi 1.024 langkah angka halus—sempurna untuk membaca putaran knop, cahaya, atau suhu.',
+    keyPoints: [
+      'Tegangan 0V terbaca sebagai 0, 2.5V sekitar 512, dan 5V terbaca sebagai 1023.',
+      'Kaki kiri dan kanan potensiometer masuk ke 5V dan GND; kaki tengah selalu ke pin A0.',
+      'Gunakan rumus (nilai / 1023.0) * 5.0 jika ingin menampilkan dalam satuan Volt.',
+    ],
+    pattern: [
+      { label: 'Baca pin A0', code: 'int val = analogRead(A0);' },
+      { label: 'Ubah ke Volt', code: 'float v = val * (5.0 / 1023.0);' },
+      { label: 'Kirim serial', code: 'Serial.println(val);' },
+    ],
+  },
+  {
+    summary: 'Mengatur terang-redup LED atau kecepatan motor menggunakan sinyal PWM pada pin bertanda ~.',
+    analogyTitle: 'Seperti mengatur bukaan tirai jendela',
+    analogy: 'Arduino membuat kesan tegangan menengah dengan mengedipkan 5V sangat cepat. Semakin besar nilai analogWrite (0–255), semakin lama lampu menyala dalam tiap siklus sehingga tampak lebih terang.',
+    keyPoints: [
+      'Pada Arduino Uno, PWM hanya tersedia di pin bertanda tilde (~): D3, D5, D6, D9, D10, dan D11.',
+      'Rentang nilai analogWrite() adalah 0 (mati total) sampai 255 (terang maksimal).',
+      'Jika membaca dari potensiometer (0–1023), gunakan map(val, 0, 1023, 0, 255).',
+    ],
+    pattern: [
+      { label: 'Redup (25%)', code: 'analogWrite(9, 64);' },
+      { label: 'Sedang (50%)', code: 'analogWrite(9, 128);' },
+      { label: 'Terang (100%)', code: 'analogWrite(9, 255);' },
+    ],
+  },
+  {
+    summary: 'Mengirim data sensor dari Arduino ke komputer secara langsung lewat Serial Monitor.',
+    analogyTitle: 'Seperti radio komunikasi dua arah lewat kabel USB',
+    analogy: 'Karena Arduino tidak punya layar sendiri, Serial Monitor di komputer menjadi jendela untuk melihat nilai sensor, status tombol, dan pesan pengecekan program.',
+    keyPoints: [
+      'Kecepatan baud rate di kode (Serial.begin(9600)) harus sama dengan pengaturan Serial Monitor.',
+      'Serial.print() menulis di baris yang sama; Serial.println() otomatis pindah ke baris baru.',
+      'Jangan menghubungkan kabel sensor ke D0/D1 saat menggunakan Serial Monitor.',
+    ],
+    pattern: [
+      { label: 'Mulai serial', code: 'Serial.begin(9600);' },
+      { label: 'Kirim teks', code: 'Serial.print("Nilai: ");' },
+      { label: 'Baris baru', code: 'Serial.println(nilai);' },
+    ],
+  },
+  {
+    summary: 'Menghubungkan layar LCD 16×2 dan banyak sensor hanya dengan 2 kabel bus I2C.',
+    analogyTitle: 'Seperti satu jalan dengan banyak alamat rumah',
+    analogy: 'Protokol I2C memungkinkan Arduino berbicara dengan layar LCD, jam RTC, dan sensor lain lewat dua kabel yang sama (SDA & SCL), karena tiap modul punya alamat unik seperti 0x27.',
+    keyPoints: [
+      'Pada Arduino Uno, jalur I2C berada di pin A4 (SDA / Data) dan A5 (SCL / Clock).',
+      'Jika layar menyala tapi huruf tidak terlihat, putar trimpot biru di belakang modul LCD.',
+      'Alamat I2C LCD 16×2 yang paling umum adalah 0x27 atau 0x3F.',
+    ],
+    pattern: [
+      { label: 'Mulai LCD', code: 'lcd.init(); lcd.backlight();' },
+      { label: 'Atur posisi', code: 'lcd.setCursor(0, 0);' },
+      { label: 'Tulis pesan', code: 'lcd.print("Halo RoboLab");' },
+    ],
+  },
+  {
+    summary: 'Mendeteksi tombol atau pulsa sensor seketika tanpa terhambat oleh perintah delay().',
+    analogyTitle: 'Seperti bel pintu darurat yang langsung memanggil perhatian',
+    analogy: 'Pada program biasa, Arduino harus selesai menunggu delay() dulu sebelum mengecek tombol. Dengan Hardware Interrupt, penekanan tombol di D2 langsung menghentikan sementara tugas lain untuk segera ditangani.',
+    keyPoints: [
+      'Pada Arduino Uno, interupsi eksternal tersedia khusus di pin D2 (INT0) dan D3 (INT1).',
+      'Variabel yang diubah di dalam fungsi interupsi (ISR) wajib diawali kata kunci volatile.',
+      'Buat fungsi ISR sesingkat mungkin—jangan menaruh delay() atau Serial.println() di dalamnya.',
+    ],
+    pattern: [
+      { label: 'Variabel aman', code: 'volatile int hitung = 0;' },
+      { label: 'Pasang ISR', code: 'attachInterrupt(digitalPinToInterrupt(2), isr, FALLING);' },
+      { label: 'Fungsi ISR', code: 'void isr() { hitung++; }' },
+    ],
+  },
+];
 
 interface KidsAnalogyProps {
   category: 'fundamental' | 'micropython' | 'hardware';
@@ -9,791 +431,115 @@ interface KidsAnalogyProps {
 
 export const KidsAnalogyCard: React.FC<KidsAnalogyProps> = ({ category, lessonIndex, themeMode }) => {
   const isLight = themeMode === 'light';
+  const list =
+    category === 'fundamental'
+      ? FUNDAMENTAL_CONCEPTS
+      : category === 'micropython'
+      ? MICROPYTHON_CONCEPTS
+      : HARDWARE_CONCEPTS;
 
-  // Analogy definitions for each lesson
-  const getAnalogyData = () => {
-    if (category === 'fundamental') {
-      switch (lessonIndex) {
-        case 0:
-          return {
-            badge: 'Robot Pengeras Suara 📢',
-            badgeColor: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-            title: 'Corong Pengeras Suara Robot',
-            analogy: 'Bayangkan perintah print() seperti corong pengeras suara robot. Apapun kata yang kamu tulis di dalam tanda kurung ("..."), robot akan membacanya lantang di layar!',
-            mission: 'Suruh robot menyapa teman-temanmu dengan kata "Halo Dunia!"',
-            recipe: [
-              { step: '1. Ambil Perintah', desc: 'Tulis nama corong suara: print()' },
-              { step: '2. Masukkan Kata', desc: 'Bungkus kata dengan tanda kutip: ("Halo!")' },
-              { step: '3. Robot Bersuara', desc: 'Kata muncul di terminal komputer!' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Friendly Robot with Megaphone */}
-                <rect x="20" y="35" width="55" height="50" rx="14" fill="#3B82F6" stroke="#1D4ED8" strokeWidth="2.5" />
-                {/* Robot Eyes */}
-                <circle cx="38" cy="55" r="5" fill="#FFFFFF" />
-                <circle cx="39" cy="55" r="2.5" fill="#1E293B" />
-                <circle cx="58" cy="55" r="5" fill="#FFFFFF" />
-                <circle cx="59" cy="55" r="2.5" fill="#1E293B" />
-                {/* Robot Antenna */}
-                <line x1="47.5" y1="35" x2="47.5" y2="20" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" />
-                <circle cx="47.5" cy="18" r="4" fill="#EF4444" />
-                {/* Robot Smile */}
-                <path d="M41 70 Q47.5 76 54 70" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
-                
-                {/* Megaphone */}
-                <path d="M78 62 L110 45 L110 79 L78 62 Z" fill="#F59E0B" stroke="#D97706" strokeWidth="2" />
-                <rect x="110" y="42" width="6" height="40" rx="3" fill="#EF4444" />
-                <path d="M88 64 L88 78 L82 78 L82 64 Z" fill="#94A3B8" />
-
-                {/* Sound waves & Chat Bubble */}
-                <path d="M124 50 Q130 62 124 74" stroke="#3B82F6" strokeWidth="3" strokeLinecap="round" />
-                <path d="M132 44 Q142 62 132 80" stroke="#60A5FA" strokeWidth="3" strokeLinecap="round" />
-                
-                {/* Speech Bubble */}
-                <rect x="150" y="30" width="155" height="64" rx="16" fill={isLight ? '#FFFFFF' : '#1E293B'} stroke="#3B82F6" strokeWidth="2" filter="drop-shadow(0 4px 6px rgba(0,0,0,0.1))" />
-                <path d="M150 55 L140 60 L150 67 Z" fill={isLight ? '#FFFFFF' : '#1E293B'} stroke="#3B82F6" strokeWidth="2" />
-                <text x="165" y="54" fill={isLight ? '#0F172A' : '#F8FAFC'} fontSize="11" fontWeight="bold" fontFamily="monospace">print("Halo!")</text>
-                <text x="165" y="74" fill="#10B981" fontSize="11" fontWeight="bold" fontFamily="monospace">&gt; Halo Dunia! ✨</text>
-              </svg>
-            )
-          };
-
-        case 1:
-          return {
-            badge: 'Kotak Ajaib Berlabel 📦',
-            badgeColor: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-            title: 'Kotak Mainan Berlabel Nama',
-            analogy: 'Variabel itu seperti kotak mainan berpita nama. Kamu bisa menyimpan kata, angka kelereng, atau saklar ON/OFF di dalamnya dan membukanya lagi kapan saja!',
-            mission: 'Beri nama robotmu dan simpan jumlah bateraimu di kotak rahasia!',
-            recipe: [
-              { step: '1. Beri Nama Kotak', desc: 'nama_robot = "Rover"' },
-              { step: '2. Simpan Angka', desc: 'energi = 100' },
-              { step: '3. Panggil Kotak', desc: 'print(nama_robot)' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Box 1: String */}
-                <g transform="translate(10, 20)">
-                  <rect x="0" y="25" width="90" height="70" rx="10" fill="#10B981" fillOpacity="0.2" stroke="#10B981" strokeWidth="2" />
-                  <rect x="10" y="15" width="70" height="20" rx="5" fill="#10B981" />
-                  <text x="45" y="29" fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">nama_robot</text>
-                  <text x="45" y="65" fill={isLight ? '#065F46' : '#6EE7B7'} fontSize="11" fontWeight="bold" textAnchor="middle" fontFamily="monospace">"Rover"</text>
-                  <text x="45" y="82" fill="#94A3B8" fontSize="8" textAnchor="middle">Tipe: Teks (str)</text>
-                </g>
-
-                {/* Box 2: Integer */}
-                <g transform="translate(115, 20)">
-                  <rect x="0" y="25" width="90" height="70" rx="10" fill="#3B82F6" fillOpacity="0.2" stroke="#3B82F6" strokeWidth="2" />
-                  <rect x="10" y="15" width="70" height="20" rx="5" fill="#3B82F6" />
-                  <text x="45" y="29" fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">baterai</text>
-                  <text x="45" y="65" fill={isLight ? '#1E40AF' : '#93C5FD'} fontSize="12" fontWeight="bold" textAnchor="middle" fontFamily="monospace">100</text>
-                  <text x="45" y="82" fill="#94A3B8" fontSize="8" textAnchor="middle">Tipe: Angka (int)</text>
-                </g>
-
-                {/* Box 3: Boolean */}
-                <g transform="translate(220, 20)">
-                  <rect x="0" y="25" width="90" height="70" rx="10" fill="#8B5CF6" fillOpacity="0.2" stroke="#8B5CF6" strokeWidth="2" />
-                  <rect x="10" y="15" width="70" height="20" rx="5" fill="#8B5CF6" />
-                  <text x="45" y="29" fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">aktif</text>
-                  <text x="45" y="65" fill={isLight ? '#5B21B6' : '#C4B5FD'} fontSize="11" fontWeight="bold" textAnchor="middle" fontFamily="monospace">True (ON)</text>
-                  <text x="45" y="82" fill="#94A3B8" fontSize="8" textAnchor="middle">Tipe: Saklar (bool)</text>
-                </g>
-              </svg>
-            )
-          };
-
-        case 2:
-          return {
-            badge: 'Kereta Gerbong Kata 🚂',
-            badgeColor: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-            title: 'Rangkaian Gerbong Huruf & Kata',
-            analogy: 'String itu seperti rangkaian gerbong kereta! Simbol tambah (+) adalah kait penghubung gerbong kata, dan indeks angka adalah nomor kursi penumpang huruf!',
-            mission: 'Genggam kata depan dan belakang lalu sambungkan jadi satu kalimat panjang!',
-            recipe: [
-              { step: '1. Gerbong 1', desc: 'kata1 = "Robo"' },
-              { step: '2. Gerbong 2', desc: 'kata2 = "Lab"' },
-              { step: '3. Gandeng Kait', desc: 'kata1 + kata2 ➡️ "RoboLab"' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Train Engine */}
-                <g transform="translate(15, 30)">
-                  <path d="M0 45 L50 45 L50 15 L25 15 L15 30 L0 30 Z" fill="#EF4444" stroke="#DC2626" strokeWidth="2" />
-                  <circle cx="15" cy="52" r="7" fill="#334155" stroke="#FFFFFF" strokeWidth="1.5" />
-                  <circle cx="38" cy="52" r="7" fill="#334155" stroke="#FFFFFF" strokeWidth="1.5" />
-                  <rect x="25" y="20" width="18" height="12" rx="2" fill="#BAE6FD" />
-                  <text x="25" y="40" fill="#FFFFFF" fontSize="8" fontWeight="bold">CHOO</text>
-                </g>
-
-                {/* Plus connector */}
-                <text x="75" y="62" fill="#F59E0B" fontSize="16" fontWeight="bold" textAnchor="middle">+</text>
-
-                {/* Wagon 1 */}
-                <g transform="translate(90, 35)">
-                  <rect x="0" y="10" width="60" height="35" rx="6" fill="#3B82F6" stroke="#2563EB" strokeWidth="2" />
-                  <circle cx="15" cy="50" r="6" fill="#334155" stroke="#FFFFFF" strokeWidth="1.5" />
-                  <circle cx="45" cy="50" r="6" fill="#334155" stroke="#FFFFFF" strokeWidth="1.5" />
-                  <text x="30" y="32" fill="#FFFFFF" fontSize="11" fontWeight="bold" textAnchor="middle" fontFamily="monospace">"Robo"</text>
-                </g>
-
-                {/* Plus connector */}
-                <text x="160" y="62" fill="#F59E0B" fontSize="16" fontWeight="bold" textAnchor="middle">+</text>
-
-                {/* Wagon 2 */}
-                <g transform="translate(175, 35)">
-                  <rect x="0" y="10" width="55" height="35" rx="6" fill="#10B981" stroke="#059669" strokeWidth="2" />
-                  <circle cx="15" cy="50" r="6" fill="#334155" stroke="#FFFFFF" strokeWidth="1.5" />
-                  <circle cx="40" cy="50" r="6" fill="#334155" stroke="#FFFFFF" strokeWidth="1.5" />
-                  <text x="27.5" y="32" fill="#FFFFFF" fontSize="11" fontWeight="bold" textAnchor="middle" fontFamily="monospace">"Lab"</text>
-                </g>
-
-                {/* Equals arrow to result */}
-                <path d="M238 52 L250 52" stroke="#64748B" strokeWidth="2" strokeDasharray="3 3" />
-                <path d="M250 48 L255 52 L250 56 Z" fill="#64748B" />
-
-                <g transform="translate(260, 30)">
-                  <rect x="0" y="12" width="55" height="40" rx="8" fill="#F8FAFC" stroke="#8B5CF6" strokeWidth="2" />
-                  <text x="27.5" y="28" fill="#6B21A8" fontSize="7" fontWeight="bold" textAnchor="middle">HASIL</text>
-                  <text x="27.5" y="42" fill="#7C3AED" fontSize="8.5" fontWeight="bold" textAnchor="middle" fontFamily="monospace">"RoboLab"</text>
-                </g>
-              </svg>
-            )
-          };
-
-        case 3:
-          return {
-            badge: 'Lampu Rambu & Simpang Tiga 🚦',
-            badgeColor: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
-            title: 'Polisi Lalu Lintas Keputusan Robot',
-            analogy: 'If/Else adalah polisi rambu lalu lintas di otak robot! Jika kondisi benar (Hijau) ➡️ robot maju! Jika ada halangan (Merah) ➡️ robot belok atau berhenti!',
-            mission: 'Cek apakah baterai cukup untuk jalan-jalan atau harus dicas dulu!',
-            recipe: [
-              { step: '1. Cek Syarat (if)', desc: 'if baterai > 20:' },
-              { step: '2. Jika Benar (True)', desc: 'print("Robot Siap Jalan! 🏎️")' },
-              { step: '3. Jika Salah (else)', desc: 'print("Harus dicas! 🔌")' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Traffic light */}
-                <g transform="translate(30, 20)">
-                  <rect x="0" y="0" width="30" height="75" rx="8" fill="#1E293B" stroke="#0F172A" strokeWidth="2" />
-                  <circle cx="15" cy="18" r="7" fill="#EF4444" />
-                  <circle cx="15" cy="38" r="7" fill="#F59E0B" fillOpacity="0.3" />
-                  <circle cx="15" cy="58" r="7" fill="#10B981" />
-                  <rect x="12" y="75" width="6" height="35" fill="#475569" />
-                </g>
-
-                {/* Fork in the road */}
-                <g transform="translate(90, 25)">
-                  {/* Road */}
-                  <path d="M10 50 Q50 50 80 20 L180 20" stroke={isLight ? '#CBD5E1' : '#334155'} strokeWidth="16" strokeLinecap="round" />
-                  <path d="M10 50 Q50 50 80 80 L180 80" stroke={isLight ? '#CBD5E1' : '#334155'} strokeWidth="16" strokeLinecap="round" />
-                  
-                  {/* Branch True (Green) */}
-                  <rect x="90" y="8" width="115" height="24" rx="6" fill="#10B981" fillOpacity="0.15" stroke="#10B981" strokeWidth="1.5" />
-                  <text x="96" y="24" fill="#059669" fontSize="9" fontWeight="bold">if baterai &gt; 20: 🏎️ MAJU</text>
-
-                  {/* Branch False (Red) */}
-                  <rect x="90" y="68" width="115" height="24" rx="6" fill="#EF4444" fillOpacity="0.15" stroke="#EF4444" strokeWidth="1.5" />
-                  <text x="96" y="84" fill="#DC2626" fontSize="9" fontWeight="bold">else: 🛑 CHARGE DULU</text>
-
-                  {/* Robot at junction */}
-                  <circle cx="20" cy="50" r="14" fill="#3B82F6" stroke="#1D4ED8" strokeWidth="2" />
-                  <text x="20" y="54" fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">🤖</text>
-                </g>
-              </svg>
-            )
-          };
-
-        case 4:
-          return {
-            badge: 'Bianglala Berputar 🎡',
-            badgeColor: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
-            title: 'Kincir Ria Perulangan (Loops)',
-            analogy: 'Loop seperti naik bianglala berputar! Daripada menyuruh robot: "Lompat!", "Lompat!", "Lompat!" berkali-kali, cukup katakan: "Ulangi lompat 5 kali!"',
-            mission: 'Hitung mundur roket robot dari 5 sampai 1 untuk meluncur!',
-            recipe: [
-              { step: '1. Tentukan Putaran', desc: 'for i in range(5):' },
-              { step: '2. Kerjakan Tugas', desc: 'print("Putaran ke-", i)' },
-              { step: '3. Selesai Otomatis', desc: 'Robot lanjut ke tugas berikutnya!' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Ferris Wheel */}
-                <g transform="translate(80, 65)">
-                  <circle cx="0" cy="0" r="45" stroke="#8B5CF6" strokeWidth="3" strokeDasharray="6 4" />
-                  <circle cx="0" cy="0" r="8" fill="#7C3AED" />
-                  {/* Spokes */}
-                  <line x1="-45" y1="0" x2="45" y2="0" stroke="#A78BFA" strokeWidth="2" />
-                  <line x1="0" y1="-45" x2="0" y2="45" stroke="#A78BFA" strokeWidth="2" />
-                  {/* Gondolas */}
-                  <circle cx="0" cy="-45" r="7" fill="#F59E0B" />
-                  <text x="0" y="-42" fill="#FFFFFF" fontSize="7" fontWeight="bold" textAnchor="middle">1</text>
-                  <circle cx="45" cy="0" r="7" fill="#10B981" />
-                  <text x="45" y="3" fill="#FFFFFF" fontSize="7" fontWeight="bold" textAnchor="middle">2</text>
-                  <circle cx="0" cy="45" r="7" fill="#3B82F6" />
-                  <text x="0" y="48" fill="#FFFFFF" fontSize="7" fontWeight="bold" textAnchor="middle">3</text>
-                  <circle cx="-45" cy="0" r="7" fill="#EF4444" />
-                  <text x="-45" y="3" fill="#FFFFFF" fontSize="7" fontWeight="bold" textAnchor="middle">4</text>
-                  {/* Stand */}
-                  <line x1="0" y1="0" x2="-25" y2="55" stroke="#64748B" strokeWidth="3" />
-                  <line x1="0" y1="0" x2="25" y2="55" stroke="#64748B" strokeWidth="3" />
-                </g>
-
-                {/* Explanation Card */}
-                <g transform="translate(160, 25)">
-                  <rect x="0" y="0" width="145" height="75" rx="12" fill={isLight ? '#F8FAFC' : '#1E293B'} stroke="#8B5CF6" strokeWidth="1.5" />
-                  <text x="12" y="22" fill="#7C3AED" fontSize="10" fontWeight="bold">for putaran in range(5):</text>
-                  <text x="24" y="40" fill={isLight ? '#334155' : '#CBD5E1'} fontSize="9">print("Putaran...")</text>
-                  <path d="M12 50 L135 50" stroke={isLight ? '#E2E8F0' : '#334155'} />
-                  <text x="12" y="65" fill="#10B981" fontSize="9" fontWeight="bold">🔄 Otomatis Berulang 5x</text>
-                </g>
-              </svg>
-            )
-          };
-
-        case 5:
-          return {
-            badge: 'Mesin Jus Buah Ajaib 🧃',
-            badgeColor: 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20',
-            title: 'Resep Rahasia Fungsi (def)',
-            analogy: 'Fungsi seperti mesin pembuat jus! Masukkan buah segar (Input/Parameter), mesin memprosesnya, dan menuangkan segelas jus lezat (Return)!',
-            mission: 'Buat resep rahasia untuk robot menghitung skor game otomatis!',
-            recipe: [
-              { step: '1. Buat Resep (def)', desc: 'def buat_jus(buah):' },
-              { step: '2. Racik Bahan', desc: 'hasil = "Jus " + buah' },
-              { step: '3. Sajikan (return)', desc: 'return hasil' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Input Fruit */}
-                <g transform="translate(20, 45)">
-                  <circle cx="16" cy="16" r="14" fill="#EF4444" />
-                  <path d="M16 4 Q20 0 22 2" stroke="#16A34A" strokeWidth="2" strokeLinecap="round" />
-                  <text x="16" y="20" fill="#FFFFFF" fontSize="8" fontWeight="bold" textAnchor="middle">Apel</text>
-                  <text x="16" y="42" fill="#64748B" fontSize="8" textAnchor="middle">Input (Bahan)</text>
-                </g>
-
-                {/* Arrow */}
-                <path d="M58 60 L78 60" stroke="#06B6D4" strokeWidth="2" markerEnd="url(#arrow)" />
-                <path d="M78 57 L84 60 L78 63 Z" fill="#06B6D4" />
-
-                {/* Blender Machine */}
-                <g transform="translate(95, 20)">
-                  <rect x="0" y="15" width="75" height="70" rx="10" fill="#06B6D4" fillOpacity="0.2" stroke="#0891B2" strokeWidth="2" />
-                  <rect x="15" y="0" width="45" height="15" rx="4" fill="#0891B2" />
-                  <text x="37.5" y="10" fill="#FFFFFF" fontSize="8" fontWeight="bold" textAnchor="middle">def blender()</text>
-                  <circle cx="37.5" cy="45" r="15" fill="#FDE047" fillOpacity="0.6" />
-                  <path d="M30 45 Q37.5 35 45 45" stroke="#EA580C" strokeWidth="2" />
-                  <text x="37.5" y="74" fill="#0891B2" fontSize="7.5" fontWeight="bold" textAnchor="middle">PROSES JUS</text>
-                </g>
-
-                {/* Arrow */}
-                <path d="M180 60 L200 60" stroke="#10B981" strokeWidth="2" />
-                <path d="M200 57 L206 60 L200 63 Z" fill="#10B981" />
-
-                {/* Juice Output */}
-                <g transform="translate(220, 30)">
-                  <path d="M10 20 L15 65 L45 65 L50 20 Z" fill="#F97316" fillOpacity="0.4" stroke="#EA580C" strokeWidth="2" />
-                  <path d="M12 30 L14 62 L46 62 L48 30 Z" fill="#FB923C" />
-                  <line x1="30" y1="5" x2="40" y2="50" stroke="#EF4444" strokeWidth="3" strokeLinecap="round" />
-                  <text x="30" y="80" fill="#10B981" fontSize="9" fontWeight="bold" textAnchor="middle">return "Jus Apel"</text>
-                </g>
-              </svg>
-            )
-          };
-
-        default:
-          return {
-            badge: 'Cetakan Kue Robot 🍪',
-            badgeColor: 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20',
-            title: 'Cetakan Kue Super (Class & Object)',
-            analogy: 'Class adalah cetakan kue! Dari satu cetakan master, kamu bisa memanggang puluhan kue robot warna-warni (Object) dengan jurus dan perlengkapan berbeda!',
-            mission: 'Cetak 2 robot petarung dari 1 cetakan blueprint yang sama!',
-            recipe: [
-              { step: '1. Buat Cetakan', desc: 'class Robot:' },
-              { step: '2. Cetak Robot A', desc: 'r1 = Robot("Merah")' },
-              { step: '3. Cetak Robot B', desc: 'r2 = Robot("Biru")' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Master Blueprint */}
-                <g transform="translate(20, 20)">
-                  <rect x="0" y="0" width="85" height="85" rx="10" fill="#6366F1" fillOpacity="0.15" stroke="#6366F1" strokeWidth="2" strokeDasharray="4 3" />
-                  <text x="42.5" y="20" fill="#4F46E5" fontSize="8" fontWeight="bold" textAnchor="middle">CLASS (CETAKAN)</text>
-                  <text x="42.5" y="35" fill="#4338CA" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="monospace">class Robot:</text>
-                  <circle cx="42.5" cy="58" r="16" fill="none" stroke="#6366F1" strokeWidth="2" />
-                  <text x="42.5" y="63" fill="#6366F1" fontSize="12" textAnchor="middle">🤖</text>
-                </g>
-
-                {/* Stamp Arrows */}
-                <path d="M115 45 L145 35" stroke="#6366F1" strokeWidth="2" />
-                <path d="M115 65 L145 75" stroke="#6366F1" strokeWidth="2" />
-
-                {/* Printed Object 1 */}
-                <g transform="translate(155, 15)">
-                  <rect x="0" y="0" width="130" height="38" rx="8" fill="#EF4444" fillOpacity="0.15" stroke="#EF4444" strokeWidth="1.5" />
-                  <text x="10" y="16" fill="#DC2626" fontSize="8" fontWeight="bold">Object 1: r1 = Robot("Merah")</text>
-                  <text x="10" y="30" fill="#991B1B" fontSize="8">❤️ Kekuatan: Api | Kecepatan: 90</text>
-                </g>
-
-                {/* Printed Object 2 */}
-                <g transform="translate(155, 60)">
-                  <rect x="0" y="0" width="130" height="38" rx="8" fill="#3B82F6" fillOpacity="0.15" stroke="#3B82F6" strokeWidth="1.5" />
-                  <text x="10" y="16" fill="#2563EB" fontSize="8" fontWeight="bold">Object 2: r2 = Robot("Biru")</text>
-                  <text x="10" y="30" fill="#1E40AF" fontSize="8">💙 Kekuatan: Air | Kecepatan: 110</text>
-                </g>
-              </svg>
-            )
-          };
-      }
-    }
-
-    if (category === 'micropython') {
-      switch (lessonIndex) {
-        case 0:
-          return {
-            badge: 'Kunang-Kunang Lampu Listrik 💡',
-            badgeColor: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-            title: 'Saklar Digital Lampu Berkedip',
-            analogy: 'Digital Pin itu seperti saklar dinding kamar! Nilai 1 (HIGH) menyalakan lampu terang, lalu time.sleep(1) istirahat sejenak, dan nilai 0 (LOW) memadamkan lampu!',
-            mission: 'Buat lampu LED di board ESP32 berkedip seperti detak jantung!',
-            recipe: [
-              { step: '1. Pasang Pin', desc: 'led = Pin(2, Pin.OUT)' },
-              { step: '2. Nyalakan Lampu', desc: 'led.value(1) # Terang! ☀️' },
-              { step: '3. Padamkan Lampu', desc: 'led.value(0) # Gelap 🌙' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* ESP32 Chip */}
-                <rect x="25" y="25" width="80" height="75" rx="8" fill="#1E293B" stroke="#334155" strokeWidth="2" />
-                <rect x="40" y="15" width="50" height="10" fill="#94A3B8" rx="2" />
-                <text x="65" y="55" fill="#E2E8F0" fontSize="9" fontWeight="bold" textAnchor="middle">ESP32</text>
-                <text x="65" y="70" fill="#38BDF8" fontSize="8" fontWeight="bold" textAnchor="middle">Pin 2 (OUT)</text>
-
-                {/* Wire */}
-                <path d="M105 65 L180 65" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" />
-                <path d="M105 85 L180 85" stroke="#64748B" strokeWidth="2" strokeLinecap="round" />
-
-                {/* Glowing LED */}
-                <g transform="translate(195, 30)">
-                  <circle cx="35" cy="35" r="28" fill="#F59E0B" fillOpacity="0.25" className="animate-pulse" />
-                  <path d="M20 35 C20 18 50 18 50 35 L50 48 L20 48 Z" fill="#FBBF24" stroke="#D97706" strokeWidth="2" />
-                  <rect x="22" y="48" width="26" height="8" rx="2" fill="#94A3B8" />
-                  <line x1="28" y1="56" x2="28" y2="70" stroke="#F59E0B" strokeWidth="2" />
-                  <line x1="42" y1="56" x2="42" y2="70" stroke="#64748B" strokeWidth="2" />
-                  <text x="35" y="38" fill="#78350F" fontSize="9" fontWeight="bold" textAnchor="middle">ON! ✨</text>
-                </g>
-              </svg>
-            )
-          };
-
-        case 1:
-          return {
-            badge: 'Ombak Denyut Kecerahan 🌊',
-            badgeColor: 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20',
-            title: 'Kacamata Dimmer Lampu Tidur (PWM)',
-            analogy: 'PWM adalah trik sulap mata! Robot menyalakan dan mematikan lampu ribuan kali per detik sangat cepat, sehingga lampu tampak redup atau terang seperti lampu tidur!',
-            mission: 'Atur lampu agar bersinar redup lembut lalu perlahan menjadi sangat terang!',
-            recipe: [
-              { step: '1. Aktifkan PWM', desc: 'pwm = PWM(Pin(2), freq=1000)' },
-              { step: '2. Atur Redup (20%)', desc: 'pwm.duty(200)' },
-              { step: '3. Atur Terang (100%)', desc: 'pwm.duty(1023)' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Wave form 1 (Dim) */}
-                <g transform="translate(20, 20)">
-                  <text x="0" y="12" fill="#06B6D4" fontSize="8" fontWeight="bold">PWM 25% (Redup)</text>
-                  <path d="M0 35 H15 V15 H25 V35 H50 V15 H60 V35 H85 V15 H95 V35 H120" stroke="#06B6D4" strokeWidth="2" fill="none" />
-                </g>
-                {/* Wave form 2 (Bright) */}
-                <g transform="translate(170, 20)">
-                  <text x="0" y="12" fill="#F59E0B" fontSize="8" fontWeight="bold">PWM 80% (Terang)</text>
-                  <path d="M0 35 H5 V15 H35 V35 H45 V15 H75 V35 H85 V15 H115 V35 H120" stroke="#F59E0B" strokeWidth="2" fill="none" />
-                </g>
-                {/* Result lamp illustration */}
-                <g transform="translate(45, 70)">
-                  <circle cx="20" cy="20" r="14" fill="#06B6D4" fillOpacity="0.3" />
-                  <circle cx="20" cy="20" r="7" fill="#06B6D4" />
-                  <text x="45" y="24" fill="#64748B" fontSize="9">Lampu Tidur Redup 🌙</text>
-                </g>
-                <g transform="translate(195, 70)">
-                  <circle cx="20" cy="20" r="20" fill="#F59E0B" fillOpacity="0.4" className="animate-pulse" />
-                  <circle cx="20" cy="20" r="9" fill="#F59E0B" />
-                  <text x="50" y="24" fill="#D97706" fontSize="9" fontWeight="bold">Lampu Penuh Terang ☀️</text>
-                </g>
-              </svg>
-            )
-          };
-
-        case 2:
-          return {
-            badge: 'Keran Air & Knop Putar 🚰',
-            badgeColor: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-            title: 'Membaca Sensor Potensiometer (ADC)',
-            analogy: 'Sensor ADC seperti keran air putar atau pengatur volume musik! Semakin kamu putar ke kanan, semakin banyak energi yang mengalir, terbaca dari 0 hingga 4095!',
-            mission: 'Putar knop potensiometer untuk mengatur kecepatan laju roda robot!',
-            recipe: [
-              { step: '1. Pasang Pin ADC', desc: 'pot = ADC(Pin(34))' },
-              { step: '2. Baca Level', desc: 'nilai = pot.read()' },
-              { step: '3. Tampilkan Nilai', desc: 'print("Tegangan:", nilai)' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Rotary Knob */}
-                <g transform="translate(50, 65)">
-                  <circle cx="0" cy="0" r="35" fill="#334155" stroke="#64748B" strokeWidth="3" />
-                  <circle cx="0" cy="0" r="25" fill="#1E293B" />
-                  <line x1="0" y1="0" x2="16" y2="-16" stroke="#10B981" strokeWidth="4" strokeLinecap="round" />
-                  <circle cx="0" cy="0" r="6" fill="#10B981" />
-                  <text x="0" y="48" fill="#94A3B8" fontSize="8" textAnchor="middle">Knop Diputar 🎚️</text>
-                </g>
-
-                {/* Meter gauge */}
-                <g transform="translate(160, 25)">
-                  <rect x="0" y="0" width="135" height="75" rx="10" fill={isLight ? '#F1F5F9' : '#1E293B'} stroke="#10B981" strokeWidth="1.5" />
-                  <text x="12" y="20" fill="#059669" fontSize="9" fontWeight="bold">Bacaan Sensor ADC:</text>
-                  <text x="12" y="44" fill={isLight ? '#065F46' : '#6EE7B7'} fontSize="18" fontWeight="bold" fontFamily="monospace">2048</text>
-                  <text x="65" y="44" fill="#94A3B8" fontSize="9">/ 4095 (50%)</text>
-                  <div className="w-24 h-2 bg-slate-200 rounded-full mt-2 overflow-hidden">
-                    <rect x="12" y="55" width="110" height="8" rx="4" fill="#E2E8F0" />
-                    <rect x="12" y="55" width="55" height="8" rx="4" fill="#10B981" />
-                  </div>
-                </g>
-              </svg>
-            )
-          };
-
-        case 4:
-          return {
-            badge: 'Radar Lumba-Lumba & Kelelawar 🐬',
-            badgeColor: 'bg-sky-500/10 text-sky-500 border-sky-500/20',
-            title: 'Mata Ganda Sensor Jarak (HC-SR04)',
-            analogy: 'HC-SR04 punya dua mata sonar! Mata kiri menembakkan suara jeritan tak terdengar (PING), lalu memantul di dinding, dan mata kanan menangkap pantulannya (PONG) untuk menghitung jarak!',
-            mission: 'Beri tahu robot untuk berhenti jika ada tembok berjarak kurang dari 15 cm!',
-            recipe: [
-              { step: '1. Kirim Suara', desc: 'trig.value(1) lalu 0 (Ping!)' },
-              { step: '2. Dengar Gema', desc: 'waktu = echo.pulse_in()' },
-              { step: '3. Hitung Jarak', desc: 'jarak = (waktu x 0.034) / 2' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Ultrasonic Sensor Eyes */}
-                <g transform="translate(25, 30)">
-                  <rect x="0" y="10" width="85" height="50" rx="8" fill="#0284C7" stroke="#0369A1" strokeWidth="2" />
-                  <circle cx="22" cy="35" r="16" fill="#E2E8F0" stroke="#334155" strokeWidth="3" />
-                  <circle cx="22" cy="35" r="6" fill="#0F172A" />
-                  <text x="22" y="68" fill="#FFFFFF" fontSize="7" fontWeight="bold" textAnchor="middle">TRIG 🔊</text>
-
-                  <circle cx="63" cy="35" r="16" fill="#E2E8F0" stroke="#334155" strokeWidth="3" />
-                  <circle cx="63" cy="35" r="6" fill="#0F172A" />
-                  <text x="63" y="68" fill="#FFFFFF" fontSize="7" fontWeight="bold" textAnchor="middle">ECHO 👂</text>
-                </g>
-
-                {/* Sound waves outgoing */}
-                <path d="M120 40 Q130 50 120 60" stroke="#38BDF8" strokeWidth="2.5" strokeLinecap="round" />
-                <path d="M135 32 Q150 50 135 68" stroke="#38BDF8" strokeWidth="2.5" strokeLinecap="round" />
-
-                {/* Sound waves returning */}
-                <path d="M175 42 Q165 50 175 58" stroke="#F59E0B" strokeWidth="2" strokeDasharray="3 2" />
-                <path d="M160 34 Q148 50 160 66" stroke="#F59E0B" strokeWidth="2" strokeDasharray="3 2" />
-
-                {/* Obstacle Wall */}
-                <g transform="translate(210, 20)">
-                  <rect x="0" y="0" width="18" height="75" rx="4" fill="#EF4444" stroke="#B91C1C" strokeWidth="2" />
-                  <line x1="0" y1="20" x2="18" y2="20" stroke="#FFFFFF" strokeWidth="1.5" />
-                  <line x1="0" y1="40" x2="18" y2="40" stroke="#FFFFFF" strokeWidth="1.5" />
-                  <line x1="0" y1="60" x2="18" y2="60" stroke="#FFFFFF" strokeWidth="1.5" />
-                  <text x="9" y="90" fill="#EF4444" fontSize="8" fontWeight="bold" textAnchor="middle">Dinding</text>
-                </g>
-
-                {/* Distance Measurement */}
-                <g transform="translate(245, 30)">
-                  <rect x="0" y="0" width="65" height="50" rx="8" fill={isLight ? '#F8FAFC' : '#1E293B'} stroke="#0284C7" strokeWidth="1.5" />
-                  <text x="32.5" y="18" fill="#0369A1" fontSize="8" fontWeight="bold" textAnchor="middle">JARAK</text>
-                  <text x="32.5" y="38" fill="#0284C7" fontSize="13" fontWeight="bold" textAnchor="middle" fontFamily="monospace">24 cm</text>
-                </g>
-              </svg>
-            )
-          };
-
-        default:
-          return {
-            badge: 'Sinyal Awan IoT 🌐',
-            badgeColor: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-            title: 'Koneksi Ajaib Tanpa Kabel',
-            analogy: 'MicroPython menghubungkan otak robot ke udara melalui gelombang Wi-Fi! Robot bisa mengirim kabar ke handphonemu dari mana saja!',
-            mission: 'Kirim pesan rahasia robot ke halaman web lokal!',
-            recipe: [
-              { step: '1. Sambung Wi-Fi', desc: 'wlan.connect("SSID", "PASS")' },
-              { step: '2. Buka Server', desc: 'server = socket.socket()' },
-              { step: '3. Kirim Data', desc: 'client.send("Status Robot: OK!")' }
-            ],
-            illustration: (
-              <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Robot */}
-                <g transform="translate(30, 30)">
-                  <rect x="0" y="10" width="50" height="45" rx="10" fill="#3B82F6" stroke="#1D4ED8" strokeWidth="2" />
-                  <circle cx="16" cy="28" r="4" fill="#FFFFFF" />
-                  <circle cx="34" cy="28" r="4" fill="#FFFFFF" />
-                  <line x1="25" y1="10" x2="25" y2="0" stroke="#F59E0B" strokeWidth="2.5" strokeLinecap="round" />
-                  <circle cx="25" cy="-2" r="3" fill="#EF4444" />
-                </g>
-                {/* Wi-Fi Waves */}
-                <path d="M100 45 Q125 25 150 45" stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" fill="none" />
-                <path d="M110 52 Q125 38 140 52" stroke="#60A5FA" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-                <circle cx="125" cy="58" r="3" fill="#3B82F6" />
-                {/* Smartphone / Cloud */}
-                <g transform="translate(180, 20)">
-                  <rect x="0" y="0" width="45" height="75" rx="8" fill="#1E293B" stroke="#64748B" strokeWidth="2" />
-                  <rect x="5" y="8" width="35" height="55" rx="4" fill="#BAE6FD" />
-                  <text x="22.5" y="32" fill="#0369A1" fontSize="7" fontWeight="bold" textAnchor="middle">HP KAMU</text>
-                  <text x="22.5" y="45" fill="#15803D" fontSize="8" fontWeight="bold" textAnchor="middle">ONLINE</text>
-                </g>
-              </svg>
-            )
-          };
-      }
-    }
-
-    // Hardware Arduino Lessons
-    switch (lessonIndex) {
-      case 0:
-        return {
-          badge: 'Kerajaan Pin Uno 🗺️',
-          badgeColor: 'bg-teal-500/10 text-teal-600 border-teal-500/20',
-          title: 'Peta Anatomi Board Arduino Uno',
-          analogy: 'Arduino Uno seperti kota kecil robot! Ada Pembangkit Listrik (5V & GND), Jalur Jalan Tol Saklar (D0-D13), dan Stasiun Penerima Sinyal Sensor (A0-A5)!',
-          mission: 'Temukan letak pin D13 yang terhubung ke lampu oranye bawaan board!',
-          recipe: [
-            { step: '1. Pulau Power', desc: '5V (Energi) & GND (Jalur Arus Kembali)' },
-            { step: '2. Pulau Digital', desc: 'D0 s/d D13 untuk tombol & lampu' },
-            { step: '3. Pulau Analog', desc: 'A0 s/d A5 untuk membaca sensor luar' }
-          ],
-          illustration: (
-            <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-              {/* Arduino Board Body */}
-              <rect x="30" y="15" width="220" height="95" rx="8" fill="#00979C" stroke="#00797E" strokeWidth="3" />
-              {/* USB Port */}
-              <rect x="15" y="30" width="25" height="35" rx="3" fill="#94A3B8" stroke="#64748B" strokeWidth="2" />
-              <text x="27" y="52" fill="#334155" fontSize="6.5" fontWeight="bold" textAnchor="middle">USB</text>
-              {/* Power Jack */}
-              <rect x="25" y="75" width="22" height="25" rx="2" fill="#1E293B" />
-              {/* Microcontroller Chip */}
-              <rect x="100" y="45" width="85" height="30" rx="3" fill="#1E293B" stroke="#0F172A" strokeWidth="1.5" />
-              <text x="142.5" y="63" fill="#F8FAFC" fontSize="8" fontWeight="bold" textAnchor="middle" fontFamily="monospace">ATmega328P</text>
-              {/* Header Pins Top */}
-              <rect x="90" y="17" width="130" height="10" fill="#334155" />
-              <text x="155" y="25" fill="#FFFFFF" fontSize="6.5" fontWeight="bold" textAnchor="middle">DIGITAL D0 - D13</text>
-              {/* Header Pins Bottom */}
-              <rect x="90" y="97" width="60" height="10" fill="#334155" />
-              <text x="120" y="105" fill="#F59E0B" fontSize="6" fontWeight="bold" textAnchor="middle">POWER 5V/GND</text>
-              <rect x="160" y="97" width="60" height="10" fill="#334155" />
-              <text x="190" y="105" fill="#38BDF8" fontSize="6" fontWeight="bold" textAnchor="middle">ANALOG A0-A5</text>
-              {/* D13 Builtin LED */}
-              <circle cx="85" cy="50" r="4" fill="#F59E0B" stroke="#B45309" strokeWidth="1" className="animate-pulse" />
-              <text x="85" y="62" fill="#FFFFFF" fontSize="6" fontWeight="bold" textAnchor="middle">L</text>
-            </svg>
-          )
-        };
-
-      case 4:
-        return {
-          badge: 'Lengan Robot Presisi 🦾',
-          badgeColor: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-          title: 'Motor Servo Pembelok Sudut',
-          analogy: 'Motor Servo seperti sendi siku atau pergelangan tangan robot! Kamu bisa menyuruhnya berputar tepat ke sudut 0°, 90°, atau 180° untuk melambaikan tangan!',
-          mission: 'Gerakkan horn servo dari kiri ke kanan seperti lambaian tangan salam robot!',
-          recipe: [
-            { step: '1. Pasang Servo', desc: 'myServo.attach(9);' },
-            { step: '2. Putar ke Tengah', desc: 'myServo.write(90); // 90 Derajat' },
-            { step: '3. Putar Penuh', desc: 'myServo.write(180); // 180 Derajat' }
-          ],
-          illustration: (
-            <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-              {/* Servo Box */}
-              <g transform="translate(60, 35)">
-                <rect x="0" y="15" width="70" height="55" rx="6" fill="#1E3A8A" stroke="#1D4ED8" strokeWidth="2" />
-                <rect x="-10" y="32" width="10" height="8" fill="#1E3A8A" />
-                <rect x="70" y="32" width="10" height="8" fill="#1E3A8A" />
-                {/* Gear top */}
-                <circle cx="50" cy="15" r="16" fill="#2563EB" stroke="#1D4ED8" strokeWidth="2" />
-                {/* Horn Arm */}
-                <g transform="rotate(45, 50, 15)">
-                  <rect x="44" y="-25" width="12" height="40" rx="6" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
-                  <circle cx="50" cy="15" r="4" fill="#0F172A" />
-                  <circle cx="50" cy="-18" r="2.5" fill="#64748B" />
-                  <circle cx="50" cy="-8" r="2.5" fill="#64748B" />
-                </g>
-                <text x="35" y="55" fill="#93C5FD" fontSize="8" fontWeight="bold" textAnchor="middle">SERVO SG90</text>
-              </g>
-
-              {/* Angle scale arch */}
-              <g transform="translate(185, 30)">
-                <path d="M10 65 A 50 50 0 0 1 90 65" stroke="#94A3B8" strokeWidth="2" strokeDasharray="3 3" fill="none" />
-                <text x="8" y="78" fill="#64748B" fontSize="8" fontWeight="bold">0°</text>
-                <text x="50" y="12" fill="#2563EB" fontSize="9" fontWeight="bold" textAnchor="middle">90°</text>
-                <text x="92" y="78" fill="#64748B" fontSize="8" fontWeight="bold">180°</text>
-                <path d="M50 65 L50 22" stroke="#2563EB" strokeWidth="2.5" strokeLinecap="round" />
-                <circle cx="50" cy="65" r="4" fill="#2563EB" />
-                <text x="50" y="92" fill="#10B981" fontSize="9" fontWeight="bold" textAnchor="middle">Putar Presisi Siku 🦾</text>
-              </g>
-            </svg>
-          )
-        };
-
-      default:
-        return {
-          badge: 'Listrik & Sinyal Cilik ⚡',
-          badgeColor: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-          title: 'Sinyal Elektronika Robot',
-          analogy: 'Komponen elektronika bekerja seperti aliran air di dalam pipa. Saklar membuka jalan, resistor memperlambat aliran, dan lampu bersinar gembira!',
-          mission: 'Kendalikan aliran listrik pada pin robot!',
-          recipe: [
-            { step: '1. Atur Arah Pin', desc: 'pinMode(pin, OUTPUT/INPUT);' },
-            { step: '2. Tulis Tegangan', desc: 'digitalWrite(pin, HIGH);' },
-            { step: '3. Beri Waktu Jeda', desc: 'delay(1000);' }
-          ],
-          illustration: (
-            <svg viewBox="0 0 320 130" className="w-full h-auto max-h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect x="40" y="30" width="60" height="50" rx="8" fill="#00979C" stroke="#00797E" strokeWidth="2" />
-              <text x="70" y="58" fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">Uno</text>
-              <path d="M100 55 L200 55" stroke="#F59E0B" strokeWidth="3" strokeDasharray="6 3" />
-              <g transform="translate(200, 35)">
-                <circle cx="20" cy="20" r="16" fill="#FBBF24" stroke="#D97706" strokeWidth="2" />
-                <text x="20" y="24" fill="#78350F" fontSize="10" textAnchor="middle">💡</text>
-              </g>
-            </svg>
-          )
-        };
-    }
-  };
-
-  const data = getAnalogyData();
+  const data = list[lessonIndex] || list[0];
 
   return (
-    <div
-      className={`w-full rounded-2xl p-4 sm:p-5 border transition flex flex-col gap-3.5 shadow-sm ${
-        isLight ? 'bg-white' : 'bg-[#101320]'
+    <section
+      className={`rounded-2xl border p-5 sm:p-6 space-y-5 ${
+        isLight
+          ? 'bg-white border-slate-200/90 shadow-xs'
+          : 'bg-[#0f131d] border-slate-800/90'
       }`}
-      style={{
-        borderColor: isLight ? 'rgba(var(--accent-rgb), 0.25)' : 'rgba(var(--accent-rgb), 0.32)',
-        background: isLight
-          ? 'linear-gradient(135deg, rgba(var(--accent-rgb), 0.05) 0%, #ffffff 55%, rgba(var(--accent-rgb), 0.03) 100%)'
-          : 'linear-gradient(135deg, rgba(var(--accent-rgb), 0.10) 0%, #0e111c 65%, #0a0c14 100%)',
-      }}
     >
-      {/* Top Header Badge */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span
-            className="px-2.5 py-1 rounded-full text-[10px] font-extrabold border flex items-center gap-1"
-            style={{
-              background: 'rgba(var(--accent-rgb), 0.14)',
-              color: 'var(--accent-primary)',
-              borderColor: 'rgba(var(--accent-rgb), 0.3)',
-            }}
-          >
-            <Sparkles className="w-3 h-3" />
-            <span>{data.badge}</span>
-          </span>
-          <span className={`text-xs sm:text-sm font-black ${isLight ? 'text-slate-800' : 'text-slate-100'}`}>
-            {data.title}
-          </span>
-        </div>
-        <div
-          className="flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-lg border"
-          style={{
-            background: 'rgba(var(--accent-rgb), 0.10)',
-            color: 'var(--accent-primary)',
-            borderColor: 'rgba(var(--accent-rgb), 0.25)',
-          }}
-        >
-          <Lightbulb className="w-3 h-3" />
-          <span>Cara Kerja Mudah</span>
-        </div>
+      {/* Plain-Language Overview */}
+      <div>
+        <p className={`text-sm sm:text-[15px] leading-relaxed font-medium ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>
+          {data.summary}
+        </p>
       </div>
 
-      {/* Hero Visual Analogy Illustration */}
+      {/* Everyday Analogy Callout (Calm, editorial, works for kids & adults alike) */}
       <div
-        className={`w-full rounded-xl p-2.5 sm:p-3.5 border flex items-center justify-center overflow-hidden transition ${
-          isLight ? 'bg-white/95 border-slate-200/90 shadow-inner' : 'bg-black/45 border-white/10'
+        className={`rounded-xl border p-4 flex items-start gap-3.5 ${
+          isLight
+            ? 'bg-amber-50/60 border-amber-200/80'
+            : 'bg-amber-500/[0.06] border-amber-500/20'
         }`}
       >
-        {data.illustration}
-      </div>
-
-      {/* Kid-Friendly Analogy Story */}
-      <div
-        className="p-3.5 rounded-xl border flex items-start gap-3"
-        style={{
-          background: isLight ? 'rgba(var(--accent-rgb), 0.07)' : 'rgba(var(--accent-rgb), 0.12)',
-          borderColor: isLight ? 'rgba(var(--accent-rgb), 0.25)' : 'rgba(var(--accent-rgb), 0.3)',
-        }}
-      >
         <div
-          className="p-1.5 rounded-xl text-white flex-shrink-0 mt-0.5 shadow-xs"
-          style={{ background: 'var(--accent-gradient)' }}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+            isLight ? 'bg-amber-100 text-amber-700' : 'bg-amber-500/15 text-amber-400'
+          }`}
         >
-          <Compass className="w-4 h-4" />
+          <Lightbulb className="w-4 h-4" />
         </div>
-        <div className="space-y-0.5">
-          <h4
-            className="text-[10.5px] font-extrabold uppercase tracking-wider"
-            style={{ color: 'var(--accent-primary)' }}
-          >
-            💡 Bayangkan Seperti Ini:
-          </h4>
-          <p className={`text-xs leading-relaxed font-medium ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>
+        <div className="space-y-1 min-w-0">
+          <div className={`text-xs font-bold uppercase tracking-wider ${isLight ? 'text-amber-800' : 'text-amber-300'}`}>
+            Gambaran Sederhana · {data.analogyTitle}
+          </div>
+          <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
             {data.analogy}
           </p>
         </div>
       </div>
 
-      {/* Kid Mission Challenge */}
-      <div
-        className={`p-3.5 rounded-xl border flex items-start gap-3 ${
-          isLight
-            ? 'bg-emerald-50/80 border-emerald-200/80 text-emerald-950'
-            : 'bg-emerald-950/25 border-emerald-800/40 text-emerald-200'
-        }`}
-      >
-        <div className="p-1.5 rounded-xl bg-emerald-500 text-white flex-shrink-0 mt-0.5 shadow-xs">
-          <Play className="w-4 h-4" />
-        </div>
-        <div className="space-y-0.5">
-          <h4 className="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            🎯 Misi Kamu:
-          </h4>
-          <p className="text-xs leading-relaxed font-medium">{data.mission}</p>
-        </div>
-      </div>
-
-      {/* Simplified 3-Step Recipe */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-0.5">
-        {data.recipe.map((step, idx) => (
-          <div
-            key={idx}
-            className={`p-3 rounded-xl border ${
-              isLight ? 'bg-white border-slate-200/90 shadow-2xs' : 'bg-white/[0.04] border-white/10'
-            }`}
-          >
-            <span
-              className="text-[10px] font-extrabold block mb-1"
-              style={{ color: 'var(--accent-primary)' }}
-            >
-              {step.step}
-            </span>
-            <p className={`text-[11px] font-mono leading-snug ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>
-              {step.desc}
-            </p>
+      {/* Key Takeaways & Core Code Patterns side-by-side */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Key Takeaways */}
+        <div
+          className={`rounded-xl border p-4 space-y-2.5 ${
+            isLight ? 'bg-slate-50/70 border-slate-200/80' : 'bg-slate-900/50 border-slate-800/80'
+          }`}
+        >
+          <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
+            <Layers className="w-3.5 h-3.5 opacity-75" />
+            <span>Poin Penting</span>
           </div>
-        ))}
+          <ul className="space-y-2">
+            {data.keyPoints.map((pt) => (
+              <li
+                key={pt}
+                className={`flex items-start gap-2 text-xs sm:text-[13px] leading-relaxed ${
+                  isLight ? 'text-slate-600' : 'text-slate-300'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-500" />
+                <span>{pt}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Core Syntax Patterns */}
+        <div
+          className={`rounded-xl border p-4 space-y-2.5 ${
+            isLight ? 'bg-slate-50/70 border-slate-200/80' : 'bg-slate-900/50 border-slate-800/80'
+          }`}
+        >
+          <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
+            <Code2 className="w-3.5 h-3.5 opacity-75" />
+            <span>Perintah Inti yang Dipakai</span>
+          </div>
+          <div className="space-y-2">
+            {data.pattern.map((item) => (
+              <div
+                key={item.label}
+                className={`rounded-lg border px-3 py-2 flex flex-col gap-1 ${
+                  isLight ? 'bg-white border-slate-200' : 'bg-[#090d16] border-slate-800'
+                }`}
+              >
+                <span className={`text-[11px] font-semibold ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                  {item.label}
+                </span>
+                <code
+                  className={`text-xs font-mono font-semibold break-all ${
+                    isLight ? 'text-slate-900' : 'text-sky-300'
+                  }`}
+                >
+                  {item.code}
+                </code>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 };
-
-export default KidsAnalogyCard;

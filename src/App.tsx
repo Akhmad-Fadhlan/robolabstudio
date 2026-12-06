@@ -6,17 +6,16 @@ import { SimulatorDivider } from './components/layout/SimulatorDivider';
 import { getMicrobitModules, isMicrobitModulePath } from './services/microbitModules';
 import { PYTHON_PACKAGE_CATALOG, normalizePythonPackageName } from './data/pythonPackageCatalog';
 import { SERIAL_BAUD_RATES } from './data/serialBaudRates';
-import { BlocklyPreview } from './components/learning/BlocklyPreview';
 import { useState, useEffect, useRef, lazy, Suspense, useMemo, useCallback } from 'react';
 import type { LangCode } from './i18n';
 import { t } from './i18n';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  Bot, Cpu, Activity, ChevronRight, ChevronLeft, ChevronDown, BookOpen,
+  Bot, Cpu, Activity, ChevronRight, ChevronLeft,
   Plus, Search, Smartphone, X, Sliders, Download, 
   File as FileIcon, FileText, Folder, Play, Square, RotateCcw, Code,
   FolderOpen, Check, Save, Upload, Terminal as TerminalIcon, Trash2,
-  HelpCircle, Compass, ArrowRight, Copy, Loader2,
+  HelpCircle, Compass, ArrowRight, Loader2,
   Info, MessageSquare, Package, Lock, Clock, Star
 } from 'lucide-react';
 import { TopMenuBar } from './components/layout/TopMenuBar';
@@ -29,11 +28,7 @@ import { PythonLogo } from './components/icons/PythonLogo';
 import { ArduinoLogo } from './components/icons/ArduinoLogo';
 import { MicroPythonLogo } from './components/icons/MicroPythonLogo';
 import { RoboLabMark, RoboLabStackedLogo } from './components/icons/RoboLabLogo';
-import { BlockFieldGuide } from './components/learning/BlockFieldGuide';
-import { ProjectWorkshop } from './components/learning/ProjectWorkshop';
-import { LessonWiring } from './components/learning/LessonWiring';
-import { LessonMission } from './components/learning/LessonMission';
-import { KidsAnalogyCard } from './components/learning/KidsAnalogyCards';
+import { LearningPortal } from './components/learning/LearningPortal';
 import { CloudFooter, TwinklingStars, MascotRobot, RocketBanner } from './components/decorations/KidsThemeDecorations';
 import type { BlocklyEditor as BlocklyEditorType } from './components/BlocklyEditor';
 import type { CodeEditor as CodeEditorType } from './components/CodeEditor';
@@ -9765,15 +9760,15 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   const renderLearningVisualizer = () => {
     if (learningCategory === 'hardware') {
       switch (activeLessonIndex) {
-        case 0: return <ArduinoPinoutVisualizer />;
-        case 1: return <DigitalOutputVisualizer />;
-        case 2: return <DigitalInputVisualizer />;
-        case 3: return <AdcHardwareVisualizer />;
-        case 4: return <PwmHardwareVisualizer />;
-        case 5: return <SerialHardwareVisualizer />;
-        case 6: return <I2cBusVisualizer />;
-        case 7: return <InterruptHardwareVisualizer />;
-        default: return <ArduinoPinoutVisualizer />;
+        case 0: return <ArduinoPinoutVisualizer themeMode={themeMode} />;
+        case 1: return <DigitalOutputVisualizer themeMode={themeMode} />;
+        case 2: return <DigitalInputVisualizer themeMode={themeMode} />;
+        case 3: return <AdcHardwareVisualizer themeMode={themeMode} />;
+        case 4: return <PwmHardwareVisualizer themeMode={themeMode} />;
+        case 5: return <SerialHardwareVisualizer themeMode={themeMode} />;
+        case 6: return <I2cBusVisualizer themeMode={themeMode} />;
+        case 7: return <InterruptHardwareVisualizer themeMode={themeMode} />;
+        default: return <ArduinoPinoutVisualizer themeMode={themeMode} />;
       }
     }
 
@@ -12232,375 +12227,88 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             const exampleBlocks = showLearningProjects || learningCategory === 'fundamental' ? '' : learningCategory === 'hardware'
               ? arduinoToBlocklyXml(currentLesson.code)
               : pythonToBlocklyXml(currentLesson.code);
-            
+
+            const handleLoadLessonToEditor = () => {
+              setLearningLessonLoadedCount(prev => prev + 1);
+              if (learningCategory === 'hardware') {
+                const blocklyXml = (currentLesson as any).xml || '';
+                const cppCode = currentLesson.code || '';
+
+                setBoard('Arduino Uno');
+                setFiles(prev => ({
+                  ...prev,
+                  'firmware/main.ino': cppCode,
+                  'python/main.py': `# Hardware Arduino: ${currentLesson.title}\n`
+                }));
+
+                setWorkspaceXmls(prev => ({
+                  ...prev,
+                  'firmware/main.ino': blocklyXml,
+                  'python/main.py': blocklyXml
+                }));
+
+                setSyncStatuses(prev => ({
+                  ...prev,
+                  'firmware/main.ino': true,
+                  'python/main.py': true
+                }));
+
+                setActiveFile('firmware/main.ino');
+                setCurrentTab('ide');
+                setWorkspaceMode('split');
+                setTerminalLogs(prev => [
+                  ...prev,
+                  { text: `✓ Memuat materi Hardware Arduino '${currentLesson.title}' ke workspace editor!`, type: 'success' }
+                ]);
+              } else if (learningCategory === 'micropython') {
+                setFiles(prev => ({ ...prev, 'python/main.py': currentLesson.code }));
+                setWorkspaceXmls(prev => ({ ...prev, 'python/main.py': '' }));
+                setSyncStatuses(prev => ({ ...prev, 'python/main.py': false }));
+                setActiveFile('python/main.py');
+                setCurrentTab('ide');
+                setWorkspaceMode('code');
+                setTerminalLogs(prev => [
+                  ...prev,
+                  { text: `✓ Memuat kode MicroPython & Sirkuit Simulator interaktif ke editor!`, type: 'success' }
+                ]);
+              } else {
+                setFiles(prev => ({
+                  ...prev,
+                  'python/main.py': currentLesson.code
+                }));
+                setSyncStatuses(prev => ({
+                  ...prev,
+                  'python/main.py': false,
+                  'firmware/main.ino': false
+                }));
+                setActiveFile('python/main.py');
+                setCurrentTab('ide');
+                setWorkspaceMode('code');
+                setTerminalLogs(prev => [
+                  ...prev,
+                  { text: `✓ Memuat kode fundamental Python ke 'python/main.py'`, type: 'info' }
+                ]);
+              }
+            };
+
             return (
-              <div className={`absolute inset-0 p-4 sm:p-6 lg:p-7 overflow-y-auto space-y-5 transition ${themeMode === 'light' ? 'bg-[#f8fafc] text-slate-800' : 'bg-[#0a0b10] text-slate-100'}`}>
-                <header
-                  className={`learning-header rounded-2xl border p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm ${
-                    themeMode === 'light' ? 'bg-white border-slate-200' : 'bg-[#0e111a] border-slate-800'
-                  }`}
-                  style={{
-                    borderColor: themeMode === 'light' ? 'rgba(var(--accent-rgb), 0.25)' : 'rgba(var(--accent-rgb), 0.3)',
-                  }}
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-10 h-10 rounded-2xl flex items-center justify-center text-white text-lg shadow-sm shrink-0"
-                      style={{ background: 'var(--accent-gradient)' }}
-                    >
-                      🎓
-                    </div>
-                    <div>
-                      <h2 className="text-base sm:text-lg font-black tracking-tight">{t(language, 'learning', 'title')}</h2>
-                      <p className={`text-xs ${themeMode === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
-                        Belajar koding robotika &amp; elektronika langkah demi langkah dengan simulasi interaktif
-                      </p>
-                    </div>
-                  </div>
-                  <nav aria-label="Jalur belajar" className="grid grid-cols-2 sm:flex gap-1.5 rounded-xl bg-slate-500/10 p-1.5 w-full sm:w-auto">
-                    {(['fundamental','micropython','hardware','projects'] as const).map((key,i) => {
-                      const active = showLearningProjects ? key === 'projects' : key === learningCategory;
-                      const navLabels = ['Dasar Python', 'MicroPython IoT', 'Elektronik Arduino', 'Proyek Seru'];
-                      const navIcons = [
-                        <PythonLogo key="py" className="w-4 h-4" />,
-                        <MicroPythonLogo key="mpy" className="w-4 h-4" />,
-                        <ArduinoLogo key="ino" className="w-4 h-4" />,
-                        <span key="proj" className="text-sm leading-none">🛠️</span>,
-                      ];
-                      return <button key={key} type="button" aria-pressed={active}
-                        onClick={() => {
-                          setShowLearningProjects(key === 'projects');
-                          if (key !== 'projects' && key !== learningCategory) { setLearningCategory(key); setActiveLessonIndex(0); }
-                        }}
-                        className={`min-h-10 rounded-xl px-3.5 text-xs sm:text-sm font-extrabold transition cursor-pointer inline-flex items-center justify-center gap-2 ${
-                          active
-                            ? 'text-white shadow-sm'
-                            : themeMode === 'light'
-                            ? 'text-slate-700 hover:bg-slate-200/70'
-                            : 'text-slate-300 hover:bg-white/10'
-                        }`}
-                        style={
-                          active
-                            ? {
-                                background: 'var(--accent-gradient)',
-                                boxShadow: '0 4px 12px rgba(var(--accent-rgb), 0.3)',
-                              }
-                            : undefined
-                        }>
-                        {navIcons[i]}
-                        <span>{navLabels[i]}</span>
-                      </button>;
-                    })}
-                  </nav>
-                </header>
-                {showLearningProjects ? <ProjectWorkshop themeMode={themeMode} /> : (
-                <div className="flex flex-col lg:flex-row gap-5 w-full min-h-[580px] items-stretch">
-                  {/* Column 1 (Left): Category Selector + Nav List */}
-                  <div className="w-full lg:w-64 xl:w-72 flex flex-col gap-3 flex-shrink-0">
-                    <label className="lg:hidden text-xs font-extrabold">Pilih Topik Pelajaran:
-                      <select
-                        className={`block w-full mt-1 p-2.5 rounded-xl border font-bold text-xs ${
-                          themeMode === 'light' ? 'bg-white text-slate-900 border-slate-300' : 'bg-slate-900 text-slate-100 border-slate-700'
-                        }`}
-                        value={activeLessonIndex}
-                        onChange={e=>setActiveLessonIndex(Number(e.target.value))}
-                      >
-                        {currentLessons.map((lesson,i)=><option key={lesson.title} value={i}>{i + 1}. {lesson.title.replace(/^\d+\.\s*/, '')}</option>)}
-                      </select>
-                    </label>
-                    <div className="hidden lg:flex flex-col gap-2 overflow-y-auto lg:max-h-[640px] pr-1">
-                      {currentLessons.map((lesson, idx) => {
-                        const isSelected = activeLessonIndex === idx;
-                        return (
-                          <button
-                            key={idx}
-                            onClick={() => setActiveLessonIndex(idx)}
-                            className={`text-left p-3 rounded-2xl border transition cursor-pointer select-none flex items-start gap-2.5 ${
-                              isSelected
-                                ? 'font-bold shadow-sm'
-                                : themeMode === 'light'
-                                  ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
-                                  : 'bg-slate-900/40 border-slate-800 text-slate-400 hover:border-slate-700 hover:bg-slate-800/30'
-                            }`}
-                            style={
-                              isSelected
-                                ? {
-                                    background: themeMode === 'light' ? 'rgba(var(--accent-rgb), 0.10)' : 'rgba(var(--accent-rgb), 0.16)',
-                                    borderColor: 'var(--accent-primary)',
-                                    color: themeMode === 'light' ? '#0f172a' : '#ffffff',
-                                  }
-                                : undefined
-                            }
-                          >
-                            <div
-                              className={`w-6 h-6 rounded-lg flex items-center justify-center text-[10.5px] font-black flex-shrink-0 mt-0.5 ${
-                                isSelected
-                                  ? 'text-white shadow-xs'
-                                  : (themeMode === 'light' ? 'bg-slate-100 text-slate-600' : 'bg-white/5 text-slate-400')
-                              }`}
-                              style={isSelected ? { background: 'var(--accent-gradient)' } : undefined}
-                            >
-                              {idx + 1}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <h4 className="text-xs font-extrabold truncate leading-tight">{lesson.title.replace(/^\d+\.\s*/, '')}</h4>
-                              <p className={`text-[10px] mt-1 leading-snug line-clamp-2 ${themeMode === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
-                                {lesson.desc}
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Column 2 (Middle): Kids-Friendly Analogy & Module Detail Panel */}
-                  <div className={`flex-1 min-w-0 rounded-2xl p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto shadow-xl border ${themeMode === 'light' ? 'bg-white border-slate-200' : 'bg-[#0c0d12] border-[#181b28]'}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 flex-shrink-0 border-b" style={{ borderColor: themeMode === 'light' ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)' }}>
-                      <div>
-                        <div className="flex items-center gap-2 mb-0.5">
-                          <span
-                            className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md"
-                            style={{
-                              background: 'rgba(var(--accent-rgb), 0.14)',
-                              color: 'var(--accent-primary)',
-                            }}
-                          >
-                            Pelajaran {activeLessonIndex + 1} dari {currentLessons.length}
-                          </span>
-                          <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">
-                            {t(language, 'learning', 'moduleDetail')}
-                          </span>
-                        </div>
-                        <h3 className={`text-base sm:text-lg font-black ${themeMode === 'light' ? 'text-slate-900' : 'text-white'}`}>
-                          {currentLesson.title.replace(/^\d+\.\s*/, '')}
-                        </h3>
-                      </div>
-                      <button
-                        onClick={() => {
-                          setLearningLessonLoadedCount(prev => prev + 1);
-                          if (learningCategory === 'hardware') {
-                            const blocklyXml = (currentLesson as any).xml || '';
-                            const cppCode = currentLesson.code || '';
-
-                            setBoard('Arduino Uno');
-                            setFiles(prev => ({
-                              ...prev,
-                              'firmware/main.ino': cppCode,
-                              'python/main.py': `# Hardware Arduino: ${currentLesson.title}\n`
-                            }));
-
-                            setWorkspaceXmls(prev => ({
-                              ...prev,
-                              'firmware/main.ino': blocklyXml,
-                              'python/main.py': blocklyXml
-                            }));
-
-                            setSyncStatuses(prev => ({
-                              ...prev,
-                              'firmware/main.ino': true,
-                              'python/main.py': true
-                            }));
-
-                            setActiveFile('firmware/main.ino');
-                            setCurrentTab('ide');
-                            setWorkspaceMode('split');
-                            setTerminalLogs(prev => [
-                              ...prev,
-                              { text: `✓ Memuat materi Hardware Arduino '${currentLesson.title}' ke workspace editor!`, type: 'success' }
-                            ]);
-                          } else if (learningCategory === 'micropython') {
-                            setFiles(prev => ({ ...prev, 'python/main.py': currentLesson.code }));
-                            setWorkspaceXmls(prev => ({ ...prev, 'python/main.py': '' }));
-                            setSyncStatuses(prev => ({ ...prev, 'python/main.py': false }));
-                            setActiveFile('python/main.py');
-                            setCurrentTab('ide');
-                            setWorkspaceMode('code');
-                            setTerminalLogs(prev => [
-                              ...prev,
-                              { text: `✓ Memuat kode MicroPython & Sirkuit Simulator interaktif ke editor!`, type: 'success' }
-                            ]);
-                          } else {
-                            setFiles(prev => ({
-                              ...prev,
-                              'python/main.py': currentLesson.code
-                            }));
-                            setSyncStatuses(prev => ({
-                              ...prev,
-                              'python/main.py': false,
-                              'firmware/main.ino': false
-                            }));
-                            setActiveFile('python/main.py');
-                            setCurrentTab('ide');
-                            setWorkspaceMode('code');
-                            setTerminalLogs(prev => [
-                              ...prev,
-                              { text: `✓ Memuat kode fundamental Python ke 'python/main.py'`, type: 'info' }
-                            ]);
-                          }
-                        }}
-                        className="px-4 py-2 text-white rounded-xl text-xs font-extrabold transition shadow-md cursor-pointer select-none hover:opacity-95 flex items-center gap-1.5"
-                        style={{ background: 'var(--accent-gradient)' }}
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>{t(language, 'learning', 'loadToEditor')}</span>
-                      </button>
-                    </div>
-
-                    {/* 1. Friendly Visual Story & Analogy First! */}
-                    <KidsAnalogyCard
-                      category={learningCategory}
-                      lessonIndex={activeLessonIndex}
-                      themeMode={themeMode}
-                    />
-
-                    {/* 2. Clear 3-Step Interactive Mission */}
-                    <LessonMission category={learningCategory} index={activeLessonIndex} themeMode={themeMode} />
-
-                    {/* 3. Visual Blockly Preview */}
-                    {exampleBlocks && (
-                      <section
-                        className={`min-w-0 rounded-2xl border p-3.5 ${
-                          themeMode === 'light' ? 'bg-slate-50/70 border-slate-200' : 'bg-slate-900/50 border-slate-800'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 mb-2">
-                          <h3 className="text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
-                            <span>🧩</span>
-                            <span>Susunan Blok Visual untuk Materi Ini</span>
-                          </h3>
-                          <span className="text-[10px] font-semibold opacity-75">Geser untuk melihat blok</span>
-                        </div>
-                        <BlocklyPreview key={currentLesson.title} xml={exampleBlocks} />
-                      </section>
-                    )}
-
-                    {/* 4. Block Dictionary for Hardware track */}
-                    {learningCategory === 'hardware' && <BlockFieldGuide themeMode={themeMode} />}
-
-                    {/* Collapsible Technical Manual for Teachers / Pro Learners */}
-                    <div className="pt-1">
-                      <button
-                        onClick={() => setShowTechDetails(!showTechDetails)}
-                        className={`w-full flex items-center justify-between p-3 rounded-xl border text-[10.5px] font-bold transition cursor-pointer ${
-                          showTechDetails
-                            ? (themeMode === 'light' ? 'bg-slate-100 border-slate-300 text-slate-800' : 'bg-slate-800/60 border-slate-700 text-white')
-                            : (themeMode === 'light' ? 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100' : 'bg-slate-900/30 border-slate-800 text-slate-400 hover:bg-slate-800/40')
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <BookOpen className="w-3.5 h-3.5 text-blue-500" />
-                          <span>{showTechDetails ? 'Sembunyikan Catatan Detail Teknis' : 'Baca Catatan Detail Teknis (Untuk Guru & Murid Lanjutan)'}</span>
-                        </div>
-                        <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showTechDetails ? 'rotate-180' : ''}`} />
-                      </button>
-
-                      {showTechDetails && (
-                        <div className={`mt-2 p-4 rounded-xl border prose max-w-none text-[11px] leading-relaxed space-y-2.5 transition-all ${
-                          themeMode === 'light' ? 'bg-slate-50/70 border-slate-200 prose-slate text-slate-600' : 'bg-black/30 border-slate-800 prose-invert text-slate-300'
-                        }`}>
-                          <h4 className={`text-xs font-bold mb-1 ${themeMode === 'light' ? 'text-slate-800' : 'text-white'}`}>{currentLesson.title}</h4>
-                          {currentLesson.content.split('\n\n').map((paragraph, pIdx) => {
-                            if (paragraph.startsWith('###')) {
-                              return <h5 key={pIdx} className={`text-[10.5px] font-bold mt-2.5 border-b pb-1 ${themeMode === 'light' ? 'text-slate-800 border-slate-200/80' : 'text-slate-200 border-slate-800/40'}`}>{paragraph.replace('###', '').trim()}</h5>;
-                            }
-                            if (paragraph.startsWith('-')) {
-                              return (
-                                <ul key={pIdx} className={`list-disc pl-4 space-y-1 my-1 ${themeMode === 'light' ? 'text-slate-600' : 'text-slate-300'}`}>
-                                  {paragraph.split('\n').map((li, liIdx) => (
-                                    <li key={liIdx}>{li.replace('-', '').trim()}</li>
-                                  ))}
-                                </ul>
-                              );
-                            }
-                            return <p key={pIdx} className={themeMode === 'light' ? 'text-slate-600' : 'text-slate-300'}>{paragraph}</p>;
-                          })}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Code Example Box */}
-                    <div className="space-y-1.5 flex-1 flex flex-col min-h-[160px] relative group pt-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                          <Code className="w-3.5 h-3.5 text-emerald-500" />
-                          <span>{t(language, 'learning', 'codeExample')}</span>
-                        </span>
-                        <button 
-                          onClick={(e) => {
-                            try {
-                              const req = (window as any).__electronRequire || (window as any).require;
-                              if (req) {
-                                const { clipboard } = req('electron');
-                                clipboard.writeText(currentLesson.code);
-                              } else if (navigator.clipboard) {
-                                navigator.clipboard.writeText(currentLesson.code);
-                              } else {
-                                const textArea = document.createElement("textarea");
-                                textArea.value = currentLesson.code;
-                                document.body.appendChild(textArea);
-                                textArea.select();
-                                document.execCommand("copy");
-                                document.body.removeChild(textArea);
-                              }
-                              const el = (e.currentTarget.nextElementSibling as HTMLElement);
-                              if (el) {
-                                el.classList.remove('opacity-0');
-                                setTimeout(() => el.classList.add('opacity-0'), 2000);
-                              }
-                            } catch (err) {
-                              console.error("Failed to copy", err);
-                            }
-                          }}
-                          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-bold transition opacity-0 group-hover:opacity-100 cursor-pointer ${themeMode === 'light' ? 'bg-slate-200 hover:bg-slate-300 text-slate-700' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}`}
-                        >
-                          <Copy className="w-3 h-3" />
-                          <span>{t(language, 'learning', 'copy')}</span>
-                        </button>
-                        <span className="absolute right-2 top-8 text-[9px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-1 rounded opacity-0 transition-opacity pointer-events-none z-10">{t(language, 'learning', 'copied')}</span>
-                      </div>
-                      <pre className={`p-3.5 rounded-xl font-mono text-[10.5px] overflow-auto flex-1 select-text border relative ${themeMode === 'light' ? 'bg-[#f1f5f9] border-slate-200 text-emerald-800' : 'bg-[#050608] border-slate-900 text-emerald-400'}`}>
-                        {currentLesson.code}
-                      </pre>
-                    </div>
-
-                    {/* Next / Previous Lesson Navigation Footer */}
-                    <div className="flex items-center justify-between pt-3 border-t" style={{ borderColor: themeMode === 'light' ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)' }}>
-                      <button
-                        type="button"
-                        disabled={activeLessonIndex <= 0}
-                        onClick={() => setActiveLessonIndex((i) => Math.max(0, i - 1))}
-                        className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition cursor-pointer disabled:opacity-40 flex items-center gap-1.5 ${
-                          themeMode === 'light'
-                            ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                            : 'bg-slate-900 hover:bg-slate-800 text-slate-200 border-slate-800'
-                        }`}
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                        <span>Pelajaran Sebelumnya</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={activeLessonIndex >= currentLessons.length - 1}
-                        onClick={() => setActiveLessonIndex((i) => Math.min(currentLessons.length - 1, i + 1))}
-                        className="px-4 py-2 rounded-xl text-white text-xs font-extrabold transition cursor-pointer disabled:opacity-40 flex items-center gap-1.5 shadow-sm"
-                        style={{ background: 'var(--accent-gradient)' }}
-                      >
-                        <span>Lanjut Pelajaran Berikutnya</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Column 3 (Right): Interactive Visualizer & Illustration Panel */}
-                  <div className={`w-full lg:w-[310px] xl:w-[340px] 2xl:w-[370px] rounded-2xl p-4 sm:p-5 flex flex-col gap-4 flex-shrink-0 shadow-xl border overflow-y-auto ${themeMode === 'light' ? 'bg-white border-slate-200' : 'bg-[#0c0d12] border-[#181b28]'}`}>
-                    <LessonWiring category={learningCategory} index={activeLessonIndex} themeMode={themeMode} />
-                    <div className="lesson-visualizer">{renderLearningVisualizer()}</div>
-                  </div>
-                </div>
-                )}
-              </div>
+              <LearningPortal
+                language={language}
+                themeMode={themeMode}
+                learningCategory={learningCategory}
+                setLearningCategory={setLearningCategory}
+                showLearningProjects={showLearningProjects}
+                setShowLearningProjects={setShowLearningProjects}
+                activeLessonIndex={activeLessonIndex}
+                setActiveLessonIndex={setActiveLessonIndex}
+                currentLessons={currentLessons}
+                currentLesson={currentLesson}
+                exampleBlocks={exampleBlocks}
+                showTechDetails={showTechDetails}
+                setShowTechDetails={setShowTechDetails}
+                onLoadToEditor={handleLoadLessonToEditor}
+                visualizerNode={renderLearningVisualizer()}
+              />
             );
           })()}
 
@@ -15000,64 +14708,71 @@ const InheritancePlayground = () => {
 };
 
 const BlinkVisualizer = () => {
-  const [isOn, setIsOn] = useState(false);
+  const [isOn, setIsOn] = useState(true);
+  const [intervalMs, setIntervalMs] = useState(800);
   useEffect(() => {
     const interval = setInterval(() => {
       setIsOn(p => !p);
-    }, 1000);
+    }, intervalMs);
     return () => clearInterval(interval);
-  }, []);
-  
+  }, [intervalMs]);
+
   return (
-    <div className="flex flex-col h-full gap-4">
-      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Simulasi Sirkuit Blink LED</span>
-      <div className="flex-1 rounded-xl bg-slate-950 p-4 border border-slate-900/50 flex flex-col justify-center items-center min-h-[300px] gap-5">
-        <div className="text-[10px] font-mono text-center text-slate-500">Board: ESP32 DevKit V1 (Pin 2)</div>
-        
-        <div className="relative w-36 h-48 bg-zinc-900 border-2 border-zinc-800 rounded-xl flex flex-col items-center p-3 shadow-2xl">
-          <div className="w-20 h-14 bg-gradient-to-br from-zinc-400 to-zinc-600 rounded-lg flex items-center justify-center border border-zinc-300 shadow-md">
-            <span className="text-[7.5px] font-bold text-zinc-950 tracking-wider">ESP-WROOM-32</span>
-          </div>
-          
-          <div className="text-[7.5px] text-zinc-600 mt-2 font-mono">GPIO PINS (3.3V)</div>
-          
-          <div className="absolute left-[-2px] top-10 flex flex-col gap-1.5">
-            {Array(12).fill(0).map((_, i) => (
-              <div key={i} className="w-1.5 h-1 bg-yellow-600 rounded-r border-t border-yellow-400"></div>
-            ))}
-          </div>
-
-          <div className="absolute right-[-2px] top-10 flex flex-col gap-1.5">
-            {Array(12).fill(0).map((_, i) => (
-              <div key={i} className="w-1.5 h-1 bg-yellow-600 rounded-l border-t border-yellow-400"></div>
-            ))}
-          </div>
-
-          <div className="absolute right-2 top-28 flex flex-col items-center">
-            <span className="text-[6.5px] text-slate-500 font-mono">D2</span>
-            <div className={`w-3.5 h-3.5 rounded-full border border-slate-950 transition-all duration-300 ${
-              isOn 
-                ? 'bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.8)]' 
-                : 'bg-red-950'
-            }`}></div>
-          </div>
-          
-          <div className="absolute left-2 top-28 flex flex-col items-center">
-            <span className="text-[6.5px] text-slate-500 font-mono">PWR</span>
-            <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444]"></div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="text-[9px] font-mono">Status LED:</span>
-          <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
-            isOn ? 'bg-red-500/20 text-red-400' : 'bg-slate-900 text-slate-500 border border-slate-800'
-          }`}>{isOn ? 'High (3.3V)' : 'Low (0V)'}</span>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-bold">Simulasi Kedip LED (ESP32 GPIO2)</span>
+        <div className="flex items-center gap-2 text-xs font-mono">
+          <span>Jeda: {(intervalMs / 1000).toFixed(1)} dtk</span>
+          <input
+            type="range"
+            min={200}
+            max={1500}
+            step={100}
+            value={intervalMs}
+            onChange={(e) => setIntervalMs(Number(e.target.value))}
+            className="w-24 accent-sky-500 cursor-pointer"
+          />
         </div>
       </div>
-      <div className="p-3 bg-blue-950/20 border border-blue-900/30 rounded-xl text-[10px] leading-relaxed">
-        <span className="font-bold text-blue-400 block mb-0.5">💡 Dasar Digital I/O</span>
-        Pin digital hanya memiliki dua nilai: `HIGH` (ada tegangan, senilai 3.3V) dan `LOW` (tanpa tegangan, 0V). Fungsi `time.sleep(1)` membuat jeda waktu sebelum berganti state.
+
+      <div className="rounded-xl bg-slate-950 p-5 border border-slate-800 flex flex-col sm:flex-row items-center justify-center gap-6">
+        <div className="relative flex items-center justify-center">
+          {isOn && (
+            <div className="absolute w-24 h-24 rounded-full bg-sky-400/35 blur-xl transition-opacity duration-200" />
+          )}
+          <img
+            src="./led.png"
+            alt="LED GPIO2"
+            className="w-20 h-20 object-contain relative z-10 transition-all duration-200"
+            style={{
+              filter: isOn
+                ? 'hue-rotate(195deg) saturate(1.7) brightness(1.45)'
+                : 'hue-rotate(195deg) saturate(0.6) brightness(0.6)',
+            }}
+          />
+        </div>
+
+        <div className="space-y-2 text-xs font-mono">
+          <div className="flex items-center gap-2">
+            <span className="text-slate-400">Pin Aktif:</span>
+            <span className="font-bold text-sky-400">GPIO2 (Pin.OUT)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-slate-400">Status Sinyal:</span>
+            <span
+              className={`px-2.5 py-0.5 rounded-md font-bold ${
+                isOn
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-slate-800 text-slate-400 border border-slate-700'
+              }`}
+            >
+              {isOn ? 'HIGH · 1 (3.3V)' : 'LOW · 0 (0V)'}
+            </span>
+          </div>
+          <p className="text-[11px] font-sans text-slate-400 max-w-xs leading-relaxed pt-1">
+            Geser pengatur jeda di atas untuk merasakan efek perubahan angka pada <code>time.sleep()</code>.
+          </p>
+        </div>
       </div>
     </div>
   );

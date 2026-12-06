@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BookOpen, Search, ChevronDown } from 'lucide-react';
 import blocks from '../../data/lessonBlocks.json';
 
 const images = import.meta.glob('../../assets/lessons/blocks/*.png', {
@@ -15,64 +16,66 @@ export function BlockFieldGuide({ themeMode = 'dark' }: { themeMode?: 'light' | 
   );
   const block = matches.find((b) => b.type === selected) ?? matches[0];
   const stepTitles = [
-    '💡 Apa Gunanya?',
-    '📌 Contoh Pemakaian',
-    '🧩 Cara Memasang Blok',
-    '✨ Hasilnya di Robot',
-    '🚀 Ayo Coba Sendiri',
-    '⭐ Tips Rahasia',
+    'Fungsi Blok',
+    'Contoh Pemakaian',
+    'Cara Memasang',
+    'Efek pada Perangkat',
+    'Latihan Singkat',
+    'Catatan Praktis',
   ];
 
   return (
     <details
-      className={`rounded-2xl p-4 border transition-colors group ${
+      className={`rounded-2xl border transition-colors group ${
         isLight
           ? 'bg-white border-slate-200/90 text-slate-800 shadow-xs'
-          : 'bg-slate-900/70 border-slate-800 text-slate-100'
+          : 'bg-[#0f131d] border-slate-800/90 text-slate-100'
       }`}
-      style={{
-        borderColor: isLight ? 'rgba(var(--accent-rgb), 0.28)' : 'rgba(var(--accent-rgb), 0.32)',
-      }}
     >
-      <summary className="font-extrabold text-sm cursor-pointer flex items-center justify-between gap-2 select-none">
-        <span className="flex items-center gap-2">
-          <span>📖</span>
-          <span>Kamus Blok Visual Arduino &amp; Sensor (Klik untuk Membuka)</span>
+      <summary className="px-5 py-3.5 font-bold text-xs sm:text-sm cursor-pointer flex items-center justify-between gap-2 select-none list-none">
+        <span className="flex items-center gap-2.5">
+          <BookOpen className="w-4 h-4 text-sky-500 shrink-0" />
+          <span>Kamus Blok Visual Arduino &amp; Sensor</span>
         </span>
-        <span
-          className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border"
-          style={{
-            background: 'rgba(var(--accent-rgb), 0.12)',
-            color: 'var(--accent-primary)',
-            borderColor: 'rgba(var(--accent-rgb), 0.28)',
-          }}
-        >
-          {blocks.length} Blok Penting
+        <span className="flex items-center gap-2">
+          <span
+            className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
+              isLight
+                ? 'bg-slate-50 border-slate-200 text-slate-600'
+                : 'bg-slate-900 border-slate-800 text-slate-400'
+            }`}
+          >
+            {blocks.length} Blok
+          </span>
+          <ChevronDown className="w-4 h-4 opacity-60 transition-transform group-open:rotate-180" />
         </span>
       </summary>
 
-      <div className="mt-3.5 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <label className="block text-xs font-bold">
-            🔍 Cari fungsi atau komponen:
-            <input
-              className={`w-full rounded-xl border px-3 py-2 mt-1 text-xs font-medium outline-none transition ${
-                isLight
-                  ? 'bg-slate-50 border-slate-200 text-slate-800 focus:bg-white'
-                  : 'bg-slate-950 border-slate-800 text-slate-100'
-              }`}
-              placeholder="Ketik misalnya: lampu, suhu, tombol, tunggu..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+      <div className={`px-5 pb-5 pt-3 border-t space-y-4 ${isLight ? 'border-slate-100' : 'border-slate-800/80'}`}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="block text-xs font-semibold">
+            <span className={isLight ? 'text-slate-600' : 'text-slate-400'}>Cari fungsi atau komponen</span>
+            <div className="relative mt-1">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
+              <input
+                className={`w-full rounded-xl border pl-8 pr-3 py-2 text-xs font-medium outline-none transition ${
+                  isLight
+                    ? 'bg-slate-50 border-slate-200 text-slate-800 focus:bg-white focus:border-slate-400'
+                    : 'bg-slate-950 border-slate-800 text-slate-100 focus:border-slate-600'
+                }`}
+                placeholder="Misalnya: lampu, suhu, tombol, delay..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
           </label>
 
           {block && (
-            <label className="block text-xs font-bold">
-              🧩 Pilih blok yang ingin dipelajari:
+            <label className="block text-xs font-semibold">
+              <span className={isLight ? 'text-slate-600' : 'text-slate-400'}>Pilih blok</span>
               <select
                 aria-label="Pilih blok"
-                className={`w-full rounded-xl border px-3 py-2 mt-1 text-xs font-bold outline-none cursor-pointer ${
+                className={`w-full rounded-xl border px-3 py-2 mt-1 text-xs font-semibold outline-none cursor-pointer ${
                   isLight
                     ? 'bg-slate-50 border-slate-200 text-slate-800'
                     : 'bg-slate-950 border-slate-800 text-slate-100'
@@ -93,56 +96,51 @@ export function BlockFieldGuide({ themeMode = 'dark' }: { themeMode?: 'light' | 
         {block ? (
           <div className="space-y-3">
             <div
-              className={`rounded-xl p-3 border flex flex-col sm:flex-row items-center gap-4 ${
-                isLight ? 'bg-slate-50/80 border-slate-200' : 'bg-slate-950/80 border-slate-800'
+              className={`rounded-xl p-4 border flex flex-col sm:flex-row items-center gap-4 ${
+                isLight ? 'bg-slate-50/70 border-slate-200' : 'bg-slate-900/60 border-slate-800'
               }`}
             >
-              <img
-                className="max-h-28 max-w-full object-contain rounded-lg"
-                src={images['../../assets/lessons/blocks/' + block.type + '.png']}
-                alt={block.label}
-              />
+              <div className="bg-white rounded-lg p-2 border border-slate-200/80 shrink-0">
+                <img
+                  className="max-h-20 max-w-full object-contain"
+                  src={images['../../assets/lessons/blocks/' + block.type + '.png']}
+                  alt={block.label}
+                />
+              </div>
               <div className="space-y-1 text-center sm:text-left">
                 <span
-                  className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md"
-                  style={{
-                    background: 'rgba(var(--accent-rgb), 0.15)',
-                    color: 'var(--accent-primary)',
-                  }}
+                  className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                    isLight ? 'bg-sky-50 text-sky-700' : 'bg-sky-500/15 text-sky-300'
+                  }`}
                 >
-                  Kategori: {block.category}
+                  {block.category}
                 </span>
-                <h4 className="text-sm font-black">{block.label}</h4>
-                <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                <h4 className="text-sm font-bold">{block.label}</h4>
+                <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                   {block.steps[0]}
                 </p>
               </div>
             </div>
 
-            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
               {block.steps.map((v, i) => (
                 <div
                   key={i}
-                  className={`p-2.5 rounded-xl border ${
-                    isLight ? 'bg-white border-slate-200' : 'bg-slate-950/50 border-slate-800/90'
+                  className={`p-3 rounded-xl border ${
+                    isLight ? 'bg-white border-slate-200/80' : 'bg-slate-900/40 border-slate-800'
                   }`}
                 >
-                  <dt
-                    className="font-extrabold mb-1"
-                    style={{ color: 'var(--accent-primary)' }}
-                  >
-                    {stepTitles[i] || 'Info'}
+                  <dt className={`font-bold mb-1 ${isLight ? 'text-slate-800' : 'text-slate-200'}`}>
+                    {stepTitles[i] || 'Informasi'}
                   </dt>
-                  <dd className={`leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-                    {v}
-                  </dd>
+                  <dd className={`leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{v}</dd>
                 </div>
               ))}
             </dl>
           </div>
         ) : (
           <p role="status" className="text-xs py-2 opacity-75">
-            Belum ada blok yang cocok dengan pencarianmu. Coba ketik kata seperti "LED" atau "delay".
+            Belum ada blok yang cocok dengan pencarianmu. Coba kata kunci seperti &ldquo;LED&rdquo; atau &ldquo;delay&rdquo;.
           </p>
         )}
       </div>

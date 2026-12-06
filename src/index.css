@@ -2377,17 +2377,28 @@ rect[display="none"],
 
 /* Learning navigation uses a paired surface and ink for every accent hue. */
 nav[aria-label="Jalur belajar"] button {
-  color: #f8fafc;
-  background: #1e293b;
+  color: #cbd5e1;
+  background: transparent;
 }
 .theme-light nav[aria-label="Jalur belajar"] button {
-  color: #172136;
-  background: #f1f5f9;
+  color: #475569;
+  background: transparent;
 }
-nav[aria-label="Jalur belajar"] button[aria-pressed="true"],
+nav[aria-label="Jalur belajar"] button:hover:not([aria-pressed="true"]) {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.06);
+}
+.theme-light nav[aria-label="Jalur belajar"] button:hover:not([aria-pressed="true"]) {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.05);
+}
+nav[aria-label="Jalur belajar"] button[aria-pressed="true"] {
+  color: #ffffff;
+  background: #1e293b;
+}
 .theme-light nav[aria-label="Jalur belajar"] button[aria-pressed="true"] {
-  color: white;
-  background: color-mix(in srgb, var(--accent-primary) 48%, #101827);
+  color: #0f172a;
+  background: #ffffff;
 }
 nav[aria-label="Jalur belajar"] button:focus-visible {
   outline: 2px solid var(--accent-primary);

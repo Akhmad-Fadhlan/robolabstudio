@@ -1,38 +1,147 @@
-import React from 'react';
+import { useState, useEffect } from 'react';
+import { Check, ClipboardCheck, Eye, Compass } from 'lucide-react';
 
 const activities = {
   fundamental: [
-    ['Ketik namamu sendiri di dalam perintah print("Halo, ...").', 'Tulisan di dalam tanda kutip akan langsung tampil di layar terminal.', 'Tambahkan baris print() kedua di bawahnya. Lihat urutannya dari atas ke bawah!'],
-    ['Ubah angka yang disimpan di dalam variabel, lalu jalankan program.', 'Nama kotaknya (variabel) tetap sama, tapi isinya otomatis berganti mengikuti angka baru.', 'Coba bedakan angka 5 (tanpa kutip) dengan tulisan "5" (pakai tanda kutip).'],
-    ['Ganti kata di dalam variabel teks dengan nama robot kesukaanmu.', 'Tanda tambah (+) akan menggandeng dua potong kata menjadi satu kalimat utuh.', 'Tambahkan spasi " " di tengah supaya dua kata tidak saling menempel.'],
-    ['Coba masukkan angka di bawah batas dan di atas batas pada syarat if.', 'Program hanya akan menjalankan jalur yang syaratnya bernilai benar (True).', 'Apa yang terjadi kalau angkanya sama persis dengan angka batasnya?'],
-    ['Tebak dulu berapa baris yang akan muncul, lalu jalankan perulangan for.', 'Perintah di dalam blok yang menjorok ke dalam akan diulang sesuai angka di range().', 'Ubah angka di dalam range(5) menjadi range(3) atau range(10).'],
-    ['Panggil fungsi yang sama dua kali dengan isi masukan (input) yang berbeda.', 'Satu resep fungsi bisa dipakai berkali-kali tanpa harus menulis ulang kodenya.', 'Buat panggilan ketiga dengan angka atau kata buatanmu sendiri!'],
-    ['Buat dua robot dari satu cetakan class yang sama dengan nama berbeda.', 'Walaupun dari cetakan yang sama, tiap robot menyimpan data miliknya masing-masing.', 'Ubah energi robot pertama, lalu cek apakah energi robot kedua ikut berubah.'],
-    ['Perhatikan bagaimana class anak mewarisi kemampuan dari class induk.', 'Class anak otomatis punya semua jurus induknya ditambah jurus baru miliknya sendiri.', 'Ubah salah satu fungsi pada class anak dan lihat perbedaannya.'],
+    [
+      'Ketik namamu sendiri di dalam perintah print("Halo, ..."), lalu jalankan program.',
+      'Perhatikan bahwa teks di dalam tanda kutip langsung tampil di layar terminal.',
+      'Tambahkan baris print() kedua di bawahnya untuk melihat urutan eksekusi dari atas ke bawah.',
+    ],
+    [
+      'Ubah angka yang disimpan di dalam variabel, lalu jalankan ulang program.',
+      'Nama variabel tetap sama, tetapi hasil keluarannya otomatis mengikuti nilai yang baru.',
+      'Bandingkan angka 5 (tanpa tanda kutip) dengan teks "5" (memakai tanda kutip).',
+    ],
+    [
+      'Ganti kata di dalam variabel teks dengan nama proyek atau robot buatanmu.',
+      'Amati bagaimana tanda tambah (+) menyambungkan dua teks menjadi satu kalimat.',
+      'Tambahkan spasi " " di tengah agar dua kata tidak saling menempel.',
+    ],
+    [
+      'Uji program dengan angka di bawah batas dan di atas batas pada syarat if.',
+      'Program hanya menjalankan cabang kode yang syaratnya bernilai benar (True).',
+      'Coba masukkan angka yang sama persis dengan nilai batasnya dan amati hasilnya.',
+    ],
+    [
+      'Tebak dulu berapa baris yang akan muncul, lalu jalankan perulangan for.',
+      'Perintah yang menjorok ke dalam akan diulang sesuai jumlah angka di dalam range().',
+      'Ubah range(5) menjadi range(3) atau range(8) lalu lihat perubahannya.',
+    ],
+    [
+      'Panggil fungsi yang sama dua kali dengan nilai masukan (input) berbeda.',
+      'Satu fungsi bisa digunakan berulang kali tanpa harus menulis ulang isi kodenya.',
+      'Buat panggilan ketiga dengan kata atau angka pilihanmu sendiri.',
+    ],
+    [
+      'Buat dua objek robot dari class yang sama dengan nama yang berbeda.',
+      'Meskipun berasal dari cetakan sama, tiap objek menyimpan datanya sendiri-sendiri.',
+      'Ubah nilai energi robot pertama, lalu periksa apakah energi robot kedua ikut berubah.',
+    ],
+    [
+      'Amati bagaimana class anak mewarisi kemampuan yang sudah ada di class induk.',
+      'Class anak memiliki semua metode induk sekaligus metode baru buatannya sendiri.',
+      'Ubah isi salah satu metode pada class anak lalu jalankan ulang untuk melihat bedanya.',
+    ],
   ],
   hardware: [
-    ['Temukan letak pin D13, GND, dan lampu kecil bertanda L di board Arduino Uno.', 'Lampu L di papan Arduino akan menyala saat D13 diberi HIGH dan mati saat LOW.', 'Ubah angka di dalam delay(1000) menjadi delay(300) supaya kedipnya lebih cepat!'],
-    ['Ikuti jalur kabel dari pin D8 dan D9 yang melewati resistor menuju kaki positif LED.', 'Saat D8 bernilai HIGH dan D9 bernilai LOW, kedua lampu akan menyala bergantian.', 'Tukar nilai HIGH dan LOW pada kedua pin, lalu amati urutan nyala lampunya.'],
-    ['Pasang tombol di antara pin D2 dan GND, lalu bandingkan saat ditekan vs dilepas.', 'Karena memakai INPUT_PULLUP, saat tombol ditekan nilainya justru terbaca LOW (0).', 'Coba buat lampu menyala hanya ketika tombol sedang ditekan!'],
-    ['Putar knop potensiometer perlahan dari kiri ke kanan sambil melihat nilai A0.', 'Nilai analogRead(A0) berubah mulus dari 0 (0 Volt) sampai 1023 (5 Volt).', 'Kira-kira berapa angkanya kalau knop diputar tepat di posisi seperempat?'],
-    ['Coba ganti angka analogWrite(9, ...) dengan 0, 60, 128, dan 255.', 'Semakin besar angkanya (maksimal 255), semakin terang nyala lampu LED-nya.', 'Cari angka yang pas supaya lampu LED menyala redup lembut seperti lampu tidur.'],
-    ['Pastikan angka pada Serial.begin(9600) sama dengan baudrate di Serial Monitor.', 'Setiap kali Serial.println() dijalankan, Arduino mengirim satu baris pesan ke komputer.', 'Tambahkan kata keterangan di depan angka supaya data sensornya mudah dibaca.'],
-    ['Perhatikan dua kabel utama layar I2C: jalur data (SDA) dan jalur detak (SCL).', 'Hanya dengan 2 kabel sinyal (A4 & A5), Arduino bisa menulis teks ke layar LCD.', 'Apa yang harus dicek pertama kali kalau layar LCD menyala tapi tulisannya belum muncul?'],
-    ['Lihat pin D2 yang dipasangi attachInterrupt() untuk mendeteksi tombol seketika.', 'Berbeda dengan tombol biasa, interupsi langsung merespons walau program sedang delay().', 'Tekan tombol interupsi berkali-kali di simulator kanan dan lihat penghitungnya!'],
+    [
+      'Temukan posisi pin D13, pin GND, dan lampu kecil bertanda L pada papan Arduino Uno.',
+      'Lampu L akan menyala saat pin D13 diberi HIGH (5V) dan padam saat diberi LOW (0V).',
+      'Ubah delay(1000) menjadi delay(300) agar kedipan lampu menjadi lebih cepat.',
+    ],
+    [
+      'Ikuti jalur kabel dari pin D8 dan D9 melewati resistor 220Ω menuju kaki positif (+) LED.',
+      'Saat D8 bernilai HIGH dan D9 bernilai LOW, kedua LED menyala secara bergantian.',
+      'Tukar nilai HIGH dan LOW pada kedua pin, lalu amati perubahan urutan nyalanya.',
+    ],
+    [
+      'Sambungkan tombol di antara pin D2 dan GND, lalu uji saat tombol ditekan dan dilepas.',
+      'Karena menggunakan INPUT_PULLUP, tombol yang ditekan justru terbaca LOW (0).',
+      'Ubah logika if supaya LED hanya menyala selama tombol sedang ditahan.',
+    ],
+    [
+      'Putar knop potensiometer perlahan dari kiri ke kanan sambil memantau nilai pin A0.',
+      'Nilai analogRead(A0) bergerak mulus dari 0 (0 Volt) hingga 1023 (5 Volt).',
+      'Coba perkirakan nilai ADC ketika knop diputar tepat seperempat putaran.',
+    ],
+    [
+      'Uji beberapa angka pada analogWrite(9, ...): coba 0, 60, 128, dan 255.',
+      'Semakin besar angka PWM (maksimal 255), semakin terang nyala lampu LED.',
+      'Cari angka yang pas untuk membuat efek cahaya redup lembut seperti lampu tidur.',
+    ],
+    [
+      'Pastikan angka pada Serial.begin(9600) cocok dengan kecepatan di Serial Monitor.',
+      'Setiap kali Serial.println() dijalankan, satu baris data baru dikirim ke komputer.',
+      'Tambahkan label teks sebelum angka agar hasil pembacaan sensor lebih jelas dibaca.',
+    ],
+    [
+      'Periksa 4 sambungan layar LCD I2C: 5V ke VCC, GND ke GND, A4 ke SDA, dan A5 ke SCL.',
+      'Hanya dengan 2 jalur sinyal (SDA & SCL), Arduino sudah bisa menulis teks ke layar.',
+      'Jika layar menyala tetapi teks belum muncul, cek alamat 0x27 dan putar trimpot kontras.',
+    ],
+    [
+      'Perhatikan pin D2 yang dipasangi attachInterrupt() untuk mendeteksi tekanan tombol.',
+      'Berbeda dengan pembacaan biasa, interupsi merespons seketika meski program sedang delay().',
+      'Klik tombol pemicu interupsi berkali-kali pada simulator di atas dan amati penghitungnya.',
+    ],
   ],
   micropython: [
-    ['Ubah angka waktu tunggu di dalam time.sleep(1) menjadi 0.2 detik.', 'Angka di dalam sleep() mengatur berapa detik lampu bertahan menyala atau padam.', 'Buat pola kedip lampu SOS: tiga kedip cepat, lalu satu jeda agak panjang!'],
-    ['Bandingkan terang lampu saat nilai pwm.duty() diisi angka kecil vs angka besar.', 'Lebar pulsa PWM mengatur seberapa banyak daya yang mengalir ke lampu LED.', 'Temukan angka duty yang membuat lampu menyala sekitar setengah terang.'],
-    ['Geser nilai potensiometer lalu baca hasil pengukurannya lewat ADC.', 'Perubahan tegangan pada pin GPIO34 diubah menjadi angka digital oleh sensor ADC.', 'Catat berapa angka terkecil saat knop mentok kiri dan angka terbesar saat mentok kanan.'],
-    ['Lihat pin SDA (21) dan SCL (22) yang dipakai untuk menyambungkan layar OLED.', 'Teks yang kamu tulis baru akan muncul di layar setelah perintah oled.show() dipanggil.', 'Ganti teks baris pertama dengan nama tim robotmu!'],
-    ['Amati kapan pin TRIG menembakkan suara sonar dan kapan pin ECHO menangkap pantulannya.', 'Lama waktu pantulan suara dikalikan kecepatan suara untuk menghitung jarak benda (cm).', 'Apa yang terjadi pada nilai jarak kalau benda di depan sensor digeser makin jauh?'],
-    ['Perhatikan dua tugas async def yang sama-sama memiliki perintah await uasyncio.sleep().', 'Saat satu tugas sedang istirahat (await), tugas lainnya langsung bergantian bekerja!', 'Ubah waktu jeda salah satu tugas supaya kedua lampu berkedip dengan irama berbeda.'],
-    ['Ikuti langkah program mulai dari menyambung ke Wi-Fi sampai membuka alamat web.', 'ESP32 bisa menjawab permintaan dari browser HP atau laptop yang satu jaringan Wi-Fi.', 'Ubah teks judul halaman HTML yang dikirimkan oleh robot!'],
-    ['Bandingkan posisi target yang diinginkan dengan posisi sensor saat ini.', 'Selisih antara target dan posisi asli disebut Error, yang dikoreksi otomatis oleh PID.', 'Ke arah mana motor harus berputar kalau nilai Error-nya berubah menjadi negatif?'],
-    ['Lihat bagian kode yang mengirim dan menerima pesan langsung lewat WebSocket.', 'WebSocket menjaga jalur komunikasi tetap terbuka sehingga data terkirim tanpa jeda.', 'Ganti isi pesan status yang dikirim perangkat setiap detik.'],
-    ['Ikuti perjalanan data dari sensor di board menuju layanan kecerdasan buatan (AI).', 'Program menunggu balasan data dari server sebelum menampilkannya di layar.', 'Apa yang sebaiknya dilakukan robot kalau koneksi internetnya tiba-tiba terputus?'],
-    ['Perhatikan tiga pin utama mikrofon digital I2S: SCK (Clock), WS, dan SD (Data).', 'Suara di sekitar mikrofon diubah menjadi deretan angka sampel gelombang suara.', 'Bandingkan tinggi grafik gelombang saat suasana hening vs saat kamu bertepuk tangan!'],
+    [
+      'Ubah angka jeda di dalam time.sleep(1) menjadi 0.2 detik lalu muat ke editor.',
+      'Angka di dalam sleep() menentukan berapa detik LED bertahan menyala atau padam.',
+      'Coba susun pola kedip sinyal SOS: tiga kedip cepat diikuti jeda lebih panjang.',
+    ],
+    [
+      'Bandingkan terang LED saat pwm.duty() diisi angka kecil (150) dan angka besar (950).',
+      'Lebar pulsa PWM menentukan besar daya rata-rata yang diterima oleh LED.',
+      'Temukan nilai duty yang menghasilkan kecerahan sekitar setengah terang.',
+    ],
+    [
+      'Geser pengatur potensiometer pada simulator lalu perhatikan angka pembacaan ADC.',
+      'Tegangan pada GPIO34 diubah menjadi angka digital 12-bit antara 0 hingga 4095.',
+      'Catat nilai terkecil saat knop diputar penuh ke kiri dan nilai terbesar saat ke kanan.',
+    ],
+    [
+      'Cek sambungan pin I2C: GPIO21 ke SDA dan GPIO22 ke SCL pada modul OLED SSD1306.',
+      'Teks yang ditulis dengan oled.text() baru tampil setelah oled.show() dipanggil.',
+      'Ubah teks pada baris pertama menjadi nama atau judul proyek buatanmu.',
+    ],
+    [
+      'Amati peran pin TRIG (memancarkan suara) dan pin ECHO (menangkap pantulan).',
+      'Waktu tempuh pantulan suara diubah menjadi jarak dalam satuan sentimeter.',
+      'Geser penghalang pada simulator menjauh dan perhatikan perubahan waktu pantulnya.',
+    ],
+    [
+      'Perhatikan dua fungsi async def yang masing-masing memiliki await uasyncio.sleep().',
+      'Saat satu tugas menunggu jeda, tugas lain langsung berjalan tanpa saling menghambat.',
+      'Ubah durasi jeda salah satu tugas untuk membuat irama kedip dua LED yang berbeda.',
+    ],
+    [
+      'Ikuti alur kode mulai dari koneksi ke Wi-Fi 2.4 GHz hingga membuka port web 80.',
+      'Saat tombol di halaman web ditekan, ESP32 menerima perintah dan mengubah status GPIO2.',
+      'Ubah judul halaman HTML di dalam kode menjadi nama panel kendalimu sendiri.',
+    ],
+    [
+      'Bandingkan posisi target (Setpoint 90°) dengan grafik posisi aktual dari sensor.',
+      'Selisih antara target dan posisi sekarang disebut Error yang terus dikoreksi oleh PID.',
+      'Pikirkan ke arah mana motor harus berputar apabila nilai Error berubah menjadi negatif.',
+    ],
+    [
+      'Amati bagian kode yang menjaga koneksi WebSocket tetap terbuka untuk kirim-terima data.',
+      'Data terkirim seketika dalam dua arah tanpa harus memuat ulang koneksi.',
+      'Ubah isi pesan JSON status yang dikirimkan oleh ESP32 setiap detik.',
+    ],
+    [
+      'Telusuri alur data mulai dari kalimat perintah suara hingga diterjemahkan menjadi aksi LED.',
+      'ESP32 hanya mengeksekusi perintah yang jelas setelah menerima respons dari server AI.',
+      'Rancang perilaku cadangan apa yang sebaiknya terjadi jika koneksi Wi-Fi terputus.',
+    ],
+    [
+      'Periksa 3 kabel utama mikrofon digital I2S: SCK (GPIO14), WS (GPIO15), dan SD (GPIO32).',
+      'Suara sekitar langsung diubah menjadi deretan data audio digital oleh chip INMP441.',
+      'Pastikan catu daya mikrofon masuk ke pin 3V3 (bukan 5V) sebelum menyalakan papan.',
+    ],
   ],
 };
 
@@ -46,74 +155,101 @@ export function LessonMission({
   themeMode?: 'light' | 'dark';
 }) {
   const steps = activities[category]?.[index];
+  const [checked, setChecked] = useState<boolean[]>([false, false, false]);
+
+  useEffect(() => {
+    setChecked([false, false, false]);
+  }, [category, index]);
+
   if (!steps) return null;
   const isLight = themeMode === 'light';
-  const stepLabels = [
-    { title: 'Ayo Coba!', icon: '🚀' },
-    { title: 'Coba Amati', icon: '🔍' },
-    { title: 'Tantangan Seru', icon: '🏆' },
+  const completedCount = checked.filter(Boolean).length;
+
+  const meta = [
+    { label: 'Langkah 1 · Coba', Icon: ClipboardCheck },
+    { label: 'Langkah 2 · Amati', Icon: Eye },
+    { label: 'Langkah 3 · Eksplorasi', Icon: Compass },
   ];
+
+  const toggle = (i: number) => {
+    setChecked((prev) => prev.map((v, idx) => (idx === i ? !v : v)));
+  };
 
   return (
     <section
-      className="rounded-2xl p-4 border transition-colors"
-      style={{
-        background: isLight
-          ? 'linear-gradient(135deg, rgba(var(--accent-rgb), 0.08) 0%, rgba(255, 255, 255, 0.95) 100%)'
-          : 'linear-gradient(135deg, rgba(var(--accent-rgb), 0.14) 0%, rgba(15, 23, 42, 0.75) 100%)',
-        borderColor: isLight ? 'rgba(var(--accent-rgb), 0.28)' : 'rgba(var(--accent-rgb), 0.35)',
-      }}
+      className={`rounded-2xl border p-5 transition-colors ${
+        isLight
+          ? 'bg-white border-slate-200/90 shadow-xs'
+          : 'bg-[#0f131d] border-slate-800/90'
+      }`}
     >
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <h3
-          className="font-extrabold text-sm sm:text-base flex items-center gap-2"
-          style={{ color: isLight ? '#0f172a' : '#f8fafc' }}
-        >
-          <span>🎯</span>
-          <span>Langkah Praktik Hari Ini</span>
-        </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div>
+          <h3 className={`text-sm sm:text-base font-bold ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>
+            Panduan Praktik
+          </h3>
+          <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+            Ikuti tiga langkah berikut lalu centang setiap tahap yang sudah kamu coba.
+          </p>
+        </div>
         <span
-          className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border"
-          style={{
-            background: 'rgba(var(--accent-rgb), 0.14)',
-            color: 'var(--accent-primary)',
-            borderColor: 'rgba(var(--accent-rgb), 0.3)',
-          }}
+          className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${
+            completedCount === steps.length
+              ? isLight
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+              : isLight
+              ? 'bg-slate-50 text-slate-600 border-slate-200'
+              : 'bg-slate-900 text-slate-400 border-slate-800'
+          }`}
         >
-          3 Langkah Mudah
+          {completedCount}/{steps.length} Selesai
         </span>
       </div>
 
-      <ol className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-        {steps.map((step, i) => (
-          <li
-            key={step}
-            className={`rounded-xl p-3 border flex flex-col gap-1.5 transition-all ${
-              isLight
-                ? 'bg-white/95 border-slate-200/90 text-slate-700 shadow-xs'
-                : 'bg-slate-900/80 border-white/10 text-slate-200'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <span
-                className="w-6 h-6 rounded-lg text-white text-xs font-black flex items-center justify-center shrink-0 shadow-xs"
-                style={{ background: 'var(--accent-gradient)' }}
+      <ol className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {steps.map((step, i) => {
+          const isDone = checked[i];
+          const Icon = meta[i]?.Icon || ClipboardCheck;
+          return (
+            <li key={step}>
+              <button
+                type="button"
+                onClick={() => toggle(i)}
+                className={`w-full h-full text-left rounded-xl p-3.5 border transition cursor-pointer flex flex-col gap-2 ${
+                  isDone
+                    ? isLight
+                      ? 'bg-emerald-50/70 border-emerald-200 text-slate-700'
+                      : 'bg-emerald-500/[0.08] border-emerald-500/30 text-slate-200'
+                    : isLight
+                    ? 'bg-slate-50/60 border-slate-200/80 hover:border-slate-300 text-slate-700'
+                    : 'bg-slate-900/50 border-slate-800 hover:border-slate-700 text-slate-200'
+                }`}
               >
-                {i + 1}
-              </span>
-              <strong
-                className="text-xs font-extrabold flex items-center gap-1"
-                style={{ color: isLight ? '#0f172a' : '#ffffff' }}
-              >
-                <span>{stepLabels[i]?.icon}</span>
-                <span>{stepLabels[i]?.title}</span>
-              </strong>
-            </div>
-            <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-              {step}
-            </p>
-          </li>
-        ))}
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${isDone ? 'text-emerald-600 dark:text-emerald-400' : isLight ? 'text-slate-800' : 'text-slate-100'}`}>
+                    <Icon className="w-3.5 h-3.5 opacity-80" />
+                    <span>{meta[i]?.label}</span>
+                  </span>
+                  <span
+                    className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+                      isDone
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        : isLight
+                        ? 'bg-white border-slate-300'
+                        : 'bg-slate-950 border-slate-700'
+                    }`}
+                  >
+                    {isDone && <Check className="w-3 h-3 stroke-[3]" />}
+                  </span>
+                </div>
+                <p className={`text-xs sm:text-[13px] leading-relaxed ${isDone ? 'line-through opacity-70' : isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                  {step}
+                </p>
+              </button>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
