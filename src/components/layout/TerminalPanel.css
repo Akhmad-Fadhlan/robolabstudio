@@ -2,16 +2,16 @@
   --dock-bg: #111a28;
   --dock-surface: #182335;
   --dock-inset: #0e1724;
-  --dock-border: #334259;
-  --dock-text: #f2f6fc;
-  --dock-muted: #b7c4d7;
-  --dock-accent: color-mix(in srgb, var(--accent-primary, #38bdf8) 65%, white);
+  --dock-border: #2c3b52;
+  --dock-text: #f1f5fb;
+  --dock-muted: #9eb0c9;
+  --dock-accent: color-mix(in srgb, var(--accent-primary, #38bdf8) 68%, white);
   --dock-tint: color-mix(in srgb, var(--dock-accent) 12%, var(--dock-surface));
   --dock-strong: var(--dock-accent);
-  --dock-on-strong: #101a28;
-  --dock-green: #83e9bd;
-  --dock-red: #ffadb4;
-  --dock-shadow: 0 -9px 30px #0713223f;
+  --dock-on-strong: #0e1724;
+  --dock-green: #6ee7b7;
+  --dock-red: #fca5a5;
+  --dock-shadow: 0 -8px 26px #07132240;
   color-scheme: dark;
   display: flex;
   flex-direction: column;
@@ -23,24 +23,24 @@
   color: var(--dock-text);
   background: var(--dock-bg);
   border: 1px solid var(--dock-border);
-  border-radius: 15px 15px 0 0;
+  border-radius: 14px 14px 0 0;
   box-shadow: var(--dock-shadow);
   font-size: 13px;
 }
 
 .rl-dock[data-mode="light"] {
-  --dock-bg: #f5f8fc;
-  --dock-surface: #fff;
-  --dock-inset: #eef3f9;
-  --dock-border: #c9d5e5;
-  --dock-text: #14263c;
-  --dock-muted: #465974;
-  --dock-accent: color-mix(in srgb, var(--accent-primary, #0284c7) 53%, #102137);
+  --dock-bg: #f6f8fb;
+  --dock-surface: #ffffff;
+  --dock-inset: #f0f4f9;
+  --dock-border: #d0dbe8;
+  --dock-text: #132238;
+  --dock-muted: #52647d;
+  --dock-accent: color-mix(in srgb, var(--accent-primary, #0284c7) 60%, #0f2547);
   --dock-strong: var(--dock-accent);
-  --dock-on-strong: #fff;
-  --dock-green: #087451;
-  --dock-red: #a82e44;
-  --dock-shadow: 0 -7px 23px #172e4f18;
+  --dock-on-strong: #ffffff;
+  --dock-green: #047857;
+  --dock-red: #b91c1c;
+  --dock-shadow: 0 -6px 20px #172e4f14;
   color-scheme: light;
 }
 
@@ -73,9 +73,9 @@
 }
 
 .rl-dock-bar {
-  min-height: 42px;
+  min-height: 40px;
   flex: none;
-  padding-inline: 7px;
+  padding-inline: 8px;
   justify-content: space-between;
   background: var(--dock-surface);
   border-bottom: 1px solid var(--dock-border);
@@ -86,21 +86,23 @@
 
 .rl-tab, .rl-icon-btn, .rl-control, .rl-primary {
   display: inline-flex;
-  min-height: 34px;
+  min-height: 32px;
   align-items: center;
   justify-content: center;
   gap: 6px;
   border: 1px solid transparent;
   border-radius: 8px;
-  padding: 4px 9px;
+  padding: 4px 10px;
   color: var(--dock-text);
   font: inherit;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
-.rl-icon-btn { min-width: 34px; padding: 0; color: var(--dock-muted); }
+.rl-icon-btn { min-width: 32px; padding: 0; color: var(--dock-muted); }
 .rl-tab { color: var(--dock-muted); }
 .rl-tab[aria-pressed="true"], .rl-tab:hover, .rl-icon-btn:hover {
   background: var(--dock-tint);
@@ -108,46 +110,55 @@
 }
 .rl-control { border-color: var(--dock-border); background: var(--dock-surface); }
 select.rl-control { display: inline-block; max-width: 100%; padding-right: 6px; }
-.rl-control:hover, .rl-control[aria-pressed="true"] { color: var(--dock-accent); border-color: var(--dock-accent); }
-.rl-primary { background: var(--dock-strong); color: var(--dock-on-strong); min-width: 35px; }
-.rl-primary:hover { filter: brightness(0.92); }
-.rl-dock button:disabled { opacity: .52; cursor: default; }
+.rl-control:hover { color: var(--dock-accent); border-color: var(--dock-accent); }
+.rl-control[aria-pressed="true"] {
+  background: var(--dock-tint);
+  color: var(--dock-accent);
+  border-color: var(--dock-accent);
+}
+.rl-primary { background: var(--dock-strong); color: var(--dock-on-strong); min-width: 34px; }
+.rl-primary:hover { filter: brightness(0.94); }
+.rl-dock button:disabled { opacity: .48; cursor: default; }
 .rl-dock :is(button, input, textarea, select):focus-visible { outline: 2px solid var(--dock-accent); outline-offset: 1px; }
 .rl-connection-dot { width: 6px; height: 6px; background: var(--dock-green); border-radius: 50%; flex: none; }
 
+/* Unified full-width & full-height layout for Serial, Terminal, and RoboLab AI */
 .rl-dock-content {
   display: flex;
   flex-direction: column;
   gap: 7px;
   flex: 1;
+  width: 100%;
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
-  padding: 8px clamp(8px, 1.5vw, 15px);
+  overflow: hidden;
+  padding: 8px clamp(8px, 1.4vw, 14px);
 }
 
 .rl-toolbar { flex: none; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .rl-tool-heading { min-width: 0; gap: 8px; }
 .rl-tool-heading strong, .rl-tool-heading small { display: block; }
-.rl-tool-heading strong { font-size: 13px; line-height: 1.2; }
-.rl-tool-heading small { margin-top: 2px; color: var(--dock-muted); font-size: 11px; line-height: 1.2; }
+.rl-tool-heading strong { font-size: 12.5px; font-weight: 650; line-height: 1.2; }
+.rl-tool-heading small { margin-top: 1px; color: var(--dock-muted); font-size: 11px; line-height: 1.2; }
 .rl-tool-icon {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 8px;
   color: var(--dock-accent);
   background: var(--dock-tint);
 }
 .rl-status { font-size: 11px; color: var(--dock-muted); }
-.rl-status[data-connected="true"] { color: var(--dock-green); font-weight: 650; }
+.rl-status[data-connected="true"] { color: var(--dock-green); font-weight: 600; }
 
 .rl-stream {
   flex: 1;
-  min-height: 38px;
+  min-height: 40px;
   min-width: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   user-select: text;
@@ -183,82 +194,176 @@ select.rl-control { display: inline-block; max-width: 100%; padding-right: 6px; 
 .rl-empty svg, .rl-prompt { flex: none; color: var(--dock-accent); }
 .rl-prompt { font: bold 20px/1 ui-monospace, monospace; }
 
-.rl-composer { flex: none; padding: 3px; background: var(--dock-surface); border: 1px solid var(--dock-border); border-radius: 10px; }
+.rl-composer {
+  flex: none;
+  padding: 3px 4px;
+  background: var(--dock-surface);
+  border: 1px solid var(--dock-border);
+  border-radius: 9px;
+}
+.rl-composer:focus-within {
+  border-color: var(--dock-accent);
+}
 .rl-composer :is(input, textarea) {
-  padding: 5px 7px;
+  padding: 5px 8px;
   flex: 1;
   min-width: 0;
   color: var(--dock-text);
   font: inherit;
+  font-size: 12.5px;
   background: transparent;
+  border: none;
+  outline: none;
   border-radius: 6px;
 }
 .rl-composer :is(input, textarea)::placeholder { color: var(--dock-muted); }
 .rl-composer input { font: 12px/1.5 ui-monospace, Consolas, monospace; }
-.rl-composer textarea { resize: none; line-height: 1.35; }
-.rl-chat-composer { align-items: flex-end; }
-.rl-chat { width: 100%; max-width: 1020px; align-self: center; }
-.rl-chat-stream { padding: 2px; }
-.rl-chat-welcome {
-  padding: 11px;
-  border-radius: 11px;
-  background: var(--dock-tint);
+.rl-composer textarea {
+  resize: none;
+  line-height: 1.4;
+  min-height: 30px;
+  max-height: 96px;
+  overflow-y: auto;
 }
-.rl-chat-welcome > strong { font-size: 15px; }
-.rl-chat-welcome p { color: var(--dock-muted); margin: 3px 0 8px; line-height: 1.45; }
-.rl-suggestions { flex-wrap: wrap; }
-.rl-suggestions .rl-control { min-height: 30px; }
-.rl-message {
-  width: fit-content;
-  min-width: 0;
-  max-width: min(92%, 690px);
-  margin-bottom: 8px;
-  padding: 8px 11px;
+.rl-chat-composer { align-items: flex-end; }
+
+/* RoboLab AI stream: exact visual parity with Terminal & Serial inset box */
+.rl-chat-stream {
+  padding: 10px 12px;
   border: 1px solid var(--dock-border);
-  border-radius: 11px 11px 11px 3px;
+  border-radius: 9px;
+  background: var(--dock-inset);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rl-chat-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0;
+}
+.rl-chat-welcome-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.rl-chat-welcome-head strong {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--dock-text);
+}
+.rl-chat-welcome-head span {
+  font-size: 12px;
+  color: var(--dock-muted);
+}
+.rl-suggestions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rl-suggestions .rl-control {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+/* Message rows — clean developer-tool aesthetic */
+.rl-message {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--dock-border);
+  border-radius: 9px;
   background: var(--dock-surface);
   overflow-wrap: anywhere;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
-.rl-message small { color: var(--dock-accent); display: block; font-size: 11px; font-weight: 700; margin-bottom: 3px; }
-.rl-message > p { margin: 0; white-space: pre-wrap; }
-.rl-message[data-sender="user"] { margin-left: auto; background: var(--dock-tint); border-radius: 11px 11px 3px; }
-.rl-message[data-error="true"] small, .rl-feedback { color: var(--dock-red); }
-.rl-thinking { display: flex; align-items: center; gap: 7px; color: var(--dock-muted); font-size: 12px; padding: 5px; }
-.rl-project-context { display: flex; align-items: center; gap: 7px; color: var(--dock-muted); font-size: 11px; padding-bottom: 2px; }
-.rl-project-context input { accent-color: var(--dock-accent); }
+.rl-message-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.rl-message-meta small {
+  color: var(--dock-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.rl-message[data-sender="ai"] .rl-message-meta small {
+  color: var(--dock-accent);
+}
+.rl-message > p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.rl-message[data-sender="user"] {
+  background: var(--dock-tint);
+  border-color: color-mix(in srgb, var(--dock-accent) 26%, var(--dock-border));
+}
+.rl-message[data-error="true"] {
+  border-color: color-mix(in srgb, var(--dock-red) 45%, var(--dock-border));
+}
+.rl-message[data-error="true"] .rl-message-meta small,
+.rl-feedback {
+  color: var(--dock-red);
+}
+
+.rl-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--dock-muted);
+  font-size: 12px;
+  padding: 4px 2px;
+}
 .rl-feedback { flex: none; margin: 0; font-size: 12px; }
 .rl-feedback[data-success="true"] { color: var(--dock-green); }
 
+/* AI Settings Modal */
 .rl-ai-dialog {
   position: fixed;
   inset: 0;
   margin: auto;
-  width: min(440px, calc(100vw - 26px));
+  width: min(460px, calc(100vw - 26px));
   max-height: calc(100dvh - 26px);
   padding: 0;
   border: 1px solid var(--dock-border);
-  border-radius: 15px;
+  border-radius: 14px;
   color: var(--dock-text);
   background: var(--dock-surface);
-  box-shadow: 0 20px 75px #050b18a0;
+  box-shadow: 0 20px 60px #050b1890;
 }
-.rl-ai-dialog::backdrop { background: #071321aa; }
-.rl-ai-dialog form { display: grid; gap: 11px; padding: 15px; }
-.rl-ai-dialog label { display: grid; gap: 4px; font-weight: 650; }
+.rl-ai-dialog::backdrop { background: #07132199; backdrop-filter: blur(2px); }
+.rl-ai-dialog form { display: grid; gap: 12px; padding: 16px; }
+.rl-ai-dialog label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
 .rl-ai-dialog :is(input, select) { width: 100%; font-weight: 500; }
-.rl-ai-dialog h2 { font-size: 16px; font-weight: 750; }
-.rl-ai-dialog p:not(.rl-feedback) { color: var(--dock-muted); line-height: 1.45; }
-.rl-ai-dialog footer { justify-content: flex-end; }
-
-@container robolab-dock (max-width: 410px) {
-  .rl-dock-bar { padding-inline: 4px; }
-  .rl-tab { padding-inline: 5px; gap: 4px; }
-  .rl-status { font-size: 10px; }
-  .rl-toolbar > .rl-dock-actions { flex-wrap: wrap; }
-  .rl-composer select { max-width: 94px; }
-  .rl-dock-bar .rl-dock-actions { gap: 2px; }
+.rl-ai-dialog h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.rl-ai-dialog p:not(.rl-feedback) { margin: 0; color: var(--dock-muted); font-size: 12px; line-height: 1.5; }
+.rl-ai-dialog footer { justify-content: flex-end; padding-top: 4px; }
+.rl-ai-key-link {
+  color: var(--dock-accent);
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  justify-self: start;
 }
 
-@container robolab-dock (max-width: 315px) {
+@container robolab-dock (max-width: 520px) {
+  .rl-dock-bar { padding-inline: 5px; }
+  .rl-tab { padding-inline: 7px; gap: 4px; }
+  .rl-status { font-size: 10.5px; }
+  .rl-toolbar > .rl-dock-actions { flex-wrap: wrap; }
+  .rl-composer select { max-width: 96px; }
+  .rl-hide-narrow { display: none; }
+}
+
+@container robolab-dock (max-width: 340px) {
   .rl-tab svg { display: none; }
 }

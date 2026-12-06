@@ -138,13 +138,20 @@ function createWindow() {
 ipcMain.handle('kilo-api-request', async (_event, { url, key, body }) => {
   const endpoints = [
     'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+    'https://text.pollinations.ai/openai',
+    'https://api.groq.com/openai/v1/chat/completions',
+    'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     'https://openrouter.ai/api/v1/chat/completions',
   ];
   if (!endpoints.includes(url)) return { success: false, status: 400 };
   try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (key && String(key).trim()) {
+      headers.Authorization = `Bearer ${String(key).trim()}`;
+    }
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      headers,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(40000),
       redirect: 'error',

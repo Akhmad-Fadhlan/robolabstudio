@@ -2,12 +2,13 @@ import { isPythonSourceFile } from '../../utils/sourceFileTypes';
 import React, { useState, useRef, useEffect, type FormEvent, type UIEvent } from 'react';
 import {
   Activity, BookOpen, Bot, Cable, Check, ChevronDown, ChevronRight, Copy,
-  FileCode, LoaderCircle, Plug, Send, Settings, Sparkles, Terminal, Trash2, X, Zap,
+  FileCode, LoaderCircle, Plug, Send, Settings, Terminal, Trash2, X, Code2,
 } from 'lucide-react';
 import {
   ASSISTANT_PROVIDERS, DEFAULT_KILOCODE_CONFIG, testAssistantConnection,
   type KiloCodeConfig, type ChatMessage,
 } from '../../services/kilocodeService';
+import { RoboLabMark } from '../icons/RoboLabLogo';
 import './TerminalPanel.css';
 import { SERIAL_BAUD_RATES } from '../../data/serialBaudRates';
 import { DATASHEET_DATABASE } from '../../data/datasheetDb';
@@ -227,41 +228,49 @@ const FormattedMessage: React.FC<{
           };
 
           return (
-            <div key={index} className={`my-3 rounded-xl overflow-hidden border shadow-lg select-text max-w-full ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#0d0f18] border-slate-700/60'}`}>
+            <div key={index} className={`my-2.5 rounded-lg overflow-hidden border select-text max-w-full ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#0b0f18] border-slate-700/70'}`}>
               {/* Code block header */}
-              <div className={`flex items-center justify-between px-4 py-2 border-b ${isLight ? 'bg-slate-100 border-slate-200' : 'bg-gradient-to-r from-[#161a27] to-[#1a1e2e] border-slate-700/50'}`}>
-                <span className={`flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-widest ${isLight ? 'text-slate-700' : 'text-sky-400'}`}>
+              <div className={`flex items-center justify-between px-3 py-1.5 border-b ${isLight ? 'bg-slate-100/90 border-slate-200' : 'bg-[#131b2b] border-slate-700/60'}`}>
+                <span className={`flex items-center gap-1.5 text-[10.5px] font-mono font-semibold uppercase tracking-wider ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                   <FileCode className="w-3.5 h-3.5" />
                   {lang}
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
+                    type="button"
                     onClick={handleCopy}
-                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all text-[10px] font-medium cursor-pointer border ${isLight ? 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200 hover:border-slate-300' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-700/50 hover:border-slate-600'}`}
-                    title="Salin Kode"
+                    className={`flex items-center gap-1 px-2 py-1 rounded-md transition text-[11px] font-medium cursor-pointer border ${isLight ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-200 border-slate-600/70'}`}
+                    title="Salin kode"
                   >
                     {copiedIdx === index
-                      ? <><Check className="w-3 h-3 text-emerald-500" /><span className="text-emerald-500">Tersalin!</span></>
+                      ? <><Check className="w-3 h-3 text-emerald-500" /><span className="text-emerald-600 dark:text-emerald-400">Tersalin</span></>
                       : <><Copy className="w-3 h-3" /><span>Salin</span></>
                     }
                   </button>
                   {onApplyCodeToEditor && (
                     <button
+                      type="button"
                       onClick={handleApply}
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold shadow-md transition-all text-[10px] cursor-pointer"
-                      title="Terapkan Kode ke Editor"
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition text-[11px] font-semibold cursor-pointer ${
+                        appliedIdx === index
+                          ? 'bg-emerald-600 text-white'
+                          : isLight
+                            ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                            : 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                      }`}
+                      title="Terapkan kode ke editor aktif"
                     >
                       {appliedIdx === index ? (
-                        <><Check className="w-3 h-3" /><span>Diterapkan!</span></>
+                        <><Check className="w-3 h-3" /><span>Diterapkan</span></>
                       ) : (
-                        <><Zap className="w-3 h-3 text-yellow-300 fill-yellow-300" /><span>Terapkan</span></>
+                        <><Code2 className="w-3 h-3" /><span>Terapkan</span></>
                       )}
                     </button>
                   )}
                 </div>
               </div>
-              <div className={`overflow-x-auto w-full ${isLight ? 'bg-white' : 'bg-[#080a12]'}`}>
-                <pre className={`p-4 text-[11.5px] font-mono leading-relaxed w-max min-w-full ${isLight ? 'text-slate-800' : 'text-emerald-300'}`}>
+              <div className={`overflow-x-auto w-full ${isLight ? 'bg-white' : 'bg-[#090d16]'}`}>
+                <pre className={`p-3 text-[12px] font-mono leading-relaxed w-max min-w-full ${isLight ? 'text-slate-800' : 'text-slate-100'}`}>
                   <code>{codeText}</code>
                 </pre>
               </div>
@@ -279,11 +288,10 @@ const FormattedMessage: React.FC<{
   );
 };
 
-// ─── Typing Indicator Dots ─────────────────────────────────────────────────
-const quickPrompts = [
-  { label: 'Cek kode', prompt: 'Analisis kode aktif saya. Jelaskan perbaikan yang bisa saya coba.', icon: FileCode },
-  { label: 'Cek rangkaian', prompt: 'Analisis rangkaian proyek saya dan sarankan langkah pengecekan.', icon: Plug },
-  { label: 'Contoh program', prompt: 'Buat contoh program sederhana untuk proyek saya dan jelaskan langkahnya.', icon: Zap },
+const quickActions = [
+  { label: 'Cek kode aktif', text: 'Analisis kode aktif saya dan jelaskan jika ada kesalahan atau perbaikan yang disarankan.', icon: FileCode },
+  { label: 'Periksa rangkaian', text: 'Periksa rangkaian proyek saya saat ini dan berikan saran koneksi pin yang tepat.', icon: Plug },
+  { label: 'Contoh program', text: 'Buatkan contoh program singkat yang siap pakai untuk board dan komponen saya saat ini.', icon: Code2 },
 ];
 
 export const TerminalPanel: React.FC<TerminalPanelProps> = ({
@@ -303,17 +311,26 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   const [draft, setDraft] = useState(kiloConfig);
   const [testResult, setTestResult] = useState<{ success: boolean; text: string }>();
   const [testing, setTesting] = useState(false);
-  const [includeProject, setIncludeProject] = useState(false);
+  const [includeProject, setIncludeProject] = useState(true);
   const [serialTxInput, setSerialTxInput] = useState('');
   const [serialEnding, setSerialEnding] = useState('\r\n');
   const [serialBusy, setSerialBusy] = useState(false);
   const [serialError, setSerialError] = useState('');
   const [showBuildLogs, setShowBuildLogs] = useState(false);
   const streamRef = useRef<HTMLDivElement>(null);
+  const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const followOutput = useRef(true);
   const desktopRequire = (window as any).__electronRequire || (window as any).require;
-  const hasAiKey = Boolean(kiloConfig.apiKey.trim());
+  const activeProviderInfo = ASSISTANT_PROVIDERS[kiloConfig.provider] || ASSISTANT_PROVIDERS.free;
+  const draftProviderInfo = ASSISTANT_PROVIDERS[draft.provider] || ASSISTANT_PROVIDERS.free;
+
+  useEffect(() => {
+    const el = chatInputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(96, Math.max(30, el.scrollHeight))}px`;
+  }, [aiInput, currentTab]);
 
   useEffect(() => {
     followOutput.current = true;
@@ -517,87 +534,208 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
         )}
 
         {!isTerminalCollapsed && currentTab === 'ai' && (
-          <div className="rl-dock-content rl-chat">
+          <div className="rl-dock-content">
             <div className="rl-toolbar">
               <div className="rl-tool-heading">
-                <span className="rl-tool-icon"><Bot size={19} aria-hidden /></span>
-                <div><strong>Asisten RoboLab</strong><small>{hasAiKey ? ASSISTANT_PROVIDERS[kiloConfig.provider].label : 'Panduan lokal'}</small></div>
+                <RoboLabMark badge theme={isLight ? 'light' : 'dark'} className="w-[30px] h-[30px] shrink-0" />
+                <div>
+                  <strong>RoboLab AI</strong>
+                  <small>{activeProviderInfo.label}</small>
+                </div>
               </div>
               <div className="rl-dock-actions">
-                <button type="button" className="rl-icon-btn" aria-label="Buka datasheet" title="Datasheet" onClick={() => setShowDatasheetModal(true)}><BookOpen size={17} aria-hidden /></button>
-                <button type="button" className="rl-icon-btn" aria-label="Pengaturan AI" title="Pengaturan AI" onClick={openSettings}><Settings size={17} aria-hidden /></button>
+                <button
+                  type="button"
+                  className="rl-control"
+                  aria-pressed={includeProject}
+                  onClick={() => setIncludeProject(v => !v)}
+                  title={activeFileName ? `Sertakan konteks ${activeFileName} & rangkaian` : 'Sertakan kode aktif dan rangkaian'}
+                >
+                  <FileCode size={14} aria-hidden />
+                  <span className="rl-hide-narrow">{includeProject ? 'Konteks: Aktif' : 'Konteks: Mati'}</span>
+                </button>
+                <button type="button" className="rl-control" onClick={() => setShowDatasheetModal(true)} title="Buka Datasheet Komponen">
+                  <BookOpen size={14} aria-hidden />
+                  <span className="rl-hide-narrow">Datasheet</span>
+                </button>
+                <button type="button" className="rl-icon-btn" aria-label="Pengaturan AI" title="Pengaturan AI" onClick={openSettings}>
+                  <Settings size={16} aria-hidden />
+                </button>
               </div>
             </div>
-            <div {...streamProps} className="rl-stream rl-chat-stream" role="log" aria-label="Percakapan dengan RoboLab">
-              {!aiChat.length && <div className="rl-chat-welcome">
-                <strong>Mau bikin apa hari ini?</strong>
-                <p>{hasAiKey ? 'Tanyakan ide proyek, jelaskan error, atau minta bantuan langkah demi langkah.' : 'Panduan lokal bisa membantu cek kode, rangkaian, dan komponen. Aktifkan API di pengaturan untuk percakapan AI.'}</p>
-                <div className="rl-suggestions">{quickPrompts.map(({ label, prompt, icon: Icon }) => (
-                  <button type="button" className="rl-control" key={label} onClick={() => setAiInput(prompt)}><Icon size={14} aria-hidden />{label}</button>
-                ))}</div>
-              </div>}
+
+            <div {...streamProps} className="rl-stream rl-chat-stream" role="log" aria-label="Percakapan dengan RoboLab AI">
+              {!aiChat.length && (
+                <div className="rl-chat-welcome">
+                  <div className="rl-chat-welcome-head">
+                    <strong>Asisten kode &amp; elektronika</strong>
+                    <span>Siap membantu debugging, contoh program {board}, dan pengecekan rangkaian.</span>
+                  </div>
+                  <div className="rl-suggestions">
+                    {quickActions.map(({ label, text, icon: Icon }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        className="rl-control"
+                        disabled={isAiLoading}
+                        onClick={() => {
+                          followOutput.current = true;
+                          handleSendChat(text, includeProject);
+                        }}
+                      >
+                        <Icon size={13} aria-hidden />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {aiChat.map((msg, index) => (
                 <article key={index} className="rl-message" data-sender={msg.sender} data-error={!!msg.isError}>
-                  <small>{msg.sender === 'user' ? 'Kamu' : msg.isError ? 'Koneksi AI' : msg.isKiloCode ? 'RoboLab AI' : 'Panduan lokal'}</small>
-                  {msg.sender === 'user' || msg.isError ? <p>{msg.message}</p>
-                    : <FormattedMessage content={msg.message} themeMode={themeMode} onApplyCodeToEditor={onApplyCodeToEditor} />}
+                  <div className="rl-message-meta">
+                    <small>
+                      {msg.sender === 'user'
+                        ? 'Anda'
+                        : msg.isError
+                          ? 'Kendala Koneksi'
+                          : msg.providerLabel || (msg.isKiloCode ? 'RoboLab AI' : 'Panduan Offline')}
+                    </small>
+                  </div>
+                  {msg.sender === 'user' || msg.isError ? (
+                    <p>{msg.message}</p>
+                  ) : (
+                    <FormattedMessage content={msg.message} themeMode={themeMode} onApplyCodeToEditor={onApplyCodeToEditor} />
+                  )}
                 </article>
               ))}
-              {isAiLoading && <div className="rl-thinking" role="status"><LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden /> RoboLab sedang menyiapkan jawaban…</div>}
+
+              {isAiLoading && (
+                <div className="rl-thinking" role="status">
+                  <LoaderCircle size={15} className="motion-safe:animate-spin" aria-hidden />
+                  <span>Menyiapkan jawaban…</span>
+                </div>
+              )}
             </div>
-            <form className="rl-composer rl-chat-composer" onSubmit={submitChat} aria-label="Kirim pesan ke RoboLab">
-              <textarea aria-label="Pesan untuk RoboLab" placeholder="Tulis pertanyaanmu…" rows={2} maxLength={4000} value={aiInput}
+
+            <form className="rl-composer rl-chat-composer" onSubmit={submitChat} aria-label="Kirim pertanyaan ke RoboLab AI">
+              <textarea
+                ref={chatInputRef}
+                aria-label="Pertanyaan untuk RoboLab AI"
+                placeholder={`Tanyakan kode, error, atau rangkaian ${board}…`}
+                rows={1}
+                maxLength={4000}
+                value={aiInput}
                 onChange={event => setAiInput(event.target.value)}
                 onKeyDown={event => {
                   event.stopPropagation();
                   if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submitChat(event);
-                }} />
-              <button type="submit" className="rl-primary" disabled={isAiLoading || !aiInput.trim()} aria-label="Kirim pesan"><Send size={16} aria-hidden /></button>
+                }}
+              />
+              <button type="submit" className="rl-primary" disabled={isAiLoading || !aiInput.trim()} aria-label="Kirim pesan">
+                <Send size={14} aria-hidden />
+                <span className="rl-hide-narrow">Kirim</span>
+              </button>
             </form>
-            {hasAiKey && <label className="rl-project-context" title={activeFileName}>
-              <input type="checkbox" checked={includeProject} onChange={event => setIncludeProject(event.target.checked)} />
-              Sertakan kode aktif dan rangkaian
-            </label>}
           </div>
         )}
 
         <dialog ref={dialogRef} className="rl-ai-dialog" aria-labelledby="rl-ai-settings-title" onCancel={event => { if (testing) event.preventDefault(); }}>
           <form onSubmit={event => {
             event.preventDefault();
-            const next = { ...draft, apiKey: draft.apiKey.trim(), model: draft.model.trim() || ASSISTANT_PROVIDERS[draft.provider].model };
+            const next = {
+              ...draft,
+              apiKey: draft.apiKey.trim(),
+              model: draft.model.trim() || ASSISTANT_PROVIDERS[draft.provider].model,
+            };
             if (next.apiKey !== kiloConfig.apiKey || next.provider !== kiloConfig.provider || next.model !== kiloConfig.model) {
               onClearChat?.();
-              setIncludeProject(false);
             }
             setKiloConfig?.(next);
             dialogRef.current?.close();
           }}>
             <div className="rl-toolbar">
               <div className="rl-tool-heading">
-                <span className="rl-tool-icon"><Settings size={18} aria-hidden /></span>
-                <h2 id="rl-ai-settings-title">Pengaturan AI</h2>
+                <span className="rl-tool-icon"><Settings size={17} aria-hidden /></span>
+                <h2 id="rl-ai-settings-title">Pengaturan RoboLab AI</h2>
               </div>
-              <button type="button" className="rl-icon-btn" aria-label="Tutup pengaturan" disabled={testing} onClick={() => dialogRef.current?.close()}><X size={19} aria-hidden /></button>
+              <button type="button" className="rl-icon-btn" aria-label="Tutup pengaturan" disabled={testing} onClick={() => dialogRef.current?.close()}>
+                <X size={18} aria-hidden />
+              </button>
             </div>
-            <p>Gunakan kunci dari Kilo Gateway atau OpenRouter. Kunci hanya berlaku selama halaman terbuka. Pesan dan riwayat chat dikirim ke penyedia yang dipilih.</p>
-            <label>Penyedia
-              <select className="rl-control" value={draft.provider} disabled={testing} onChange={event => {
-                const provider = event.target.value as KiloCodeConfig['provider'];
-                updateDraft({ provider, apiKey: '', model: ASSISTANT_PROVIDERS[provider].model });
-              }}>
-                {Object.entries(ASSISTANT_PROVIDERS).map(([id, provider]) => <option key={id} value={id}>{provider.label}</option>)}
+
+            <p>{draftProviderInfo.hint}</p>
+
+            <label>
+              Penyedia AI
+              <select
+                className="rl-control"
+                value={draft.provider}
+                disabled={testing}
+                onChange={event => {
+                  const provider = event.target.value as KiloCodeConfig['provider'];
+                  updateDraft({ provider, apiKey: '', model: ASSISTANT_PROVIDERS[provider].model });
+                }}
+              >
+                {Object.entries(ASSISTANT_PROVIDERS).map(([id, provider]) => (
+                  <option key={id} value={id}>{provider.label}</option>
+                ))}
               </select>
             </label>
-            <label>Kunci API<input className="rl-control" type="password" autoComplete="off" spellCheck={false} value={draft.apiKey} disabled={testing}
-              onChange={event => updateDraft({ ...draft, apiKey: event.target.value })} /></label>
-            <label>ID model<input className="rl-control" spellCheck={false} placeholder={ASSISTANT_PROVIDERS[draft.provider].model} value={draft.model} disabled={testing}
-              onChange={event => updateDraft({ ...draft, model: event.target.value })} /></label>
-            {testResult && <p className="rl-feedback" data-success={testResult.success} role="status">{testResult.text}</p>}
+
+            {draft.provider !== 'free' && (
+              <>
+                <label>
+                  <span>Kunci API {draftProviderInfo.requiresKey ? '(wajib)' : '(opsional)'}</span>
+                  <input
+                    className="rl-control"
+                    type="password"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={draftProviderInfo.requiresKey ? 'Tempel kunci API Anda…' : 'Kosongkan untuk mode gratis'}
+                    value={draft.apiKey}
+                    disabled={testing}
+                    onChange={event => updateDraft({ ...draft, apiKey: event.target.value })}
+                  />
+                  {draftProviderInfo.keyUrl && (
+                    <a href={draftProviderInfo.keyUrl} target="_blank" rel="noopener noreferrer" className="rl-ai-key-link">
+                      Dapatkan kunci API gratis di {draftProviderInfo.keyUrl.replace(/^https?:\/\//, '')}
+                    </a>
+                  )}
+                </label>
+
+                <label>
+                  ID Model
+                  <input
+                    className="rl-control"
+                    spellCheck={false}
+                    placeholder={draftProviderInfo.model}
+                    value={draft.model}
+                    disabled={testing}
+                    onChange={event => updateDraft({ ...draft, model: event.target.value })}
+                  />
+                </label>
+              </>
+            )}
+
+            {testResult && (
+              <p className="rl-feedback" data-success={testResult.success} role="status">
+                {testResult.text}
+              </p>
+            )}
+
             <footer className="rl-dock-actions">
-              <button type="button" className="rl-control" disabled={testing || isAiLoading || !draft.apiKey.trim()} onClick={() => void runConnectionTest()}>
-                {testing ? 'Sedang menguji…' : 'Uji koneksi'}
+              <button
+                type="button"
+                className="rl-control"
+                disabled={testing || isAiLoading || (draftProviderInfo.requiresKey && !draft.apiKey.trim())}
+                onClick={() => void runConnectionTest()}
+              >
+                {testing ? 'Menguji…' : 'Uji koneksi'}
               </button>
-              <button type="submit" className="rl-primary" disabled={testing || isAiLoading}>Simpan</button>
+              <button type="submit" className="rl-primary" disabled={testing || isAiLoading}>
+                Simpan
+              </button>
             </footer>
           </form>
         </dialog>
@@ -677,7 +815,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                     onClick={() => { setShowDatasheetModal(false); handleSendChat(`Jelaskan secara rinci tentang ${selectedDatasheet.name} dan berikan contoh kode penggunaannya`); }}
                     className="flex-shrink-0 ml-4 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white shadow-md transition-all cursor-pointer hover:scale-105"
                   >
-                    <Sparkles className="w-3.5 h-3.5" /> Tanya AI
+                    <Bot className="w-3.5 h-3.5" /> Tanya AI
                   </button>
                 </div>
 

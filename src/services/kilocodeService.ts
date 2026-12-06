@@ -2,8 +2,46 @@ import { DATASHEET_DATABASE } from '../data/datasheetDb';
 import type { ComponentDatasheet } from '../data/datasheetDb';
 
 export const ASSISTANT_PROVIDERS = {
-  kilo: { label: 'Kilo Gateway', url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free' },
-  openrouter: { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free' },
+  free: {
+    label: 'RoboLab Gratis (Otomatis)',
+    url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+    model: 'auto',
+    requiresKey: false,
+    keyUrl: '',
+    hint: 'Langsung aktif tanpa kunci API (routing otomatis Kilo Free & Pollinations).',
+  },
+  groq: {
+    label: 'Groq (Gratis — Llama 3.3 70B)',
+    url: 'https://api.groq.com/openai/v1/chat/completions',
+    model: 'llama-3.3-70b-versatile',
+    requiresKey: true,
+    keyUrl: 'https://console.groq.com/keys',
+    hint: 'Sangat cepat dengan kuota gratis harian dari console.groq.com.',
+  },
+  gemini: {
+    label: 'Google Gemini (Gratis — 2.5 Flash)',
+    url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+    model: 'gemini-2.5-flash',
+    requiresKey: true,
+    keyUrl: 'https://aistudio.google.com/apikey',
+    hint: 'Kuota gratis dari Google AI Studio (aistudio.google.com).',
+  },
+  openrouter: {
+    label: 'OpenRouter',
+    url: 'https://openrouter.ai/api/v1/chat/completions',
+    model: 'openrouter/free',
+    requiresKey: true,
+    keyUrl: 'https://openrouter.ai/keys',
+    hint: 'Mendukung berbagai model gratis (:free) dari openrouter.ai.',
+  },
+  kilo: {
+    label: 'Kilo Gateway',
+    url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+    model: 'kilo-auto/free',
+    requiresKey: false,
+    keyUrl: 'https://kilo.ai',
+    hint: 'Dapat digunakan dengan atau tanpa kunci API untuk model kilo-auto/free.',
+  },
 } as const;
 
 export interface KiloCodeConfig {
@@ -26,12 +64,13 @@ export interface ChatMessage {
   message: string;
   isKiloCode?: boolean;
   isError?: boolean;
+  providerLabel?: string;
 }
 
 export const DEFAULT_KILOCODE_CONFIG: KiloCodeConfig = {
   apiKey: '',
-  provider: 'kilo',
-  model: ASSISTANT_PROVIDERS.kilo.model,
+  provider: 'free',
+  model: ASSISTANT_PROVIDERS.free.model,
 };
 
 interface ProviderMessage {
@@ -41,53 +80,99 @@ interface ProviderMessage {
 
 function responseError(status: number): string {
   if (status === 401 || status === 403) return 'Kunci API ditolak. Periksa kunci dan penyedia di Pengaturan AI.';
-  if (status === 402) return 'Kuota atau saldo akun habis. Periksa akun penyedia AI.';
+  if (status === 402) return 'Kuota atau saldo akun habis. Periksa akun penyedia AI atau beralih ke mode Gratis.';
   if (status === 404) return 'Model tidak ditemukan. Periksa ID model di Pengaturan AI.';
-  if (status === 429) return 'Batas penggunaan tercapai. Tunggu sebentar lalu coba lagi.';
-  return `Penyedia AI gagal merespons (HTTP ${status}). Coba lagi atau periksa model.`;
+  if (status === 429) return 'Layanan AI sedang mencapai batas permintaan. Tunggu beberapa detik lalu coba lagi.';
+  return `Penyedia AI gagal merespons (HTTP ${status}). Coba lagi atau pilih penyedia lain di Pengaturan.`;
 }
 
-async function requestCompletion(config: KiloCodeConfig, messages: ProviderMessage[], maxTokens: number): Promise<string> {
-  const provider = ASSISTANT_PROVIDERS[config.provider];
-  const key = config.apiKey.trim();
-  if (!key) throw new Error('Masukkan kunci API terlebih dahulu.');
+function extractMessageText(data: any): string {
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content === 'string') return content.trim();
+  if (Array.isArray(content)) {
+    return content.map(part => (typeof part?.text === 'string' ? part.text : '')).join('').trim();
+  }
+  return '';
+}
 
-  const body = { model: config.model.trim() || provider.model, messages, max_tokens: maxTokens, stream: false };
-  const desktopRequire = (window as any).__electronRequire || (window as any).require;
-  let data;
-  if (desktopRequire) {
-    const result = await desktopRequire('electron').ipcRenderer.invoke('kilo-api-request', { url: provider.url, key, body });
-    if (!result.success) throw new Error(result.status ? responseError(result.status) : 'Koneksi ke penyedia AI gagal atau melewati batas waktu.');
-    data = result.data;
-  } else {
-    let response: Response;
-    try {
-      response = await fetch(config.provider === 'kilo' ? '/api/assistant' : provider.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(40000),
-        redirect: 'error',
-      });
-    } catch {
-      throw new Error('Koneksi ke penyedia AI gagal atau melewati batas waktu.');
-    }
-    if (!response.ok) throw new Error(responseError(response.status));
-    data = await response.json().catch(() => null);
+async function requestCompletion(
+  config: KiloCodeConfig,
+  messages: ProviderMessage[],
+  maxTokens: number,
+): Promise<{ text: string; providerLabel: string }> {
+  const providerInfo = ASSISTANT_PROVIDERS[config.provider] || ASSISTANT_PROVIDERS.free;
+  const key = config.apiKey.trim();
+
+  if (providerInfo.requiresKey && !key) {
+    throw new Error(`Masukkan kunci API untuk ${providerInfo.label}, atau pilih mode RoboLab Gratis (Otomatis).`);
   }
 
-  const content = data?.choices?.[0]?.message?.content;
-  const text = typeof content === 'string'
-    ? content.trim()
-    : Array.isArray(content)
-      ? content.map(part => typeof part?.text === 'string' ? part.text : '').join('').trim()
-      : '';
-  if (!text) throw new Error('Penyedia AI mengembalikan jawaban kosong. Coba lagi atau ganti model.');
-  return text;
+  const desktopRequire = (window as any).__electronRequire || (window as any).require;
+  if (desktopRequire) {
+    const ipc = desktopRequire('electron').ipcRenderer;
+    const targets = config.provider === 'free'
+      ? [
+          { url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free', key: '', label: 'RoboLab AI' },
+          { url: 'https://text.pollinations.ai/openai', model: 'openai', key: '', label: 'RoboLab AI' },
+        ]
+      : [
+          { url: providerInfo.url, model: config.model.trim() || providerInfo.model, key, label: providerInfo.label },
+        ];
+
+    let lastStatus = 0;
+    for (const target of targets) {
+      const result = await ipc.invoke('kilo-api-request', {
+        url: target.url,
+        key: target.key,
+        body: { model: target.model, messages, max_tokens: maxTokens, stream: false },
+      });
+      if (result?.success) {
+        const text = extractMessageText(result.data);
+        if (text) return { text, providerLabel: target.label };
+      } else if (result?.status) {
+        lastStatus = result.status;
+      }
+    }
+    throw new Error(lastStatus ? responseError(lastStatus) : 'Koneksi ke layanan AI gagal atau melewati batas waktu.');
+  }
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (key) headers.Authorization = `Bearer ${key}`;
+
+  let response: Response;
+  try {
+    response = await fetch('/api/assistant', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        provider: config.provider,
+        model: config.model.trim() || providerInfo.model,
+        messages,
+        max_tokens: maxTokens,
+      }),
+      signal: AbortSignal.timeout(42000),
+      redirect: 'error',
+    });
+  } catch {
+    throw new Error('Tidak dapat menghubungi layanan AI. Periksa koneksi internet Anda.');
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(data?.error || responseError(response.status));
+  }
+
+  const text = extractMessageText(data);
+  if (!text) {
+    throw new Error('Layanan AI mengembalikan jawaban kosong. Silakan coba lagi.');
+  }
+
+  const label = config.provider === 'free' ? 'RoboLab AI' : providerInfo.label;
+  return { text, providerLabel: label };
 }
 
 export async function testAssistantConnection(config: KiloCodeConfig): Promise<void> {
-  await requestCompletion(config, [{ role: 'user', content: 'Reply with OK.' }], 128);
+  await requestCompletion(config, [{ role: 'user', content: 'Reply with OK.' }], 64);
 }
 
 export async function processAiMessage(
@@ -95,30 +180,69 @@ export async function processAiMessage(
   history: ChatMessage[],
   config: KiloCodeConfig,
   context: KiloCodeContext,
-  includeProject = false,
-): Promise<{ text: string; isKiloCode: boolean }> {
-  if (!config.apiKey.trim()) {
-    return { text: generateOfflineAiResponse(userPrompt, context), isKiloCode: false };
-  }
-
+  includeProject = true,
+): Promise<{ text: string; isKiloCode: boolean; providerLabel?: string }> {
   const system: ProviderMessage = {
     role: 'system',
-    content: 'Kamu adalah Asisten RoboLab untuk siswa yang belajar coding, IoT, dan robotika. Jawab dalam bahasa pengguna, pakai bahasa sederhana, jelaskan langkah singkat dan alasan di baliknya. Jika membantu debugging, mulai dari penyebab dan cara memeriksanya. Saat diminta kode, gunakan Markdown berpagar dengan bahasa yang sesuai board. Tanyakan detail yang masih diperlukan. Jangan mengaku sudah menjalankan program atau menguji perangkat.',
+    content:
+      'Kamu adalah Asisten RoboLab Studio untuk pembelajaran dan pengembangan robotika, Arduino, ESP32/ESP8266, MicroPython, dan elektronika. ' +
+      'Jawab dalam bahasa yang dipakai pengguna dengan gaya jelas, profesional, ringkas, dan praktis. ' +
+      'Hindari emoji berlebihan dan kalimat basa-basi. ' +
+      'Saat membantu debugging, jelaskan akar masalah dan langkah perbaikan secara terstruktur. ' +
+      'Saat memberikan kode, gunakan blok kode Markdown berpagar (```cpp atau ```python) yang siap dijalankan untuk board target. ' +
+      'Jangan mengaku sudah menjalankan kode atau menguji perangkat fisik.',
   };
-  const messages: ProviderMessage[] = [system, ...history
-    .filter(message => !message.isError && (message.sender === 'user' || message.isKiloCode))
-    .slice(-12)
-    .map(message => ({
-      role: message.sender === 'user' ? 'user' as const : 'assistant' as const,
-      content: message.message.slice(0, 8000),
-    }))];
+
+  const messages: ProviderMessage[] = [
+    system,
+    ...history
+      .filter(message => !message.isError && (message.sender === 'user' || message.isKiloCode))
+      .slice(-10)
+      .map(message => ({
+        role: message.sender === 'user' ? ('user' as const) : ('assistant' as const),
+        content: message.message.slice(0, 6000),
+      })),
+  ];
+
+  const recentErrors = (context.terminalLogs || [])
+    .filter(l => l.type === 'error')
+    .slice(-4)
+    .map(l => l.text)
+    .join('\n')
+    .slice(0, 1200);
+
+  const projectSnippet = includeProject
+    ? [
+        `Board: ${context.board}`,
+        `Berkas aktif: ${context.activeFileName.slice(0, 255)}`,
+        `Komponen simulator: ${context.activeComponents.length ? context.activeComponents.join(', ').slice(0, 800) : 'Belum ada'}`,
+        `Jumlah kabel: ${context.wires?.length ?? 0}`,
+        recentErrors ? `Log error terakhir:\n${recentErrors}` : '',
+        context.activeCode?.trim() ? `Kode aktif:\n\`\`\`\n${context.activeCode.slice(0, 5500)}\n\`\`\`` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : '';
+
   messages.push({
     role: 'user',
-    content: includeProject
-      ? `${userPrompt}\n\nKonteks proyek saat ini:\nBoard: ${context.board}\nBerkas: ${context.activeFileName.slice(0, 255)}\nKomponen: ${context.activeComponents.join(', ').slice(0, 1000)}\nJumlah kabel: ${context.wires?.length ?? 0}\nKode aktif (maks. 6000 karakter):\n${context.activeCode.slice(0, 6000)}`
-      : userPrompt,
+    content: projectSnippet ? `${userPrompt}\n\n---\nKonteks proyek:\n${projectSnippet}` : userPrompt,
   });
-  return { text: await requestCompletion(config, messages, 2300), isKiloCode: true };
+
+  try {
+    const res = await requestCompletion(config, messages, 1800);
+    return { text: res.text, isKiloCode: true, providerLabel: res.providerLabel };
+  } catch (err) {
+    // If offline or free mode temporarily unreachable, fall back cleanly on offline guide only when navigator is offline
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return {
+        text: generateOfflineAiResponse(userPrompt, context),
+        isKiloCode: false,
+        providerLabel: 'Panduan Offline',
+      };
+    }
+    throw err;
+  }
 }
 
 export function generateOfflineAiResponse(
@@ -126,43 +250,35 @@ export function generateOfflineAiResponse(
   context: KiloCodeContext
 ): string {
   const promptLower = userPrompt.toLowerCase();
-  let response = '';
 
-  // 1. DATASHEET & COMPONENT INQUIRY
   const matchedDatasheet = findMatchingDatasheet(promptLower);
   if (matchedDatasheet) {
     return formatDatasheetResponse(matchedDatasheet);
   }
 
-  // 2. CODE ANALYSIS & EDIT REQUESTS
   if (promptLower.includes('analisis') || promptLower.includes('analisa') || promptLower.includes('perbaiki') || promptLower.includes('edit') || promptLower.includes('error') || promptLower.includes('optimasi')) {
-    response = analyzeAndFixCode(context);
-  }
-  // 3. CIRCUIT SIMULATOR ANALYSIS
-  else if (promptLower.includes('rangkaian') || promptLower.includes('simulator') || promptLower.includes('kabel') || promptLower.includes('pin') || promptLower.includes('wire')) {
-    response = analyzeCircuitState(context);
-  }
-  // 4. DATASHEET GENERAL REQUEST
-  else if (promptLower.includes('datasheet') || promptLower.includes('spesifikasi') || promptLower.includes('pinout')) {
-    response = `📖 **Panduan Datasheet Komponen RoboLab Studio**\n\n` +
-      `Anda dapat menanyakan detail komponen seperti **Arduino Uno, ESP32, ESP8266, micro:bit, DHT11, HC-SR04, LCD 16x2 I2C, Servo SG90, Motor DC, LED, Potensiometer, Push Button**.\n\n` +
-      `*Contoh:* *"Berapa tegangan kerja DHT11?"* atau *"Bagaimana pinout LCD 16x2 I2C?"*`;
-  }
-  // 5. GENERATE SAMPLE CODE FOR CONNECTED COMPONENTS
-  else if (promptLower.includes('buat') || promptLower.includes('kode') || promptLower.includes('contoh') || promptLower.includes('program')) {
-    response = generateSampleCodeForContext(context);
-  }
-  // DEFAULT HELPFUL RESPONSE
-  else {
-    response = `🤖 **Asisten Robolab AI** (Panduan Lokal)\n\n` +
-      `Saya dapat membantu Anda dalam beberapa hal:\n` +
-      `1. **🔍 Analisis & Edit Kode**: Ketik *"Analisis kode"* untuk mengecek kesalahan atau optimasi program.\n` +
-      `2. **🔌 Cek Simulator Rangkaian**: Ketik *"Analisis rangkaian"* untuk memeriksa komponen terpasang (${context.activeComponents.join(', ') || 'Belum ada'}).\n` +
-      `3. **📖 Datasheet Komponen**: Ketik *"Datasheet ESP32"* atau *"Pinout DHT11"* untuk rincian spesifikasi teknis.\n\n` +
-      `💡 *Tips:* Masukkan **API Key** Anda di Pengaturan Asisten AI (ikon ⚙️ di pojok kanan atas AI Chat) untuk mengaktifkan kemampuan AI penuh!`;
+    return analyzeAndFixCode(context);
   }
 
-  return response;
+  if (promptLower.includes('rangkaian') || promptLower.includes('simulator') || promptLower.includes('kabel') || promptLower.includes('pin') || promptLower.includes('wire')) {
+    return analyzeCircuitState(context);
+  }
+
+  if (promptLower.includes('datasheet') || promptLower.includes('spesifikasi') || promptLower.includes('pinout')) {
+    return `**Panduan Datasheet Komponen RoboLab Studio**\n\n` +
+      `Tanyakan detail komponen seperti **Arduino Uno, ESP32, ESP8266, micro:bit, DHT11, HC-SR04, LCD 16x2 I2C, Servo SG90, Motor DC, LED, Potensiometer, Push Button**.\n\n` +
+      `Contoh: *"Berapa tegangan kerja DHT11?"* atau *"Pinout LCD 16x2 I2C"*.`;
+  }
+
+  if (promptLower.includes('buat') || promptLower.includes('kode') || promptLower.includes('contoh') || promptLower.includes('program')) {
+    return generateSampleCodeForContext(context);
+  }
+
+  return `**Asisten RoboLab (Mode Offline)**\n\n` +
+    `Perangkat sedang offline. Anda tetap dapat menggunakan bantuan lokal berikut:\n` +
+    `1. **Analisis Kode**: Ketik *"Analisis kode"* untuk memeriksa struktur program aktif.\n` +
+    `2. **Periksa Rangkaian**: Ketik *"Analisis rangkaian"* untuk meninjau komponen terpasang (${context.activeComponents.join(', ') || 'belum ada'}).\n` +
+    `3. **Datasheet Komponen**: Ketik *"Datasheet ESP32"* atau *"Pinout DHT11"* untuk spesifikasi pin.`;
 }
 
 function findMatchingDatasheet(prompt: string): ComponentDatasheet | null {
@@ -182,32 +298,32 @@ function findMatchingDatasheet(prompt: string): ComponentDatasheet | null {
 }
 
 function formatDatasheetResponse(ds: ComponentDatasheet): string {
-  let out = `📖 **Datasheet: ${ds.name}**\n\n`;
+  let out = `**Datasheet: ${ds.name}**\n\n`;
   out += `* **Tegangan Kerja:** ${ds.operatingVoltage}\n`;
   out += `* **Arus Maksimum:** ${ds.maxCurrent}\n`;
   out += `* **Deskripsi:** ${ds.description}\n\n`;
 
-  out += `⚡ **Spesifikasi Utama:**\n`;
+  out += `**Spesifikasi Utama:**\n`;
   Object.entries(ds.specs).forEach(([k, v]) => {
     out += `* **${k}:** ${v}\n`;
   });
 
-  out += `\n📌 **Pinout & Fungsi Pin:**\n`;
+  out += `\n**Pinout & Fungsi Pin:**\n`;
   ds.pinout.forEach(p => {
     out += `* \`${p.name}\` (${p.type}): ${p.description}\n`;
   });
 
   if (ds.notes.length > 0) {
-    out += `\n⚠️ **Catatan Penting:**\n`;
+    out += `\n**Catatan Penting:**\n`;
     ds.notes.forEach(n => {
       out += `* ${n}\n`;
     });
   }
 
   if (ds.sampleCodeArduino) {
-    out += `\n💻 **Contoh Kode (Arduino C++):**\n\`\`\`cpp\n${ds.sampleCodeArduino}\n\`\`\``;
+    out += `\n**Contoh Kode (Arduino C++):**\n\`\`\`cpp\n${ds.sampleCodeArduino}\n\`\`\``;
   } else if (ds.sampleCodePython) {
-    out += `\n💻 **Contoh Kode (MicroPython):**\n\`\`\`python\n${ds.sampleCodePython}\n\`\`\``;
+    out += `\n**Contoh Kode (MicroPython):**\n\`\`\`python\n${ds.sampleCodePython}\n\`\`\``;
   }
 
   return out;
@@ -218,7 +334,7 @@ function analyzeAndFixCode(context: KiloCodeContext): string {
   const isPython = context.activeFileName.endsWith('.py');
   const board = context.board || 'Arduino Uno';
 
-  let issues: string[] = [];
+  const issues: string[] = [];
   let suggestedCode = code;
 
   if (isPython) {
@@ -227,7 +343,6 @@ function analyzeAndFixCode(context: KiloCodeContext): string {
       suggestedCode = `from microbit import *\n\n` + code;
     }
   } else {
-    // C++ Checks
     if (!code.includes('void setup()') && !code.includes('void setup ()')) {
       issues.push('Fungsi `void setup()` tidak ditemukan.');
     }
@@ -235,38 +350,37 @@ function analyzeAndFixCode(context: KiloCodeContext): string {
       issues.push('Fungsi `void loop()` tidak ditemukan.');
     }
     if (code.includes('Serial.print') && !code.includes('Serial.begin')) {
-      issues.push('Penggunaan `Serial.print` tanpa menginisialisasi `Serial.begin(...)` di setup().');
+      issues.push('Penggunaan `Serial.print` tanpa inisialisasi `Serial.begin(...)` di `setup()`.');
     }
     if (context.activeComponents.includes('DHT11') && !code.includes('DHT')) {
-      issues.push('Komponen DHT11 terpasang di simulator tetapi library `#include <DHT.h>` belum dipanggil.');
+      issues.push('Komponen DHT11 terpasang di simulator tetapi `#include <DHT.h>` belum dipanggil.');
     }
     if (context.activeComponents.includes('LCD16x2') && !code.includes('LiquidCrystal_I2C')) {
-      issues.push('Komponen LCD I2C terpasang tetapi library `#include <LiquidCrystal_I2C.h>` belum dikonfigurasi.');
+      issues.push('Komponen LCD I2C terpasang tetapi `#include <LiquidCrystal_I2C.h>` belum dikonfigurasi.');
     }
   }
 
-  let res = `🔍 **Analisis Kode Berkas (\`${context.activeFileName}\`)**\n\n`;
+  let res = `**Analisis Kode (\`${context.activeFileName}\`)**\n\n`;
   res += `* **Board Target:** ${board}\n`;
-  res += `* **Status Syntax:** ${issues.length === 0 ? '✅ Baik (Tidak ditemukan kesalahan struktur kritis)' : `⚠️ Ditemukan ${issues.length} potensi masalah`}\n\n`;
+  res += `* **Status:** ${issues.length === 0 ? 'Struktur dasar sudah lengkap.' : `Ditemukan ${issues.length} hal yang perlu diperiksa.`}\n\n`;
 
   if (issues.length > 0) {
-    res += `**Isu Yang Ditemukan:**\n`;
+    res += `**Temuan:**\n`;
     issues.forEach((iss, idx) => {
       res += `${idx + 1}. ${iss}\n`;
     });
-    res += `\n**Rekomendasi Kode Perbaikan:**\n`;
+    res += `\n**Saran Kode:**\n`;
   } else {
-    res += `Kode Anda tampak siap di-compile! Berikut adalah versi teroptimasi dengan penanganan komponen aktif:\n\n`;
+    res += `Kode tampak siap dikompilasi:\n\n`;
   }
 
-  // Generate improved code if empty or needed
   if (!code.trim()) {
     suggestedCode = generateTemplateForBoardAndComponents(board, context.activeComponents, isPython);
   }
 
   const lang = isPython ? 'python' : 'cpp';
   res += `\`\`\`${lang}\n${suggestedCode}\n\`\`\`\n\n`;
-  res += `👉 Klik tombol **"Terapkan ke Editor"** di atas blok kode untuk memperbarui file \`${context.activeFileName}\` secara otomatis!`;
+  res += `Klik **Terapkan** pada blok kode di atas untuk memasukkan kode ke \`${context.activeFileName}\`.`;
 
   return res;
 }
@@ -276,28 +390,28 @@ function analyzeCircuitState(context: KiloCodeContext): string {
   const wires = context.wires || [];
   const board = context.board || 'Arduino Uno';
 
-  let res = `🔌 **Laporan Diagnosa Rangkaian Simulator**\n\n`;
-  res += `* **Papan Pengendali:** ${board}\n`;
-  res += `* **Komponen Terpasang:** ${comps.length > 0 ? comps.map(c => `\`${c}\``).join(', ') : 'Belum ada (Kanvas Kosong)'}\n`;
-  res += `* **Jalur Kabel Terhubung:** ${wires.length} koneksi wire\n\n`;
+  let res = `**Ringkasan Rangkaian Simulator**\n\n`;
+  res += `* **Board:** ${board}\n`;
+  res += `* **Komponen Terpasang:** ${comps.length > 0 ? comps.map(c => `\`${c}\``).join(', ') : 'Belum ada'}\n`;
+  res += `* **Koneksi Kabel:** ${wires.length} jalur\n\n`;
 
   if (comps.length === 0) {
-    res += `💡 *Tips:* Klik ikon komponen di Simulator (seperti LED, DHT11, Servo, LCD 16x2) untuk menambahkan sensor ke rangkaian Anda.`;
+    res += `Tambahkan komponen dari panel Simulator (misalnya LED, DHT11, Servo, atau LCD 16x2) untuk mulai merakit rangkaian.`;
     return res;
   }
 
-  res += `**Analisis & Rekomendasi Pin Wiring:**\n`;
+  res += `**Panduan Koneksi Pin:**\n`;
   comps.forEach(c => {
     if (c.toLowerCase().includes('led')) {
-      res += `* **LED:** Anoda ke Digital Pin (misal Pin 2 / D2), Katoda ke GND via Resistor 220Ω.\n`;
+      res += `* **LED:** Anoda ke pin digital (misal D2), Katoda ke GND melalui resistor 220 ohm.\n`;
     } else if (c.toLowerCase().includes('dht')) {
-      res += `* **DHT11:** VCC ke 5V/3.3V, GND ke GND, Data Pin ke GPIO 4 (Arduino) atau GPIO 4 (ESP32).\n`;
+      res += `* **DHT11:** VCC ke 5V/3.3V, GND ke GND, Data ke GPIO 4.\n`;
     } else if (c.toLowerCase().includes('hcsr04') || c.toLowerCase().includes('ultrasonic')) {
       res += `* **HC-SR04:** VCC ke 5V, GND ke GND, Trig ke Pin 9, Echo ke Pin 10.\n`;
     } else if (c.toLowerCase().includes('lcd')) {
-      res += `* **LCD 16x2 I2C:** VCC ke 5V, GND ke GND, SDA ke ${board.includes('ESP32') ? 'GPIO 21' : 'Pin A4'}, SCL ke ${board.includes('ESP32') ? 'GPIO 22' : 'Pin A5'}.\n`;
+      res += `* **LCD 16x2 I2C:** VCC ke 5V, GND ke GND, SDA ke ${board.includes('ESP32') ? 'GPIO 21' : 'A4'}, SCL ke ${board.includes('ESP32') ? 'GPIO 22' : 'A5'}.\n`;
     } else if (c.toLowerCase().includes('servo')) {
-      res += `* **Servo SG90:** Merah (VCC 5V), Hitam/Cokelat (GND), Kuning/Oranye (PWM Signal Pin 9).\n`;
+      res += `* **Servo SG90:** Merah ke 5V, Hitam/Cokelat ke GND, Sinyal ke Pin 9 (PWM).\n`;
     }
   });
 
@@ -310,10 +424,10 @@ function generateSampleCodeForContext(context: KiloCodeContext): string {
   const code = generateTemplateForBoardAndComponents(board, context.activeComponents, isPython);
 
   const lang = isPython ? 'python' : 'cpp';
-  return `✨ **Rekomendasi Kode Terintegrasi Komponen**\n\n` +
-    `Kode berikut disesuaikan untuk **${board}** dan komponen terpasang (\`${context.activeComponents.join(', ') || 'Standard'}\`):\n\n` +
+  return `**Contoh Kode untuk ${board}**\n\n` +
+    `Disesuaikan dengan komponen terpasang (\`${context.activeComponents.join(', ') || 'Dasar'}\`):\n\n` +
     `\`\`\`${lang}\n${code}\n\`\`\`\n\n` +
-    `👉 Klik tombol **"Terapkan ke Editor"** untuk mengunggah kode ini ke \`${context.activeFileName}\`.`;
+    `Klik **Terapkan** untuk memuat kode ke \`${context.activeFileName}\`.`;
 }
 
 function generateTemplateForBoardAndComponents(_board: string, components: string[], isPython: boolean): string {
@@ -325,7 +439,7 @@ display.show(Image.HAPPY)
 
 while True:
     if button_a.is_pressed():
-        display.scroll("RoboLab AI")
+        display.scroll("RoboLab")
     sleep(100)`;
   }
 
@@ -338,12 +452,12 @@ while True:
   if (hasLCD) includes += `#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27, 16, 2);\n`;
   if (hasServo) includes += `#include <Servo.h>\nServo myServo;\n`;
 
-  let setupBody = `  Serial.begin(115200);\n  Serial.println("RoboLab Studio Ready!");\n`;
+  let setupBody = `  Serial.begin(115200);\n  Serial.println("RoboLab Studio Ready");\n`;
   if (hasDHT) setupBody += `  dht.begin();\n`;
-  if (hasLCD) setupBody += `  lcd.init();\n  lcd.backlight();\n  lcd.print("RoboLab AI");\n`;
+  if (hasLCD) setupBody += `  lcd.init();\n  lcd.backlight();\n  lcd.print("RoboLab");\n`;
   if (hasServo) setupBody += `  myServo.attach(9);\n`;
 
-  let loopBody = `  // Program utama\n  delay(1000);\n`;
+  let loopBody = `  delay(1000);\n`;
   if (hasDHT) loopBody += `  float t = dht.readTemperature();\n  Serial.print("Temp: "); Serial.println(t);\n`;
   if (hasServo) loopBody += `  myServo.write(90);\n`;
 

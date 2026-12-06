@@ -7,16 +7,51 @@ import { createRequire } from 'module'
 
 const require = createRequire(import.meta.url)
 
+function robolabAssistantMiddleware(req: any, res: any, next: any) {
+  const url = req.url || ''
+  if (!url.startsWith('/api/assistant')) return next()
+
+  res.setHeader('Cache-Control', 'no-store')
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204)
+    res.end()
+    return
+  }
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ error: 'Method not allowed' }))
+    return
+  }
+
+  let raw = ''
+  req.on('data', (chunk: Buffer | string) => { raw += chunk })
+  req.on('end', async () => {
+    try {
+      const parsed = raw ? JSON.parse(raw) : {}
+      const resolved = require.resolve('./server/assistant-handler.cjs')
+      delete require.cache[resolved]
+      const { handleAssistantRequest } = require('./server/assistant-handler.cjs')
+      const result = await handleAssistantRequest(parsed, req.headers.authorization || '')
+      res.writeHead(result.status, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify(result.json))
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ error: 'Invalid JSON request' }))
+    }
+  })
+}
+
 function robolabCompilerPlugin() {
   return {
     name: 'robolab-cloud-compiler',
     configureServer(server: any) {
+      server.middlewares.use(robolabAssistantMiddleware)
       try {
         const resolved = require.resolve('./server/compile-server.cjs')
         delete require.cache[resolved]
         const compilerServer = require('./server/compile-server.cjs')
         server.middlewares.use((req: any, res: any, next: any) => {
-          if (!req.url || !req.url.startsWith('/api/')) {
+          if (!req.url || !req.url.startsWith('/api/') || req.url.startsWith('/api/assistant')) {
             return next()
           }
           const freshResolved = require.resolve('./server/compile-server.cjs')
@@ -32,11 +67,15 @@ function robolabCompilerPlugin() {
       }
     },
     configurePreviewServer(server: any) {
+      server.middlewares.use(robolabAssistantMiddleware)
       try {
         const resolved = require.resolve('./server/compile-server.cjs')
         delete require.cache[resolved]
         const compilerServer = require('./server/compile-server.cjs')
-        server.middlewares.use(compilerServer.createApiMiddleware())
+        server.middlewares.use((req: any, res: any, next: any) => {
+          if (req.url && req.url.startsWith('/api/assistant')) return next()
+          return compilerServer.createApiMiddleware()(req, res, next)
+        })
         compilerServer.startCompileServer(3001)
       } catch (err) {
         console.warn('[RoboLab Compiler Plugin] Failed to initialize in preview:', err)
@@ -71,14 +110,6 @@ function verifyProductionAssets(): Plugin {
   }
 }
 
-const assistantProxy = {
-  '/api/assistant': {
-    target: 'https://ai-gateway.kilo.ai',
-    changeOrigin: true,
-    rewrite: () => '/api/v1/chat/completions',
-  },
-}
-
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -95,9 +126,8 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: assistantProxy,
   },
-  preview: { proxy: assistantProxy },
+  preview: {},
   build: {
     minify: true,
     sourcemap: false,

@@ -9421,7 +9421,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     window.dispatchEvent(new Event('resize'));
   }, [visibleTerminalHeight, isTerminalCollapsed]);
 
-  const handleSendChat = async (customPrompt?: string, includeProject = false) => {
+  const handleSendChat = async (customPrompt?: string, includeProject = true) => {
     // ── Trial Gate: block AI if trial expired ──
     if (trialStatus.isExpired) {
       setPaywallFeature('AI');
@@ -9448,7 +9448,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       };
 
       const res = await processAiMessage(text, aiChat, kiloConfig, context, includeProject);
-      setAiChat(prev => [...prev, { sender: 'ai', message: res.text, isKiloCode: res.isKiloCode }]);
+      setAiChat(prev => [...prev, { sender: 'ai', message: res.text, isKiloCode: res.isKiloCode, providerLabel: res.providerLabel }]);
     } catch (err: any) {
       setAiChat(prev => [...prev, { sender: 'ai', message: err instanceof Error ? err.message : 'Pesan gagal diproses.', isError: true }]);
     } finally {
