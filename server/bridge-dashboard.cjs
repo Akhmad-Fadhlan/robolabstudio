@@ -14,6 +14,7 @@ function renderBridgeDashboardHtml(port, version) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RoboLab Compiler Bridge — Port ${safePort}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect x='12' y='12' width='232' height='232' rx='56' fill='%230D1E40'/%3E%3Cpath fill='%232575FC' fill-rule='evenodd' d='M70 72L92 50h58c40 0 66 24 66 58s-26 56-66 56h-46v42c0 8-6 14-14 14h-6c-8 0-14-6-14-14V72zm34 32v52h44c19 0 32-10 32-26s-13-26-32-26h-44z'/%3E%3Ccircle cx='144' cy='106' r='13' fill='%23F5B21B'/%3E%3Cpath fill='%23F5B21B' d='M140 174h40l42 38c4 4 1 8-5 8h-35l-44-40c-3-3-1-6 2-6z'/%3E%3C/svg%3E" />
   <style>
     :root {
       color-scheme: light dark;
@@ -112,14 +113,22 @@ function renderBridgeDashboardHtml(port, version) {
       min-width: 0;
     }
     .brand-mark {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      background: var(--text);
-      color: var(--surface);
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
       display: grid;
       place-items: center;
       flex-shrink: 0;
+    }
+    .brand-badge-rect {
+      fill: url(#db-bg-light);
+      stroke: url(#db-rim-light);
+      stroke-width: 5;
+    }
+    html[data-theme="dark"] .brand-badge-rect {
+      fill: url(#db-bg-dark);
+      stroke: url(#db-rim-dark);
+      stroke-width: 4;
     }
     .brand-text {
       display: flex;
@@ -553,10 +562,22 @@ function renderBridgeDashboardHtml(port, version) {
     <div class="topbar-inner">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="4" y="4" width="16" height="16" rx="2"/>
-            <rect x="9" y="9" width="6" height="6"/>
-            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+          <svg width="36" height="36" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="db-bg-light" x1="16" y1="16" x2="240" y2="240" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#EAF2FF"/></linearGradient>
+              <linearGradient id="db-rim-light" x1="16" y1="16" x2="240" y2="240" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#BFDBFE"/><stop offset="55%" stop-color="#CBD5E1"/><stop offset="100%" stop-color="#FCD34D"/></linearGradient>
+              <linearGradient id="db-bg-dark" x1="16" y1="16" x2="240" y2="240" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#11264F"/><stop offset="100%" stop-color="#071124"/></linearGradient>
+              <linearGradient id="db-rim-dark" x1="16" y1="16" x2="240" y2="240" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#3B8BFF" stop-opacity="0.48"/><stop offset="100%" stop-color="#F5B21B" stop-opacity="0.48"/></linearGradient>
+              <linearGradient id="db-b" x1="60" y1="42" x2="196" y2="212" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2563EB"/><stop offset="52%" stop-color="#1452C4"/><stop offset="100%" stop-color="#09327D"/></linearGradient>
+              <linearGradient id="db-g" x1="120" y1="74" x2="214" y2="214" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FCD34D"/><stop offset="50%" stop-color="#F5A918"/><stop offset="100%" stop-color="#D47B06"/></linearGradient>
+            </defs>
+            <rect class="brand-badge-rect" x="12" y="12" width="232" height="232" rx="56"/>
+            <g transform="translate(8, 6) scale(0.94)">
+              <path fill="url(#db-b)" fill-rule="evenodd" clip-rule="evenodd" d="M64 68 L88 44 L148 44 C190 44 218 70 218 106 C218 142 190 166 148 166 L100 166 L100 210 C100 218 94 224 86 224 L78 224 C70 224 64 218 64 210 Z M100 78 L146 78 C166 78 180 89 180 106 C180 123 166 133 146 133 L100 133 Z"/>
+              <circle cx="144" cy="106" r="14" fill="url(#db-g)"/>
+              <path fill="url(#db-g)" d="M140 176 L182 176 L226 216 C230 220 227 224 221 224 L184 224 L138 182 C135 179 137 176 140 176 Z"/>
+              <rect x="64" y="230" width="36" height="6" rx="3" fill="url(#db-g)" opacity="0.92"/>
+            </g>
           </svg>
         </div>
         <div class="brand-text">

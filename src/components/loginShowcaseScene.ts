@@ -68,12 +68,12 @@ export function mountLoginShowcase(host: HTMLElement, onReadyChange: (ready: boo
   shell(head, .083, .29, .08, .03, graphite).position.set(.56, .66, -.03);
   shell(head, .20, .12, .18, .065, indicator).position.set(.56, .83, -.03);
 
-  const base = new T.Mesh(new T.CylinderGeometry(1.44, 1.52, .11, 48), graphite);
-  base.position.set(2.83, -.08, .05);
+  const base = new T.Mesh(new T.CylinderGeometry(1.24, 1.32, .11, 48), graphite);
+  base.position.set(3.25, -.05, .05);
   rig.add(base);
-  const ring = new T.Mesh(new T.TorusGeometry(1.34, .016, 6, 72), optic);
+  const ring = new T.Mesh(new T.TorusGeometry(1.16, .016, 6, 72), optic);
   ring.rotation.x = -Math.PI / 2;
-  ring.position.set(2.83, -.018, .05);
+  ring.position.set(3.25, .01, .05);
   rig.add(ring);
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -88,36 +88,79 @@ export function mountLoginShowcase(host: HTMLElement, onReadyChange: (ready: boo
   let pointerX = 0;
   let pointerY = 0;
   let enteredAt = -Infinity;
-  let consoleRestingY = 1.57;
+  let consoleRestingY = 1.48;
+  let isStackedLayout = false;
 
   const render = (now: number) => {
     if (disposed || lost) return;
     const animated = !motion.matches && !paused;
     const elapsed = Math.max(0, now - enteredAt);
     const entrance = animated ? (1 - Math.min(1, elapsed / 520)) ** 3 : 0;
-    rig.rotation.set(animated ? pointerY * .035 : 0, animated ? pointerX * .11 : 0, 0);
-    console.position.y = consoleRestingY + (animated ? .06 * Math.sin(now / 1800) : 0) - entrance * .20;
-    head.rotation.y = animated ? -.22 + pointerX * .24 + .14 * Math.sin(now / 2100) : -.22;
-    head.rotation.z = animated ? .035 * Math.sin(now / 1300) : 0;
+    rig.rotation.set(animated ? pointerY * .028 : 0, animated ? pointerX * .08 : 0, 0);
+    console.position.y = consoleRestingY + (animated ? .045 * Math.sin(now / 1800) : 0) - entrance * .16;
+    const baseHeadY = isStackedLayout ? 0 : -.20;
+    head.rotation.y = animated ? baseHeadY + pointerX * .22 + .12 * Math.sin(now / 2100) : baseHeadY;
+    head.rotation.z = animated ? .03 * Math.sin(now / 1300) : 0;
     renderer.render(scene, camera);
   };
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = host;
     if (!width || !height || lost) return;
     camera.aspect = width / height;
-    const compact = camera.aspect < 1.52;
-    // On tall stages the robot rises behind the monitor, keeping the scene
-    // centred and visible without shrinking both objects to fit a wide row.
-    consoleRestingY = compact ? 1.23 : 1.57;
-    console.position.x = compact ? -.42 : -1.05;
-    robot.position.set(compact ? 1.75 : 2.85, compact ? 2.04 : 1.0, compact ? -.48 : -.02);
-    base.position.set(robot.position.x, robot.position.y - 1.08, robot.position.z);
-    ring.position.set(robot.position.x, base.position.y + .062, robot.position.z);
-    const centerY = compact ? 2.04 : 1.53;
-    const distance = Math.max(compact ? 5.25 : 5.45, (compact ? 7.8 : 9.6) / camera.aspect)
-      / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
-    camera.position.set(0, centerY + .29 + distance * .12, distance);
-    camera.lookAt(0, centerY, 0);
+    const stacked = camera.aspect < 1.22 || width < 480;
+    isStackedLayout = stacked;
+
+    const tanHalfFov = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+
+    if (stacked) {
+      // Portrait / mobile stage: place the monitor cleanly above the robot with clear breathing space.
+      consoleRestingY = 2.75;
+      console.scale.setScalar(1);
+      console.position.set(0, consoleRestingY, 0);
+      console.rotation.set(-.03, 0, 0);
+
+      const rScale = .76;
+      robot.scale.setScalar(rScale);
+      robot.position.set(0, -.58, 0);
+      robot.rotation.set(0, 0, 0);
+
+      base.scale.setScalar(rScale);
+      ring.scale.setScalar(rScale);
+      base.position.set(0, robot.position.y - 1.08 * rScale, 0);
+      ring.position.set(0, base.position.y + .055, 0);
+
+      const centerY = 1.42;
+      const distH = (6.3 / 2) / tanHalfFov;
+      const distW = (6.6 / 2) / (tanHalfFov * camera.aspect);
+      const distance = Math.max(distH, distW);
+      camera.position.set(0, centerY + .18 + distance * .05, distance);
+      camera.lookAt(0, centerY, 0);
+    } else {
+      // Landscape / desktop stage: keep monitor and robot cleanly side-by-side with zero overlap.
+      consoleRestingY = 1.48;
+      console.scale.setScalar(1);
+      console.position.set(-1.35, consoleRestingY, .12);
+      console.rotation.set(-.045, .12, 0);
+
+      const rScale = .95;
+      robot.scale.setScalar(rScale);
+      robot.position.set(3.25, .98, .05);
+      robot.rotation.set(0, -.16, 0);
+
+      base.scale.setScalar(rScale);
+      ring.scale.setScalar(rScale);
+      base.position.set(robot.position.x, robot.position.y - 1.08 * rScale, robot.position.z);
+      ring.position.set(robot.position.x, base.position.y + .06, robot.position.z);
+
+      const centerX = .12;
+      const centerY = 1.50;
+      const distH = (4.15 / 2) / tanHalfFov;
+      const distW = (9.65 / 2) / (tanHalfFov * camera.aspect);
+      const distance = Math.max(distH, distW);
+      camera.position.set(centerX, centerY + .22 + distance * .06, distance);
+      camera.lookAt(centerX, centerY, 0);
+    }
+
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     render(performance.now());
@@ -163,7 +206,7 @@ export function mountLoginShowcase(host: HTMLElement, onReadyChange: (ready: boo
   return {
     async show(url: string) {
       const id = ++request;
-      onReadyChange(false);
+      if (!ready) onReadyChange(false);
       try {
         let texture = textures.get(url);
         if (!texture) {

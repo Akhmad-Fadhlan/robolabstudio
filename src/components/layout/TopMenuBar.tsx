@@ -1,5 +1,5 @@
 import { isPythonSourceFile } from '../../utils/sourceFileTypes';
-import robolabMark from '../../assets/robolab-logo-only.png';
+import { RoboLabMark } from '../icons/RoboLabLogo';
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { 
@@ -159,11 +159,15 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         {/* Left: Branding + Main Action Buttons */}
         <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-shrink-0">
           {/* Logo & Title */}
-          <div className="flex items-center gap-1.5 mr-0.5 flex-shrink-0">
-            <img src={robolabMark} className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9" alt="" />
-            <div>
-              <h1 className="text-xs sm:text-sm font-bold tracking-tight whitespace-nowrap" style={{ fontFamily: 'Outfit, Inter, sans-serif' }}>
-                RoboLab Studio
+          <div className="flex items-center gap-2 mr-0.5 flex-shrink-0">
+            <RoboLabMark badge theme={isDark ? 'dark' : 'light'} className="h-8 w-8 shrink-0 sm:h-9 sm:w-9 drop-shadow-xs" />
+            <div className="leading-none">
+              <h1
+                className="text-xs sm:text-sm font-extrabold tracking-tight whitespace-nowrap flex items-baseline gap-1"
+                style={{ fontFamily: 'Outfit, Inter, sans-serif' }}
+              >
+                <span className={isDark ? 'text-slate-100' : 'text-[#0B2E70]'}>RoboLab</span>
+                <span className={isDark ? 'text-amber-400 font-semibold' : 'text-[#D98B0A] font-semibold'}>Studio</span>
               </h1>
             </div>
           </div>

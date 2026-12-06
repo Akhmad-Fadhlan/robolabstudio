@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Home, BookOpen, Monitor, FolderOpen, PlayCircle, Settings, HelpCircle } from 'lucide-react';
 import type { LangCode } from '../../i18n';
 import { t } from '../../i18n';
-import robolabMark from '../../assets/robolab-logo-only.png';
+import { RoboLabMark } from '../icons/RoboLabLogo';
 
 interface SidebarProps {
   currentTab: string;
@@ -36,18 +36,18 @@ function SidebarThreeEmblem({
       className="relative w-11 h-11 2xl:w-12 2xl:h-12 rounded-2xl flex items-center justify-center overflow-hidden transition-transform duration-200 hover:scale-105 cursor-pointer"
       style={{
         background: isDark
-          ? 'linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98))'
-          : 'linear-gradient(145deg, #ffffff, #f0f9ff)',
+          ? 'linear-gradient(145deg, #11264f, #071124)'
+          : 'linear-gradient(145deg, #ffffff, #eaf2ff)',
         border: isDark
-          ? '1px solid rgba(var(--accent-rgb), 0.35)'
-          : '1px solid rgba(var(--accent-rgb), 0.28)',
+          ? '1px solid rgba(245, 178, 27, 0.32)'
+          : '1px solid rgba(147, 197, 253, 0.75)',
         boxShadow: isDark
-          ? '0 4px 12px -2px rgba(0, 0, 0, 0.45)'
-          : '0 4px 12px -2px rgba(var(--accent-rgb), 0.16)',
+          ? '0 6px 14px -3px rgba(0, 0, 0, 0.55)'
+          : '0 4px 12px -2px rgba(15, 46, 112, 0.12)',
       }}
       title="RoboLab Studio"
     >
-      <img src={robolabMark} alt="RoboLab Studio" className="w-7 h-7 object-contain" />
+      <RoboLabMark theme={isDark ? 'dark' : 'light'} className="w-7 h-7 2xl:w-8 2xl:h-8" />
     </div>
   );
 }

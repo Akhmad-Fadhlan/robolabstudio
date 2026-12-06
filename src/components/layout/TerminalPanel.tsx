@@ -697,7 +697,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                 {/* Main specs */}
                 <div>
                   <h4 className={`font-bold text-[11px] uppercase tracking-widest mb-2.5 flex items-center gap-2 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                    ⚡ Spesifikasi Utama
+                    Spesifikasi Utama
                   </h4>
                   <div className={`rounded-xl border overflow-hidden ${isLight ? 'border-slate-200' : 'border-slate-800/60'}`}>
                     {Object.entries(selectedDatasheet.specs).map(([k, v], idx) => (

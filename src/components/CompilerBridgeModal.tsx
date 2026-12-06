@@ -7,11 +7,11 @@ import {
   Download,
   FolderArchive,
   RefreshCw,
-  Cpu,
   ExternalLink,
   ChevronDown,
 } from 'lucide-react';
 import { getLocalBridgePort } from '../services/webSerialService';
+import { RoboLabMark } from './icons/RoboLabLogo';
 
 export interface CompilerBridgeModalProps {
   isOpen: boolean;
@@ -181,15 +181,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 ${
-                isLight
-                  ? 'bg-zinc-900 border-zinc-900 text-white'
-                  : 'bg-zinc-100 border-zinc-100 text-zinc-950'
-              }`}
-            >
-              <Cpu className="w-4 h-4" />
-            </div>
+            <RoboLabMark badge theme={isLight ? 'light' : 'dark'} className="w-9 h-9 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3

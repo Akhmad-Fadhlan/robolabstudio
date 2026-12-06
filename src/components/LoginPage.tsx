@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Blocks, BookOpen, FolderOpen, LoaderCircle, Pause, Play, Terminal, Zap } from 'lucide-react';
-import robolabLogo from '../assets/robolab-logo-only.png';
+import { RoboLabMark } from './icons/RoboLabLogo';
 import circuitImage from '../assets/showcase-circuit.png';
 import blocksImage from '../assets/showcase-blocks.png';
 import projectsImage from '../assets/showcase-projects.webp';
@@ -105,8 +105,11 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
       <div className="rl-login__layout">
         <section className="rl-login__auth" aria-labelledby="rl-login-title">
           <header className="rl-login__brand">
-            <img src={robolabLogo} alt="" width="48" height="48" />
-            <div><strong>RoboLab Studio</strong><span>PyMasterclass Indonesia</span></div>
+            <RoboLabMark badge theme="light" className="rl-login__brand-mark" />
+            <div>
+              <strong>RoboLab <span className="rl-login__brand-studio">Studio</span></strong>
+              <span className="rl-login__brand-sub">PyMasterclass Indonesia</span>
+            </div>
           </header>
 
           <div className="rl-login__content">

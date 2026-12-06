@@ -28,6 +28,7 @@ import { CompilerBridgeModal } from './components/CompilerBridgeModal';
 import { PythonLogo } from './components/icons/PythonLogo';
 import { ArduinoLogo } from './components/icons/ArduinoLogo';
 import { MicroPythonLogo } from './components/icons/MicroPythonLogo';
+import { RoboLabMark, RoboLabStackedLogo } from './components/icons/RoboLabLogo';
 import { BlockFieldGuide } from './components/learning/BlockFieldGuide';
 import { ProjectWorkshop } from './components/learning/ProjectWorkshop';
 import { LessonWiring } from './components/learning/LessonWiring';
@@ -8988,14 +8989,14 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             setTerminalLogs(prev => [
               ...prev,
               {
-                text: '💡 [Tips] Ingin kompilasi instan 100% native untuk Blynk & ESP? Pasang RoboLab Compiler Bridge (Windows, macOS, Linux) via tombol "⚡ Compiler Bridge" di toolbar atas.',
+                text: 'Info: Untuk kompilasi dan unggah langsung ke board (termasuk Blynk dan ESP), pasang RoboLab Compiler Bridge melalui tombol "Compiler Bridge" di bilah atas.',
                 type: 'info'
               }
             ]);
             setInteractiveTerminalLogs(prev => [
               ...prev,
               {
-                text: '💡 [Tips] Ingin kompilasi instan 100% native untuk Blynk & ESP? Pasang RoboLab Compiler Bridge (Windows, macOS, Linux) via tombol "⚡ Compiler Bridge" di toolbar atas.',
+                text: 'Info: Untuk kompilasi dan unggah langsung ke board (termasuk Blynk dan ESP), pasang RoboLab Compiler Bridge melalui tombol "Compiler Bridge" di bilah atas.',
                 type: 'output'
               }
             ]);
@@ -9483,7 +9484,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     }
     setInteractiveTerminalLogs(prev => [
       ...prev,
-      { text: `✨ [Asisten Robolab AI] Kode berhasil diterapkan ke berkas '${activeFile}'`, type: 'success' }
+      { text: `[Asisten RoboLab] Kode berhasil diterapkan ke berkas '${activeFile}'`, type: 'success' }
     ]);
   };
 
@@ -9907,8 +9908,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             
             <div className={`max-w-md w-full mx-4 p-6 rounded-2xl border shadow-2xl flex flex-col items-center text-center gap-4 relative overflow-hidden ${themeMode === 'light' ? 'bg-white border-slate-200 text-slate-800' : 'bg-[#0f111a] border-white/10 text-white'}`}>
               
-              <div className={`w-16 h-16 rounded-2xl flex items-center justify-center overflow-hidden shadow-lg border ${themeMode === 'light' ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'}`}>
-                <img src="./icon-only.png" className="w-11 h-11 object-contain animate-bounce" alt="RoboLab Logo" />
+              <div className="w-16 h-16 flex items-center justify-center">
+                <RoboLabMark badge theme={themeMode === 'light' ? 'light' : 'dark'} className="w-16 h-16 drop-shadow-md animate-pulse" />
               </div>
               
               <div className="space-y-1">
@@ -9967,45 +9968,26 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             className="absolute inset-0 flex flex-col items-center justify-center bg-[#07080d] z-[9999]"
             style={{ pointerEvents: 'all' }}
           >
-            {/* Ambient loading glow background */}
-            <div className="absolute w-[400px] h-[400px] rounded-full blur-[100px] bg-blue-500/10 -z-10" />
-            
-            {/* Swirling transparent logo with rotation and pulse */}
+            {/* Ambient sapphire & gold loading glow */}
+            <div className="absolute w-[380px] h-[380px] rounded-full blur-[110px] bg-blue-600/15 -z-10" />
+
+            {/* Stacked RoboLab Studio Spark-R Emblem + Typography */}
             <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ 
-                scale: [0.95, 1.05, 0.95],
-                opacity: 1,
-                rotate: 360
-              }}
-              transition={{ 
-                scale: { repeat: Infinity, duration: 2, ease: "easeInOut" },
-                rotate: { duration: 1.5, ease: "easeOut" },
-                opacity: { duration: 0.5 }
-              }}
-              className="w-24 h-24 mb-6 flex items-center justify-center"
+              initial={{ scale: 0.92, opacity: 0, y: 8 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: 'easeOut' }}
+              className="flex flex-col items-center"
             >
-              <img src="./icon-only.png" className="w-20 h-20 object-contain" alt="RoboLab Logo" />
+              <RoboLabStackedLogo theme="dark" className="w-48 h-auto drop-shadow-[0_12px_32px_rgba(21,90,208,0.28)]" />
             </motion.div>
-            
-            {/* Brand Title */}
-            <motion.h1
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3, duration: 0.5 }}
-              className="text-xl font-bold tracking-widest text-white font-display"
-              style={{ fontFamily: 'Outfit, Inter, sans-serif' }}
-            >
-              ROBOLAB STUDIO
-            </motion.h1>
-            
+
             {/* Progress line */}
-            <div className="w-40 h-[2px] bg-white/5 rounded-full overflow-hidden mt-4 relative">
-              <motion.div 
+            <div className="w-44 h-[2px] bg-white/10 rounded-full overflow-hidden mt-5 relative">
+              <motion.div
                 initial={{ left: '-100%' }}
                 animate={{ left: '100%' }}
-                transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
-                className="absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-blue-500 to-transparent"
+                transition={{ repeat: Infinity, duration: 1.25, ease: 'easeInOut' }}
+                className="absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-amber-400 to-blue-500"
               />
             </div>
           </motion.div>
@@ -11805,7 +11787,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       className="bg-transparent outline-none cursor-pointer text-xs font-bold max-w-[170px] truncate"
                     >
                       <option value="" className={themeMode === 'light' ? 'bg-white text-slate-500' : 'bg-slate-900 text-slate-400'}>
-                        ⚡ Template Rangkaian...
+                        Pilih Template Rangkaian...
                       </option>
                       <optgroup label="Template Proyek & IoT" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>
                         {BASE_PROJECTS_LIST.map((p) => (
@@ -13550,9 +13532,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
               }}
             >
               {[
-                { id: 'quickstart', label: '🚀 Panduan Cepat' },
-                { id: 'shortcuts', label: '⌨️ Pintasan Keyboard' },
-                { id: 'about', label: '✨ Tentang Aplikasi' }
+                { id: 'quickstart', label: 'Panduan Cepat' },
+                { id: 'shortcuts', label: 'Pintasan Keyboard' },
+                { id: 'about', label: 'Tentang Aplikasi' }
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -13699,35 +13681,29 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
               {helpTab === 'about' && (
                 <div className="space-y-4 flex flex-col items-center text-center py-2">
-                  <div
-                    className={`w-16 h-16 rounded-2xl flex items-center justify-center overflow-hidden shadow-lg border ${
-                      themeMode === 'light' ? 'bg-white border-slate-200' : 'bg-[#121728] border-white/10'
-                    }`}
-                  >
-                    <img src="./icon-only.png" className="w-11 h-11 object-contain" alt="RoboLab Logo" />
-                  </div>
+                  <RoboLabStackedLogo
+                    theme={themeMode === 'light' ? 'light' : 'dark'}
+                    className="w-36 h-auto"
+                  />
                   <div>
-                    <h4 className={`text-base font-extrabold tracking-tight ${themeMode === 'light' ? 'text-slate-900' : 'text-white'}`}>
-                      RoboLab Studio
-                    </h4>
-                    <p className="text-[11px] font-extrabold font-mono mt-0.5" style={{ color: 'var(--accent-primary)' }}>
-                      Versi 1.0.0 (Production Build)
+                    <p className="text-[11px] font-bold font-mono" style={{ color: 'var(--accent-primary)' }}>
+                      Versi 1.0.0
                     </p>
                   </div>
                   <p className={`text-xs max-w-md leading-relaxed ${themeMode === 'light' ? 'text-slate-600' : 'text-slate-300'}`}>
-                    RoboLab Studio adalah platform pembelajaran dan pengembangan robotika terintegrasi yang menggabungkan Visual Blockly Coding, Monaco Code Editor Auto-Sync, Simulator Rangkaian PCB &amp; Arena Robot 3D, serta Native Compiler Bridge dalam satu ekosistem modern.
+                    RoboLab Studio adalah ruang kerja pembelajaran dan pengembangan robotika yang memadukan pemrograman blok, editor kode C++ &amp; Python, simulator rangkaian dan arena 3D, serta compiler lokal untuk unggah langsung ke board.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-                    {['Blockly & Monaco Auto-Sync', 'Arena Robot 3D • PID 1-5', 'Auto-Route PCB', 'Native USB Compiler'].map((feat) => (
+                    {['Blockly & Editor Kode', 'Simulator Rangkaian & PCB', 'Arena Robot 3D', 'Compiler USB Lokal'].map((feat) => (
                       <span
                         key={feat}
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border ${
                           themeMode === 'light'
                             ? 'bg-slate-100 border-slate-200 text-slate-700'
                             : 'bg-white/5 border-white/10 text-slate-300'
                         }`}
                       >
-                        ✦ {feat}
+                        {feat}
                       </span>
                     ))}
                   </div>
@@ -13797,14 +13773,12 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             </div>
 
             {/* App Info */}
-            <div className="flex flex-col items-center text-center gap-3">
-              <div className={`w-16 h-16 rounded-2xl flex items-center justify-center overflow-hidden shadow-xl border ${themeMode === 'light' ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'}`}>
-                <img src="./icon-only.png" className="w-11 h-11 object-contain" alt="RoboLab Logo" />
-              </div>
-              <div>
-                <h4 className={`text-base font-bold tracking-tight ${themeMode === 'light' ? 'text-slate-900' : 'text-white'}`}>RoboLab Studio</h4>
-                <p className="text-xs font-bold font-mono mt-0.5" style={{ color: 'var(--accent-primary)' }}>v{appVersion}</p>
-              </div>
+            <div className="flex flex-col items-center text-center gap-2.5">
+              <RoboLabStackedLogo
+                theme={themeMode === 'light' ? 'light' : 'dark'}
+                className="w-36 h-auto"
+              />
+              <p className="text-xs font-bold font-mono" style={{ color: 'var(--accent-primary)' }}>v{appVersion}</p>
               <p className={`text-xs leading-relaxed max-w-xs ${themeMode === 'light' ? 'text-slate-600' : 'text-slate-300'}`}>
                 IDE Terpadu Robotika &amp; IoT dengan Visual Block Coding (Blockly), Code Editor (C++/MicroPython), Simulator 3D Interaktif &amp; Serial Monitor.
               </p>
@@ -13932,9 +13906,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           >
             <div className={`flex justify-between items-center pb-3 border-b ${themeMode === 'light' ? 'border-zinc-200' : 'border-zinc-800'}`}>
               <div className="flex items-center gap-2.5">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${themeMode === 'light' ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-900'}`}>
-                  <Cpu className="w-4 h-4" />
-                </div>
+                <RoboLabMark badge theme={themeMode === 'light' ? 'light' : 'dark'} className="w-8 h-8 shrink-0" />
                 <h3 className={`text-sm font-semibold ${themeMode === 'light' ? 'text-zinc-900' : 'text-zinc-50'}`}>
                   Compiler Lokal Belum Aktif
                 </h3>

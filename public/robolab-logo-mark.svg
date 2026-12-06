@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <title>RoboLab Studio — Spark-R Mark</title>
+  <defs>
+    <linearGradient id="rm-blue" x1="48" y1="30" x2="204" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B8BFF"/>
+      <stop offset="52%" stop-color="#155AD0"/>
+      <stop offset="100%" stop-color="#093482"/>
+    </linearGradient>
+    <linearGradient id="rm-gold" x1="116" y1="68" x2="224" y2="224" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE680"/>
+      <stop offset="50%" stop-color="#F5B21B"/>
+      <stop offset="100%" stop-color="#D47E06"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(-8, -4) scale(1.03)">
+    <path
+      fill="url(#rm-blue)"
+      fill-rule="evenodd"
+      clip-rule="evenodd"
+      d="M54 62 L78 38 L142 38 C186 38 214 64 214 102 C214 140 186 164 142 164 L92 164 L92 212 C92 220 86 226 78 226 L68 226 C60 226 54 220 54 212 Z
+         M92 73 L140 73 C161 73 175 84 175 102 C175 120 161 130 140 130 L92 130 Z"
+    />
+    <circle cx="138" cy="102" r="14.5" fill="url(#rm-gold)"/>
+    <path
+      fill="url(#rm-gold)"
+      d="M134 175 L178 175 L224 218 C228 222 225 226 219 226 L180 226 L132 181 C129 178 131 175 134 175 Z"
+    />
+    <rect x="54" y="233" width="38" height="6.5" rx="3.25" fill="url(#rm-gold)" opacity="0.9"/>
+  </g>
+</svg>

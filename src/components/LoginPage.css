@@ -23,19 +23,27 @@
 .rl-login__brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 13px;
 }
-.rl-login__brand img {
+.rl-login__brand-mark {
   flex: none;
-  object-fit: contain;
-  border: 1px solid #dce8f4;
+  width: 48px;
+  height: 48px;
   border-radius: 13px;
-  background: #edf6ff;
-  padding: 5px;
+  filter: drop-shadow(0 4px 10px rgba(15, 46, 112, 0.12));
 }
-.rl-login__brand strong, .rl-login__brand span { display: block; }
-.rl-login__brand strong { font: 700 19px/1.25 Outfit, Inter, system-ui, sans-serif; }
-.rl-login__brand span { margin-top: 2px; color: #51677d; font-size: 12px; }
+.rl-login__brand strong, .rl-login__brand-sub { display: block; }
+.rl-login__brand strong {
+  font: 800 19px/1.2 Outfit, Inter, system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  color: #0b2e70;
+}
+.rl-login__brand-studio {
+  display: inline;
+  font-weight: 600;
+  color: #d98b0a;
+}
+.rl-login__brand-sub { margin-top: 2px; color: #51677d; font-size: 12px; }
 .rl-login__content {
   align-self: center;
   max-width: 540px;
@@ -175,26 +183,30 @@
 .rl-login__spinner { animation: rl-login-spin 1s linear infinite; }
 @keyframes rl-login-spin { to { transform: rotate(1turn); } }
 
-@media (max-width: 740px) {
+@media (max-width: 960px) {
   .rl-login__layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-  .rl-login__auth { gap: 22px; padding: 18px clamp(16px, 5vw, 30px) 24px; }
-  .rl-login__content { max-width: none; padding: 0; }
-  .rl-login h1 { font-size: clamp(36px, 9vw, 60px); }
+  .rl-login__auth { gap: 22px; padding: 20px clamp(18px, 5vw, 36px) 26px; }
+  .rl-login__content { max-width: 560px; padding: 0; }
+  .rl-login h1 { font-size: clamp(34px, 7.5vw, 56px); }
   .rl-login h1 br { display: none; }
-  .rl-login__content > p { margin: 8px 0 16px; }
-  .rl-login .rl-login__signin { min-height: 48px; }
-  .rl-login__lab { padding: 16px clamp(12px, 4vw, 24px); border-inline-start: 0; }
-  .rl-login__showcase { min-height: 0; grid-template-rows: auto minmax(clamp(195px, 54vw, 400px), 1fr) auto; }
+  .rl-login__content > p { margin: 10px 0 18px; }
+  .rl-login .rl-login__signin { min-height: 50px; }
+  .rl-login__lab { padding: 18px clamp(14px, 4vw, 28px) 24px; border-inline-start: 0; border-top: 1px solid #19375b; }
+  .rl-login__showcase { min-height: 0; grid-template-rows: auto minmax(clamp(300px, 68vw, 460px), 1fr) auto; }
   .rl-login__chapter { padding-bottom: 10px; }
-  .rl-login__tabs { gap: 3px; }
-  .rl-login__controls button { min-height: 36px; padding-inline: 6px; }
-  .rl-login__tabs button svg { display: none; }
+  .rl-login__tabs { gap: 4px; }
+  .rl-login__controls button { min-height: 36px; padding-inline: 8px; }
 }
-@media (min-width: 741px) and (max-height: 600px) {
+@media (max-width: 540px) {
+  .rl-login__showcase { grid-template-rows: auto minmax(340px, 1fr) auto; }
+  .rl-login__tabs button svg { display: none; }
+  .rl-login__controls button { padding-inline: 7px; font-size: 11.5px; }
+}
+@media (min-width: 961px) and (max-height: 640px) {
   .rl-login__auth, .rl-login__lab { padding-block: 16px; }
   .rl-login__auth { gap: 16px; }
   .rl-login__content { padding-bottom: 0; }
-  .rl-login h1 { font-size: clamp(34px, 4vw, 58px); }
+  .rl-login h1 { font-size: clamp(34px, 4vw, 56px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .rl-login__spinner { animation: none; }
