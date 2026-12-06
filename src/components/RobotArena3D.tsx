@@ -32,6 +32,12 @@ import {
   parseRobotPlansFromCode,
 } from '../types/robotSimulator';
 import { RobotSimulatorPanel } from './RobotSimulatorPanel';
+import {
+  createRobotArenaThreeScene,
+  type RobotArenaThreeController,
+  type RobotCameraMode,
+  type RobotChassisFinish,
+} from './simulator/robotArenaThreeScene';
 
 interface RobotArena3DProps {
   isRunning: boolean;
@@ -48,7 +54,7 @@ interface RobotArena3DProps {
   theme?: 'dark' | 'light';
 }
 
-type CameraViewMode = '3d_persp' | '2d_top' | 'chase_cam' | 'pov_cam';
+type CameraViewMode = RobotCameraMode;
 type PlacementTool = 'none' | 'start' | 'finish' | 'robot' | 'draw_line';
 
 interface TrackPreset {
@@ -150,7 +156,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   const [rightTab, setRightTab] = useState<'gui' | 'plan' | 'pid' | 'hardware'>('gui');
   const [showRightPanel, setShowRightPanel] = useState<boolean>(true);
   const [showPdfModal, setShowPdfModal] = useState<boolean>(false);
-  const [robotChassisStyle, setRobotChassisStyle] = useState<'print_cobalt' | 'print_carbon' | 'print_arctic'>('print_cobalt');
+  const [robotChassisStyle, setRobotChassisStyle] = useState<RobotChassisFinish>('print_cobalt');
   const [showTrail, setShowTrail] = useState<boolean>(true);
   const [freeMoveMode, setFreeMoveMode] = useState<boolean>(false);
   const [isGelengActive, setIsGelengActive] = useState<boolean>(false);
@@ -249,22 +255,45 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   const trailRef = useRef<Array<{ x: number; y: number }>>([]);
   const stepMarkersRef = useRef<Array<{ x: number; y: number; stepIndex: number; action: string }>>([]);
   const viewportCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const threeSceneRef = useRef<RobotArenaThreeController | null>(null);
+  const viewportSizeRef = useRef<{ width: number; height: number }>({ width: 960, height: 600 });
   const trackSurfaceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const trackImageDataRef = useRef<ImageData | null>(null);
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Mount Three.js WebGL PBR CAD scene once and observe viewport CSS dimensions
   useEffect(() => {
     const canvas = viewportCanvasRef.current;
-    if (!canvas || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      if (width > 0 && height > 0) {
-        canvas.width = Math.round(width);
-        canvas.height = Math.round(height);
+    if (!canvas) return;
+    const ctrl = createRobotArenaThreeScene(canvas, trackSurfaceCanvasRef.current);
+    threeSceneRef.current = ctrl;
+
+    const updateSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 20 && rect.height > 20) {
+        viewportSizeRef.current = {
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        };
       }
-    });
-    observer.observe(canvas);
-    return () => observer.disconnect();
+    };
+    updateSize();
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(([entry]) => {
+        const { width, height } = entry.contentRect;
+        if (width > 20 && height > 20) {
+          viewportSizeRef.current = { width: Math.round(width), height: Math.round(height) };
+        }
+      });
+      observer.observe(canvas);
+    }
+    return () => {
+      observer?.disconnect();
+      ctrl.dispose();
+      threeSceneRef.current = null;
+    };
   }, []);
 
   // Mutable simulation physics state inside RAF
@@ -284,21 +313,16 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     pidLastErr: 0,
     pidLastUpdateMs: -Infinity,
     pidCorrection: 0,
-    wheelAngle: 0,
+    wheelAngleL: 0,
+    wheelAngleR: 0,
     finished: false,
   });
 
-  // Drag orbit state & smooth chase/robot camera tracker
+  // Drag orbit state
   const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
     active: false,
     lastX: 0,
     lastY: 0,
-  });
-  const smoothCamRef = useRef<{ x: number; y: number; theta: number; initialized: boolean }>({
-    x: 155,
-    y: 665,
-    theta: -Math.PI / 2,
-    initialized: false,
   });
 
   // Rebuild offscreen 1200x800 track surface canvas whenever selectedTrackId or customSegments change
@@ -554,6 +578,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     }
 
     trackImageDataRef.current = ctx.getImageData(0, 0, TRACK_W, TRACK_H);
+    threeSceneRef.current?.setTrackCanvas(off);
+    threeSceneRef.current?.markTrackDirty();
   }, [selectedTrackId, tracks, customSegments]);
 
   useEffect(() => {
@@ -648,7 +674,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         pidLastErr: 0,
         pidLastUpdateMs: -Infinity,
         pidCorrection: 0,
-        wheelAngle: 0,
+        wheelAngleL: 0,
+        wheelAngleR: 0,
         finished: false,
       };
       trailRef.current = [{ x: sx, y: sy }];
@@ -954,7 +981,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         pidLastErr: 0,
         pidLastUpdateMs: -Infinity,
         pidCorrection: 0,
-        wheelAngle: 0,
+        wheelAngleL: 0,
+        wheelAngleR: 0,
         finished: false,
       };
       trailRef.current = [{ x: spawnX, y: spawnY }];
@@ -1285,7 +1313,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           s.y = Math.max(35, Math.min(TRACK_H - 35, s.y + vLinear * Math.sin(s.theta) * dtSec));
           s.theta += omega * dtSec;
           s.elapsedMs += dtMs;
-          s.wheelAngle += (vLinear * dtSec) * 0.15;
+          s.wheelAngleL += vL * dtSec * 0.14;
+          s.wheelAngleR += vR * dtSec * 0.14;
 
           // Update wheel encoders based on RPM & PPR
           const revsPerSecL = (Math.abs(cmdSpeedL) / 255) * (hardwareConfig.motorRpm / 60);
@@ -1355,1637 +1384,57 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     };
 
     const renderArenaViewport = () => {
-      const canvas = viewportCanvasRef.current;
+      const threeCtrl = threeSceneRef.current;
       const trackSurface = trackSurfaceCanvasRef.current;
-      if (!canvas || !trackSurface) return;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width > 100 && rect.height > 100) {
-        const targetW = Math.round(rect.width);
-        const targetH = Math.round(rect.height);
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
-        }
-      }
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      const cw = canvas.width;
-      const ch = canvas.height;
+      if (!threeCtrl || !trackSurface) return;
       const s = simStateRef.current;
-      const rScale = (hardwareConfig.robotScale || 1.0) * 1.18;
-      const isPerspCam = cameraMode === 'chase_cam' || cameraMode === 'pov_cam';
+      const { width, height } = viewportSizeRef.current;
+      if (width < 20 || height < 20) return;
 
-      // Smoothly update chase/robot camera tracker (snap on reset/teleport, silky lerp during motion)
-      const sc = smoothCamRef.current;
-      const jumpDist = Math.hypot(s.x - sc.x, s.y - sc.y);
-      if (!sc.initialized || jumpDist > 120) {
-        sc.x = s.x;
-        sc.y = s.y;
-        sc.theta = s.theta;
-        sc.initialized = true;
-      } else {
-        const posAlpha = cameraMode === 'pov_cam' ? 0.48 : 0.18;
-        const rotAlpha = cameraMode === 'pov_cam' ? 0.36 : 0.13;
-        sc.x += (s.x - sc.x) * posAlpha;
-        sc.y += (s.y - sc.y) * posAlpha;
-        let dTheta = s.theta - sc.theta;
-        while (dTheta > Math.PI) dTheta -= Math.PI * 2;
-        while (dTheta < -Math.PI) dTheta += Math.PI * 2;
-        sc.theta += dTheta * rotAlpha;
-      }
-
-      // Build exact orthonormal 3D perspective camera basis (R = right, U = up, F = forward)
-      interface PerspCam {
-        cx: number;
-        cy: number;
-        cz: number;
-        Fx: number;
-        Fy: number;
-        Fz: number;
-        Rx: number;
-        Ry: number;
-        Rz: number;
-        Ux: number;
-        Uy: number;
-        Uz: number;
-        focal: number;
-        cyScreen: number;
-        nearPlane: number;
-        horizonY: number;
-      }
-
-      let perspCam: PerspCam | null = null;
-      if (isPerspCam) {
-        const clampedFov = Math.max(58, Math.min(125, chaseFovDeg));
-        const focal = (cw * 0.5) / Math.tan(((clampedFov * Math.PI) / 180) * 0.5);
-        if (cameraMode === 'pov_cam') {
-          // Onboard / Over-Nose Kamera Robot: mounted behind OLED looking forward over sensor wing
-          const hHeading = sc.theta + chaseYawOffset * 0.35;
-          const hCos = Math.cos(hHeading);
-          const hSin = Math.sin(hHeading);
-          const povTiltDeg = Math.max(60, Math.min(82, 78 + (chaseTiltDeg - 45) * 0.25));
-          const povTilt = (povTiltDeg * Math.PI) / 180;
-          const sinT = Math.sin(povTilt);
-          const cosT = Math.cos(povTilt);
-          const zoomNorm = Math.max(0.7, Math.min(1.55, chaseZoom / 2.5));
-          const camBack = (74 / zoomNorm) * rScale;
-          const camHeight = (46 / Math.sqrt(zoomNorm)) * rScale;
-          const cyScreen = ch * 0.44;
-          const horizonY = cyScreen - (cosT / Math.max(0.05, sinT)) * focal;
-          perspCam = {
-            cx: sc.x - hCos * camBack,
-            cy: sc.y - hSin * camBack,
-            cz: camHeight,
-            Fx: hCos * sinT,
-            Fy: hSin * sinT,
-            Fz: -cosT,
-            Rx: -hSin,
-            Ry: hCos,
-            Rz: 0,
-            Ux: hCos * cosT,
-            Uy: hSin * cosT,
-            Uz: sinT,
-            focal,
-            cyScreen,
-            nearPlane: 10,
-            horizonY,
-          };
-        } else {
-          // Competition 3D Chase Cam (default 2.5x · 45° · 100°)
-          const hHeading = chaseFollowHeading ? sc.theta + chaseYawOffset : -Math.PI / 2 + chaseYawOffset;
-          const hCos = Math.cos(hHeading);
-          const hSin = Math.sin(hHeading);
-          const tiltRad = (Math.max(8, Math.min(76, chaseTiltDeg)) * Math.PI) / 180;
-          const sinT = Math.sin(tiltRad);
-          const cosT = Math.cos(tiltRad);
-          const lookAhead = chaseFollowHeading ? 18 * rScale : 0;
-          const tx = sc.x + Math.cos(sc.theta) * lookAhead;
-          const ty = sc.y + Math.sin(sc.theta) * lookAhead;
-          const tz = 6 * rScale;
-          const dist = 420 / Math.max(0.65, chaseZoom);
-          const cyScreen = ch * 0.52;
-          const horizonY = cyScreen - (cosT / Math.max(0.05, sinT)) * focal;
-          perspCam = {
-            cx: tx - hCos * dist * sinT,
-            cy: ty - hSin * dist * sinT,
-            cz: tz + dist * cosT,
-            Fx: hCos * sinT,
-            Fy: hSin * sinT,
-            Fz: -cosT,
-            Rx: -hSin,
-            Ry: hCos,
-            Rz: 0,
-            Ux: hCos * cosT,
-            Uy: hSin * cosT,
-            Uz: sinT,
-            focal,
-            cyScreen,
-            nearPlane: 12,
-            horizonY,
-          };
-        }
-      }
-
-      // Transform a 3D world point into perspective camera space
-      const toCamSpace = (cam: PerspCam, wx: number, wy: number, wz: number) => {
-        const dx = wx - cam.cx;
-        const dy = wy - cam.cy;
-        const dz = wz - cam.cz;
-        return {
-          x: dx * cam.Rx + dy * cam.Ry + dz * cam.Rz,
-          y: dx * cam.Ux + dy * cam.Uy + dz * cam.Uz,
-          z: dx * cam.Fx + dy * cam.Fy + dz * cam.Fz,
-        };
-      };
-
-      const projectCamPoint = (cam: PerspCam, cxp: number, cyp: number, czp: number) => {
-        const zSafe = Math.max(cam.nearPlane, czp);
-        const scale = cam.focal / zSafe;
-        return {
-          sx: cw * 0.5 + cxp * scale,
-          sy: cam.cyScreen - cyp * scale,
-          scale,
-          camZ: czp,
-        };
-      };
-
-      // Background adapting to Light / Dark theme & Studio Horizon for Chase / Robot Cam
-      if (perspCam) {
-        const hy = Math.max(0, Math.min(ch, perspCam.horizonY));
-        if (hy > 0) {
-          const skyGrad = ctx.createLinearGradient(0, 0, 0, hy);
-          if (isLight) {
-            skyGrad.addColorStop(0, '#dfe7f1');
-            skyGrad.addColorStop(1, '#eef2f7');
-          } else {
-            skyGrad.addColorStop(0, '#070c17');
-            skyGrad.addColorStop(1, '#111a2c');
-          }
-          ctx.fillStyle = skyGrad;
-          ctx.fillRect(0, 0, cw, hy + 2);
-        }
-        const floorGrad = ctx.createLinearGradient(0, hy, 0, ch);
-        if (isLight) {
-          floorGrad.addColorStop(0, '#e8edf4');
-          floorGrad.addColorStop(1, '#f1f5f9');
-        } else {
-          floorGrad.addColorStop(0, '#0d1424');
-          floorGrad.addColorStop(1, '#090e1a');
-        }
-        ctx.fillStyle = floorGrad;
-        ctx.fillRect(0, hy, cw, ch - hy);
-      } else {
-        const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
-        if (isLight) {
-          bgGrad.addColorStop(0, '#e8eef6');
-          bgGrad.addColorStop(1, '#eef2f6');
-        } else {
-          bgGrad.addColorStop(0, '#08101e');
-          bgGrad.addColorStop(1, '#050912');
-        }
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, cw, ch);
-      }
-
-      // Project 3D world point (wx in 0..TRACK_W, wy in 0..TRACK_H, wz height) to 2D screen
-      const project3D = (wx: number, wy: number, wz = 0): { sx: number; sy: number; scale: number } => {
-        if (cameraMode === '2d_top') {
-          const fitScale = Math.min((cw - 60) / TRACK_W, (ch - 60) / TRACK_H) * camZoom;
-          return {
-            sx: cw / 2 + (wx - TRACK_W / 2) * fitScale,
-            sy: ch / 2 + (wy - TRACK_H / 2) * fitScale - wz * fitScale,
-            scale: fitScale,
-          };
-        }
-
-        if (perspCam) {
-          const cp = toCamSpace(perspCam, wx, wy, wz);
-          const p = projectCamPoint(perspCam, cp.x, cp.y, cp.z);
-          return { sx: p.sx, sy: p.sy, scale: p.scale };
-        }
-
-        // Default: 3D Axonometric Orbit (matches affine floor surface 100% pixel-for-pixel)
-        const cx = wx - TRACK_W / 2;
-        const cy = wy - TRACK_H / 2;
-        const cosY = Math.cos(camYaw);
-        const sinY = Math.sin(camYaw);
-        const rx = cx * cosY - cy * sinY;
-        const ry = cx * sinY + cy * cosY;
-
-        const baseScale = Math.min(cw / 1420, ch / 860) * camZoom;
-        const sx = cw * 0.50 + rx * baseScale;
-        const sy = ch * 0.50 + ry * Math.cos(camPitch) * baseScale - wz * baseScale;
-        return { sx, sy, scale: baseScale };
-      };
-
-      if (perspCam) {
-        const cam = perspCam;
-
-        // Helper: draw near-plane clipped 3D world line segment
-        const drawPerspSegment = (
-          x1: number,
-          y1: number,
-          z1: number,
-          x2: number,
-          y2: number,
-          z2: number
-        ) => {
-          const a = toCamSpace(cam, x1, y1, z1);
-          const b = toCamSpace(cam, x2, y2, z2);
-          if (a.z < cam.nearPlane && b.z < cam.nearPlane) return;
-          let ax = a.x, ay = a.y, az = a.z;
-          let bx = b.x, by = b.y, bz = b.z;
-          if (az < cam.nearPlane) {
-            const t = (cam.nearPlane - az) / (bz - az);
-            ax += (bx - ax) * t;
-            ay += (by - ay) * t;
-            az = cam.nearPlane;
-          } else if (bz < cam.nearPlane) {
-            const t = (cam.nearPlane - bz) / (az - bz);
-            bx += (ax - bx) * t;
-            by += (ay - by) * t;
-            bz = cam.nearPlane;
-          }
-          const pa = projectCamPoint(cam, ax, ay, az);
-          const pb = projectCamPoint(cam, bx, by, bz);
-          ctx.beginPath();
-          ctx.moveTo(pa.sx, pa.sy);
-          ctx.lineTo(pb.sx, pb.sy);
-          ctx.stroke();
-        };
-
-        // 1. Clean Subtle Engineering Studio Floor Grid extending around the arena
-        ctx.save();
-        ctx.strokeStyle = isLight ? 'rgba(148, 163, 184, 0.24)' : 'rgba(51, 65, 85, 0.28)';
-        ctx.lineWidth = 1;
-        const gridMinX = -400;
-        const gridMaxX = TRACK_W + 400;
-        const gridMinY = -400;
-        const gridMaxY = TRACK_H + 400;
-        const gridStep = 100;
-        for (let gx = gridMinX; gx <= gridMaxX; gx += gridStep) {
-          drawPerspSegment(gx, gridMinY, 0, gx, gridMaxY, 0);
-        }
-        for (let gy = gridMinY; gy <= gridMaxY; gy += gridStep) {
-          drawPerspSegment(gridMinX, gy, 0, gridMaxX, gy, 0);
-        }
-        ctx.restore();
-
-        // 2. Perspective-Exact Subdivided Textured Track Surface (near-plane clipped triangles)
-        type MeshVert = { cx: number; cy: number; cz: number; u: number; v: number };
-
-        const drawTexturedTriangle = (
-          p0: { sx: number; sy: number; u: number; v: number },
-          p1: { sx: number; sy: number; u: number; v: number },
-          p2: { sx: number; sy: number; u: number; v: number }
-        ) => {
-          // Quick viewport bounds cull
-          const minX = Math.min(p0.sx, p1.sx, p2.sx);
-          const maxX = Math.max(p0.sx, p1.sx, p2.sx);
-          const minY = Math.min(p0.sy, p1.sy, p2.sy);
-          const maxY = Math.max(p0.sy, p1.sy, p2.sy);
-          if (maxX < -20 || minX > cw + 20 || maxY < -20 || minY > ch + 20) return;
-
-          const du1 = p1.u - p0.u;
-          const dv1 = p1.v - p0.v;
-          const du2 = p2.u - p0.u;
-          const dv2 = p2.v - p0.v;
-          const det = du1 * dv2 - du2 * dv1;
-          if (Math.abs(det) < 1e-6) return;
-
-          const invDet = 1 / det;
-          const dx1 = p1.sx - p0.sx;
-          const dy1 = p1.sy - p0.sy;
-          const dx2 = p2.sx - p0.sx;
-          const dy2 = p2.sy - p0.sy;
-
-          const a = (dx1 * dv2 - dx2 * dv1) * invDet;
-          const b = (dy1 * dv2 - dy2 * dv1) * invDet;
-          const c = (du1 * dx2 - du2 * dx1) * invDet;
-          const d = (du1 * dy2 - du2 * dy1) * invDet;
-          const e = p0.sx - a * p0.u - c * p0.v;
-          const f = p0.sy - b * p0.u - d * p0.v;
-
-          // Expand clip polygon by 0.65px from centroid to eliminate sub-pixel seams
-          const mx = (p0.sx + p1.sx + p2.sx) / 3;
-          const my = (p0.sy + p1.sy + p2.sy) / 3;
-          const expand = (px: number, py: number) => {
-            const vx = px - mx;
-            const vy = py - my;
-            const len = Math.hypot(vx, vy) || 1;
-            return [px + (vx / len) * 0.65, py + (vy / len) * 0.65] as const;
-          };
-          const [e0x, e0y] = expand(p0.sx, p0.sy);
-          const [e1x, e1y] = expand(p1.sx, p1.sy);
-          const [e2x, e2y] = expand(p2.sx, p2.sy);
-
-          ctx.save();
-          ctx.beginPath();
-          ctx.moveTo(e0x, e0y);
-          ctx.lineTo(e1x, e1y);
-          ctx.lineTo(e2x, e2y);
-          ctx.closePath();
-          ctx.clip();
-          ctx.setTransform(a, b, c, d, e, f);
-          ctx.drawImage(trackSurface, 0, 0);
-          ctx.restore();
-        };
-
-        const renderTrackQuad = (u0: number, v0: number, u1: number, v1: number) => {
-          const c0 = toCamSpace(cam, u0, v0, 0);
-          const c1 = toCamSpace(cam, u1, v0, 0);
-          const c2 = toCamSpace(cam, u1, v1, 0);
-          const c3 = toCamSpace(cam, u0, v1, 0);
-
-          const near = cam.nearPlane;
-          if (c0.z < near && c1.z < near && c2.z < near && c3.z < near) return;
-
-          if (c0.z >= near && c1.z >= near && c2.z >= near && c3.z >= near) {
-            const p0 = projectCamPoint(cam, c0.x, c0.y, c0.z);
-            const p1 = projectCamPoint(cam, c1.x, c1.y, c1.z);
-            const p2 = projectCamPoint(cam, c2.x, c2.y, c2.z);
-            const p3 = projectCamPoint(cam, c3.x, c3.y, c3.z);
-            const minX = Math.min(p0.sx, p1.sx, p2.sx, p3.sx);
-            const maxX = Math.max(p0.sx, p1.sx, p2.sx, p3.sx);
-            const minY = Math.min(p0.sy, p1.sy, p2.sy, p3.sy);
-            const maxY = Math.max(p0.sy, p1.sy, p2.sy, p3.sy);
-            if (maxX < -30 || minX > cw + 30 || maxY < -30 || minY > ch + 30) return;
-
-            drawTexturedTriangle(
-              { sx: p0.sx, sy: p0.sy, u: u0, v: v0 },
-              { sx: p1.sx, sy: p1.sy, u: u1, v: v0 },
-              { sx: p2.sx, sy: p2.sy, u: u1, v: v1 }
-            );
-            drawTexturedTriangle(
-              { sx: p0.sx, sy: p0.sy, u: u0, v: v0 },
-              { sx: p2.sx, sy: p2.sy, u: u1, v: v1 },
-              { sx: p3.sx, sy: p3.sy, u: u0, v: v1 }
-            );
-            return;
-          }
-
-          // Clip quad against nearPlane (Sutherland-Hodgman)
-          const poly: MeshVert[] = [
-            { cx: c0.x, cy: c0.y, cz: c0.z, u: u0, v: v0 },
-            { cx: c1.x, cy: c1.y, cz: c1.z, u: u1, v: v0 },
-            { cx: c2.x, cy: c2.y, cz: c2.z, u: u1, v: v1 },
-            { cx: c3.x, cy: c3.y, cz: c3.z, u: u0, v: v1 },
-          ];
-          const clipped: MeshVert[] = [];
-          for (let i = 0; i < poly.length; i++) {
-            const cur = poly[i];
-            const nxt = poly[(i + 1) % poly.length];
-            const curIn = cur.cz >= near;
-            const nxtIn = nxt.cz >= near;
-            if (curIn) clipped.push(cur);
-            if (curIn !== nxtIn) {
-              const t = (near - cur.cz) / (nxt.cz - cur.cz);
-              clipped.push({
-                cx: cur.cx + (nxt.cx - cur.cx) * t,
-                cy: cur.cy + (nxt.cy - cur.cy) * t,
-                cz: near,
-                u: cur.u + (nxt.u - cur.u) * t,
-                v: cur.v + (nxt.v - cur.v) * t,
-              });
-            }
-          }
-          if (clipped.length < 3) return;
-          const screenClipped = clipped.map((v) => {
-            const p = projectCamPoint(cam, v.cx, v.cy, v.cz);
-            return { sx: p.sx, sy: p.sy, u: v.u, v: v.v };
-          });
-          for (let k = 1; k < screenClipped.length - 1; k++) {
-            drawTexturedTriangle(screenClipped[0], screenClipped[k], screenClipped[k + 1]);
-          }
-        };
-
-        const meshCols = 24;
-        const meshRows = 16;
-        const cellW = TRACK_W / meshCols;
-        const cellH = TRACK_H / meshRows;
-        for (let r = 0; r < meshRows; r++) {
-          const v0 = r * cellH;
-          const v1 = v0 + cellH;
-          for (let col = 0; col < meshCols; col++) {
-            const u0 = col * cellW;
-            const u1 = u0 + cellW;
-            const midX = (u0 + u1) * 0.5;
-            const midY = (v0 + v1) * 0.5;
-            const nearRobot = Math.hypot(midX - s.x, midY - s.y) < (cameraMode === 'pov_cam' ? 280 : 190);
-            if (nearRobot) {
-              // Adaptive 2x2 subdivision near robot/camera for razor-sharp sub-pixel alignment
-              const um = (u0 + u1) * 0.5;
-              const vm = (v0 + v1) * 0.5;
-              renderTrackQuad(u0, v0, um, vm);
-              renderTrackQuad(um, v0, u1, vm);
-              renderTrackQuad(u0, vm, um, v1);
-              renderTrackQuad(um, vm, u1, v1);
-            } else {
-              renderTrackQuad(u0, v0, u1, v1);
-            }
-          }
-        }
-
-        // Crisp subtle arena mat perimeter line
-        ctx.save();
-        ctx.strokeStyle = isLight ? 'rgba(100, 116, 139, 0.45)' : 'rgba(100, 116, 139, 0.4)';
-        ctx.lineWidth = 2;
-        drawPerspSegment(0, 0, 0.3, TRACK_W, 0, 0.3);
-        drawPerspSegment(TRACK_W, 0, 0.3, TRACK_W, TRACK_H, 0.3);
-        drawPerspSegment(TRACK_W, TRACK_H, 0.3, 0, TRACK_H, 0.3);
-        drawPerspSegment(0, TRACK_H, 0.3, 0, 0, 0.3);
-        ctx.restore();
-
-        // 3. Projected Floor Overlays (START, FINIS, Checkpoints, Trail, Ultrasonic)
-        const drawFloorPolygon = (
-          pts: Array<[number, number]>,
-          fillStyle: string,
-          strokeStyle?: string,
-          lineWidth = 1.5
-        ) => {
-          const camPts = pts.map(([wx, wy]) => toCamSpace(cam, wx, wy, 0.4));
-          if (camPts.some((p) => p.z < cam.nearPlane)) return;
-          const sPts = camPts.map((p) => projectCamPoint(cam, p.x, p.y, p.z));
-          ctx.beginPath();
-          sPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy)));
-          ctx.closePath();
-          ctx.fillStyle = fillStyle;
-          ctx.fill();
-          if (strokeStyle) {
-            ctx.strokeStyle = strokeStyle;
-            ctx.lineWidth = lineWidth;
-            ctx.stroke();
-          }
-        };
-
-        // START zone (clean perpendicular start ticks + subtle pad)
-        drawFloorPolygon(
-          [
-            [startPos.x - 32, startPos.y - 32],
-            [startPos.x + 32, startPos.y - 32],
-            [startPos.x + 32, startPos.y + 32],
-            [startPos.x - 32, startPos.y + 32],
-          ],
-          'rgba(56, 189, 248, 0.14)',
-          'rgba(2, 132, 199, 0.72)',
-          1.8
-        );
-        const startC = toCamSpace(cam, startPos.x, startPos.y + 44, 0.5);
-        if (startC.z >= cam.nearPlane) {
-          const sp = projectCamPoint(cam, startC.x, startC.y, startC.z);
-          ctx.fillStyle = isLight ? '#0369a1' : '#38bdf8';
-          ctx.font = `700 ${Math.max(10, Math.min(16, Math.round(11 * sp.scale * 0.5)))}px ui-monospace, monospace`;
-          ctx.textAlign = 'center';
-          ctx.fillText('START', sp.sx, sp.sy);
-          ctx.textAlign = 'start';
-        }
-
-        // FINISH zone (crisp emerald ring)
-        const finPts: Array<[number, number]> = [];
-        for (let i = 0; i < 18; i++) {
-          const a = (i / 18) * Math.PI * 2;
-          finPts.push([finishPos.x + Math.cos(a) * 34, finishPos.y + Math.sin(a) * 34]);
-        }
-        drawFloorPolygon(finPts, 'rgba(16, 185, 129, 0.18)', 'rgba(5, 150, 105, 0.85)', 2);
-        const finC = toCamSpace(cam, finishPos.x, finishPos.y - 44, 0.5);
-        if (finC.z >= cam.nearPlane) {
-          const fp = projectCamPoint(cam, finC.x, finC.y, finC.z);
-          ctx.fillStyle = isLight ? '#047857' : '#34d399';
-          ctx.font = `700 ${Math.max(10, Math.min(16, Math.round(11 * fp.scale * 0.5)))}px ui-monospace, monospace`;
-          ctx.textAlign = 'center';
-          ctx.fillText('FINIS', fp.sx, fp.sy);
-          ctx.textAlign = 'start';
-        }
-
-        // Checkpoints (perpendicular gray/sky tick bars flanking the track)
-        Object.entries(checkpoints).forEach(([cpKey, cp]) => {
-          if (!cp.saved) return;
-          const isCurrentCp = activeCheckpoint === Number(cpKey);
-          const cpRad = (cp.deg * Math.PI) / 180;
-          const px = -Math.sin(cpRad);
-          const py = Math.cos(cpRad);
-          ctx.save();
-          ctx.strokeStyle = isCurrentCp ? '#0284c7' : isLight ? '#64748b' : '#94a3b8';
-          ctx.lineWidth = isCurrentCp ? 3.5 : 2.5;
-          ctx.lineCap = 'round';
-          // Two perpendicular tick bars flanking the line
-          drawPerspSegment(cp.x + px * 16, cp.y + py * 16, 0.5, cp.x + px * 40, cp.y + py * 40, 0.5);
-          drawPerspSegment(cp.x - px * 16, cp.y - py * 16, 0.5, cp.x - px * 40, cp.y - py * 40, 0.5);
-          ctx.restore();
-          const cpC = toCamSpace(cam, cp.x + px * 50, cp.y + py * 50, 0.6);
-          if (cpC.z >= cam.nearPlane) {
-            const pt = projectCamPoint(cam, cpC.x, cpC.y, cpC.z);
-            ctx.fillStyle = isCurrentCp ? '#0284c7' : isLight ? '#475569' : '#cbd5e1';
-            ctx.font = '700 10px ui-monospace, monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText(`CP${cpKey}`, pt.sx, pt.sy + 3);
-            ctx.textAlign = 'start';
-          }
-        });
-
-        // Robot movement trajectory trail & step markers
-        if (showTrail && trailRef.current.length > 1) {
-          ctx.save();
-          ctx.strokeStyle = 'rgba(22, 163, 74, 0.85)';
-          ctx.lineWidth = cameraMode === 'pov_cam' ? 4 : 3.2;
-          ctx.lineCap = 'round';
-          const pts = trailRef.current;
-          for (let i = 1; i < pts.length; i++) {
-            drawPerspSegment(pts[i - 1].x, pts[i - 1].y, 0.6, pts[i].x, pts[i].y, 0.6);
-          }
-          ctx.restore();
-
-          stepMarkersRef.current.forEach((mk) => {
-            const mc = toCamSpace(cam, mk.x, mk.y, 1.0);
-            if (mc.z < cam.nearPlane) return;
-            const mp = projectCamPoint(cam, mc.x, mc.y, mc.z);
-            const rad = Math.max(5.5, Math.min(11, 5.5 * mp.scale * 0.45));
-            ctx.fillStyle = '#0284c7';
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.arc(mp.sx, mp.sy, rad, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 9px ui-monospace, monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText(`${mk.stepIndex}`, mp.sx, mp.sy + 3);
-            ctx.textAlign = 'start';
-          });
-        }
-
-        // Ultrasonic Raycast Cone
-        if (hardwareConfig.ultrasonicMode !== 'none') {
-          const angles =
-            hardwareConfig.ultrasonicMode === 'three'
-              ? [s.theta - 0.6, s.theta, s.theta + 0.6]
-              : [s.theta];
-          for (const ang of angles) {
-            const conePts: Array<[number, number]> = [[s.x, s.y]];
-            for (let k = -4; k <= 4; k++) {
-              const a = ang + (k / 4) * 0.18;
-              conePts.push([s.x + Math.cos(a) * 110, s.y + Math.sin(a) * 110]);
-            }
-            drawFloorPolygon(conePts, 'rgba(56, 189, 248, 0.15)', 'rgba(56, 189, 248, 0.55)', 1.2);
-          }
-        }
-      } else {
-        // ── 2D TOP-DOWN & 3D AXONOMETRIC TABLE RENDERER ──
-        const wallMargin = 38;
-        const wallHeight = 32;
-        const outerCornersBase = [
-          project3D(-wallMargin, -wallMargin, 0),
-          project3D(TRACK_W + wallMargin, -wallMargin, 0),
-          project3D(TRACK_W + wallMargin, TRACK_H + wallMargin, 0),
-          project3D(-wallMargin, TRACK_H + wallMargin, 0),
-        ];
-        const outerCornersTop = [
-          project3D(-wallMargin, -wallMargin, wallHeight),
-          project3D(TRACK_W + wallMargin, -wallMargin, wallHeight),
-          project3D(TRACK_W + wallMargin, TRACK_H + wallMargin, wallHeight),
-          project3D(-wallMargin, TRACK_H + wallMargin, wallHeight),
-        ];
-        const innerCornersTop = [
-          project3D(0, 0, wallHeight),
-          project3D(TRACK_W, 0, wallHeight),
-          project3D(TRACK_W, TRACK_H, wallHeight),
-          project3D(0, TRACK_H, wallHeight),
-        ];
-
-        ctx.save();
-        ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(0, 0, 0, 0.55)';
-        ctx.beginPath();
-        outerCornersBase.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy + 18) : ctx.lineTo(pt.sx, pt.sy + 18)));
-        ctx.closePath();
-        ctx.fill();
-
-        for (let i = 0; i < 4; i++) {
-          const next = (i + 1) % 4;
-          ctx.fillStyle = isLight
-            ? i % 2 === 0 ? '#94a3b8' : '#cbd5e1'
-            : i % 2 === 0 ? '#1e293b' : '#334155';
-          ctx.beginPath();
-          ctx.moveTo(outerCornersBase[i].sx, outerCornersBase[i].sy);
-          ctx.lineTo(outerCornersBase[next].sx, outerCornersBase[next].sy);
-          ctx.lineTo(outerCornersTop[next].sx, outerCornersTop[next].sy);
-          ctx.lineTo(outerCornersTop[i].sx, outerCornersTop[i].sy);
-          ctx.closePath();
-          ctx.fill();
-        }
-
-        ctx.fillStyle = isLight ? '#cbd5e1' : '#3b4a63';
-        ctx.beginPath();
-        outerCornersTop.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
-        ctx.closePath();
-        ctx.fill();
-
-        const p00 = project3D(0, 0, 0);
-        const p10 = project3D(TRACK_W, 0, 0);
-        const p01 = project3D(0, TRACK_H, 0);
-
-        ctx.save();
-        ctx.beginPath();
-        const c0 = p00;
-        const c1 = p10;
-        const c2 = project3D(TRACK_W, TRACK_H, 0);
-        const c3 = p01;
-        ctx.moveTo(c0.sx, c0.sy);
-        ctx.lineTo(c1.sx, c1.sy);
-        ctx.lineTo(c2.sx, c2.sy);
-        ctx.lineTo(c3.sx, c3.sy);
-        ctx.closePath();
-        ctx.clip();
-
-        const a = (p10.sx - p00.sx) / TRACK_W;
-        const b = (p10.sy - p00.sy) / TRACK_W;
-        const c = (p01.sx - p00.sx) / TRACK_H;
-        const d = (p01.sy - p00.sy) / TRACK_H;
-        ctx.setTransform(a, b, c, d, p00.sx, p00.sy);
-        ctx.drawImage(trackSurface, 0, 0);
-
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
-        ctx.strokeStyle = '#0284c7';
-        ctx.lineWidth = 2.5;
-        ctx.fillRect(startPos.x - 34, startPos.y - 34, 68, 68);
-        ctx.strokeRect(startPos.x - 34, startPos.y - 34, 68, 68);
-        ctx.fillStyle = '#0369a1';
-        ctx.font = 'bold 14px ui-monospace, monospace';
-        ctx.fillText('START', startPos.x - 24, startPos.y + 52);
-
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
-        ctx.strokeStyle = '#059669';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(finishPos.x, finishPos.y, 36, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#047857';
-        ctx.font = 'bold 14px ui-monospace, monospace';
-        ctx.fillText('FINIS', finishPos.x - 21, finishPos.y - 44);
-
-        Object.entries(checkpoints).forEach(([cpKey, cp]) => {
-          if (!cp.saved) return;
-          const isCurrentCp = activeCheckpoint === Number(cpKey);
-          ctx.fillStyle = isCurrentCp ? 'rgba(2, 132, 199, 0.24)' : 'rgba(100, 116, 139, 0.16)';
-          ctx.strokeStyle = isCurrentCp ? '#0284c7' : '#64748b';
-          ctx.lineWidth = isCurrentCp ? 2.5 : 1.5;
-          ctx.beginPath();
-          ctx.arc(cp.x, cp.y, 18, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = isCurrentCp ? '#0369a1' : '#475569';
-          ctx.font = 'bold 11px ui-monospace, monospace';
-          ctx.fillText(`CP${cpKey}`, cp.x - 11, cp.y + 4);
-        });
-
-        if (showTrail && trailRef.current.length > 1) {
-          ctx.strokeStyle = 'rgba(22, 163, 74, 0.85)';
-          ctx.lineWidth = 4.5;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          trailRef.current.forEach((pt, idx) =>
-            idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)
-          );
-          ctx.stroke();
-
-          stepMarkersRef.current.forEach((mk) => {
-            ctx.fillStyle = '#0284c7';
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(mk.x, mk.y, 9, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 9px monospace';
-            ctx.fillText(`${mk.stepIndex}`, mk.x - (mk.stepIndex >= 10 ? 5.5 : 3), mk.y + 3);
-          });
-        }
-
-        if (hardwareConfig.ultrasonicMode !== 'none') {
-          const angles =
-            hardwareConfig.ultrasonicMode === 'three'
-              ? [s.theta - 0.6, s.theta, s.theta + 0.6]
-              : [s.theta];
-          for (const ang of angles) {
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(s.x, s.y);
-            ctx.arc(s.x, s.y, 110, ang - 0.18, ang + 0.18);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-          }
-        }
-
-        ctx.restore();
-
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        innerCornersTop.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
-        ctx.closePath();
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // ============================================================================
-      // 3D-PRINTED CAD COMPETITION LINE FOLLOWER ROBOT RENDERER (RoboLab LF-Pro)
-      // ============================================================================
-      type Rgb = [number, number, number];
-      const shadeRgb = (rgb: Rgb, factor: number): string => {
-        const r = Math.max(0, Math.min(255, Math.round(rgb[0] * factor)));
-        const g = Math.max(0, Math.min(255, Math.round(rgb[1] * factor)));
-        const b = Math.max(0, Math.min(255, Math.round(rgb[2] * factor)));
-        return `rgb(${r},${g},${b})`;
-      };
-
-      const chassisPalette =
-        robotChassisStyle === 'print_carbon'
-          ? {
-              frame: [42, 52, 68] as Rgb,
-              frameAccent: [71, 85, 105] as Rgb,
-              frameStroke: '#94a3b8',
-              wing: [30, 41, 59] as Rgb,
-              wingStroke: '#64748b',
-              rim: '#94a3b8',
-              rimInner: '#475569',
-              ledOn: '#38bdf8',
-              ledHalo: 'rgba(56, 189, 248, 0.42)',
-              ledOff: '#0f172a',
-              ledRing: '#475569',
-              tag: 'ROBOLAB CF',
-            }
-          : robotChassisStyle === 'print_arctic'
-          ? {
-              frame: [226, 232, 240] as Rgb,
-              frameAccent: [148, 163, 184] as Rgb,
-              frameStroke: '#94a3b8',
-              wing: [203, 213, 225] as Rgb,
-              wingStroke: '#64748b',
-              rim: '#475569',
-              rimInner: '#1e293b',
-              ledOn: '#0284c7',
-              ledHalo: 'rgba(2, 132, 199, 0.38)',
-              ledOff: '#1e293b',
-              ledRing: '#64748b',
-              tag: 'ROBOLAB SLA',
-            }
-          : {
-              // Default: PLA+ Matte Cobalt Blue 3D-Printed Competition Chassis
-              frame: [37, 99, 235] as Rgb,
-              frameAccent: [96, 165, 250] as Rgb,
-              frameStroke: '#93c5fd',
-              wing: [29, 78, 216] as Rgb,
-              wingStroke: '#93c5fd',
-              rim: '#cbd5e1',
-              rimInner: '#64748b',
-              ledOn: '#22d3ee',
-              ledHalo: 'rgba(34, 211, 238, 0.44)',
-              ledOff: '#0f172a',
-              ledRing: '#38bdf8',
-              tag: 'ROBOLAB LF',
-            };
-
-      const cosT = Math.cos(s.theta);
-      const sinT = Math.sin(s.theta);
-      const localToWorld = (lx: number, ly: number) => ({
-        wx: s.x + lx * rScale * cosT - ly * rScale * sinT,
-        wy: s.y + lx * rScale * sinT + ly * rScale * cosT,
+      threeCtrl.render({
+        width,
+        height,
+        isLight,
+        cameraMode,
+        camYaw,
+        camPitch,
+        camZoom,
+        chaseZoom,
+        chaseTiltDeg,
+        chaseFovDeg,
+        chaseYawOffset,
+        chaseFollowHeading,
+        robotX: s.x,
+        robotY: s.y,
+        robotTheta: s.theta,
+        robotScale: hardwareConfig.robotScale || 1.0,
+        wheelAngleL: s.wheelAngleL,
+        wheelAngleR: s.wheelAngleR,
+        chassisFinish: robotChassisStyle,
+        sensorCount: hardwareConfig.sensorCount,
+        sensorReadings,
+        hasEncoder: hardwareConfig.hasEncoder,
+        ultrasonicMode: hardwareConfig.ultrasonicMode,
+        isRunning,
+        planId: currentPlan?.planId ?? 1,
+        stepIndex: execStatus.stepIndex ?? chosenStep ?? 0,
+        speedL: liveSpeeds.l,
+        speedR: liveSpeeds.r,
+        startPos,
+        finishPos,
+        checkpoints: Object.entries(checkpoints)
+          .filter(([, cp]) => cp.saved)
+          .map(([cpKey, cp]) => ({
+            id: Number(cpKey),
+            x: cp.x,
+            y: cp.y,
+            deg: cp.deg,
+            active: activeCheckpoint === Number(cpKey),
+          })),
+        showTrail,
+        trail: trailRef.current,
+        stepMarkers: stepMarkersRef.current,
       });
-
-      const pointDepth = (wx: number, wy: number, wz: number): number => {
-        if (perspCam) {
-          return (wx - perspCam.cx) * perspCam.Fx + (wy - perspCam.cy) * perspCam.Fy + (wz - perspCam.cz) * perspCam.Fz;
-        }
-        const cx = wx - TRACK_W / 2;
-        const cy = wy - TRACK_H / 2;
-        const ry = cx * Math.sin(camYaw) + cy * Math.cos(camYaw);
-        return -ry - wz * 0.25;
-      };
-
-      // Directional studio light vector in world space
-      const sunX = -0.52;
-      const sunY = -0.44;
-
-      // Smooth Lambertian-shaded, depth-sorted 3D CAD extrusion helper (zero zebra stripes)
-      const drawCadExtrusion = (
-        localPts: Array<[number, number]>,
-        zBase: number,
-        zTop: number,
-        baseRgb: Rgb,
-        strokeColor?: string,
-        strokeWidth = 0.9,
-        topBright = 1.06
-      ) => {
-        const worldPts = localPts.map(([lx, ly]) => localToWorld(lx, ly));
-        const base2D = worldPts.map((p) => project3D(p.wx, p.wy, zBase * rScale));
-        const top2D = worldPts.map((p) => project3D(p.wx, p.wy, zTop * rScale));
-
-        // Sort side faces back-to-front by camera depth
-        const faces: Array<{ i: number; next: number; depth: number; shade: number }> = [];
-        for (let i = 0; i < localPts.length; i++) {
-          const next = (i + 1) % localPts.length;
-          const midX = (worldPts[i].wx + worldPts[next].wx) * 0.5;
-          const midY = (worldPts[i].wy + worldPts[next].wy) * 0.5;
-          const midZ = ((zBase + zTop) * 0.5) * rScale;
-          const ex = worldPts[next].wx - worldPts[i].wx;
-          const ey = worldPts[next].wy - worldPts[i].wy;
-          const len = Math.hypot(ex, ey) || 1;
-          const nx = ey / len;
-          const ny = -ex / len;
-          const ndotl = Math.max(-1, Math.min(1, nx * sunX + ny * sunY));
-          const shade = 0.66 + (ndotl * 0.5 + 0.5) * 0.34;
-          faces.push({ i, next, depth: pointDepth(midX, midY, midZ), shade });
-        }
-        faces.sort((a, b) => b.depth - a.depth);
-
-        for (const f of faces) {
-          ctx.fillStyle = shadeRgb(baseRgb, f.shade);
-          ctx.beginPath();
-          ctx.moveTo(base2D[f.i].sx, base2D[f.i].sy);
-          ctx.lineTo(base2D[f.next].sx, base2D[f.next].sy);
-          ctx.lineTo(top2D[f.next].sx, top2D[f.next].sy);
-          ctx.lineTo(top2D[f.i].sx, top2D[f.i].sy);
-          ctx.closePath();
-          ctx.fill();
-        }
-
-        // Top CAD face
-        ctx.fillStyle = shadeRgb(baseRgb, topBright);
-        ctx.beginPath();
-        top2D.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
-        ctx.closePath();
-        ctx.fill();
-        if (strokeColor) {
-          ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = strokeWidth;
-          ctx.stroke();
-        }
-      };
-
-      // Helper: Draw a true 3D horizontal cylinder along robot local Y-axis (wheels, N20 motors, transducers)
-      const drawAxisYCylinder = (
-        cxLocal: number,
-        czLocal: number,
-        radius: number,
-        yA: number,
-        yB: number,
-        segments: number,
-        baseRgb: Rgb,
-        opts?: {
-          treadGrooves?: boolean;
-          rimCap?: boolean;
-          wheelAngle?: number;
-          rimColor?: string;
-          rimInnerColor?: string;
-        }
-      ) => {
-        const yMin = Math.min(yA, yB);
-        const yMax = Math.max(yA, yB);
-        const ringA: Array<{ sx: number; sy: number; wx: number; wy: number; wz: number }> = [];
-        const ringB: Array<{ sx: number; sy: number; wx: number; wy: number; wz: number }> = [];
-
-        for (let i = 0; i < segments; i++) {
-          const ang = (i / segments) * Math.PI * 2;
-          const lx = cxLocal + Math.cos(ang) * radius;
-          const wz = (czLocal + Math.sin(ang) * radius) * rScale;
-          const wA = localToWorld(lx, yMin);
-          const wB = localToWorld(lx, yMax);
-          const pA = project3D(wA.wx, wA.wy, wz);
-          const pB = project3D(wB.wx, wB.wy, wz);
-          ringA.push({ sx: pA.sx, sy: pA.sy, wx: wA.wx, wy: wA.wy, wz });
-          ringB.push({ sx: pB.sx, sy: pB.sy, wx: wB.wx, wy: wB.wy, wz });
-        }
-
-        const drawCap = (yPos: number, ring: typeof ringA, isOuter: boolean) => {
-          ctx.fillStyle = shadeRgb(baseRgb, isOuter ? 0.84 : 0.62);
-          ctx.beginPath();
-          ring.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-          ctx.lineWidth = 0.85;
-          ctx.stroke();
-
-          if (opts?.rimCap) {
-            const rimR = radius * 0.62;
-            const hubR = radius * 0.22;
-            const rot = opts.wheelAngle ?? 0;
-
-            // Machined alloy wheel rim disc
-            ctx.beginPath();
-            for (let i = 0; i < 16; i++) {
-              const a = (i / 16) * Math.PI * 2;
-              const wp = localToWorld(cxLocal + Math.cos(a) * rimR, yPos);
-              const pt = project3D(wp.wx, wp.wy, (czLocal + Math.sin(a) * rimR) * rScale);
-              if (i === 0) ctx.moveTo(pt.sx, pt.sy);
-              else ctx.lineTo(pt.sx, pt.sy);
-            }
-            ctx.closePath();
-            ctx.fillStyle = opts.rimInnerColor ?? '#334155';
-            ctx.fill();
-            ctx.strokeStyle = opts.rimColor ?? '#cbd5e1';
-            ctx.lineWidth = 1.6;
-            ctx.stroke();
-
-            // 5 rotating machined wheel spokes
-            const cWorld = localToWorld(cxLocal, yPos);
-            const cProj = project3D(cWorld.wx, cWorld.wy, czLocal * rScale);
-            ctx.strokeStyle = opts.rimColor ?? '#e2e8f0';
-            ctx.lineWidth = Math.max(1.4, 2.0 * Math.min(1.5, cProj.scale * 0.42));
-            ctx.lineCap = 'round';
-            for (let sp = 0; sp < 5; sp++) {
-              const a = rot + (sp / 5) * Math.PI * 2;
-              const tipW = localToWorld(cxLocal + Math.cos(a) * (rimR * 0.92), yPos);
-              const tipP = project3D(tipW.wx, tipW.wy, (czLocal + Math.sin(a) * (rimR * 0.92)) * rScale);
-              ctx.beginPath();
-              ctx.moveTo(cProj.sx, cProj.sy);
-              ctx.lineTo(tipP.sx, tipP.sy);
-              ctx.stroke();
-            }
-
-            // Center stainless steel M2 axle nut
-            ctx.fillStyle = '#f8fafc';
-            ctx.strokeStyle = '#334155';
-            ctx.lineWidth = 0.9;
-            ctx.beginPath();
-            ctx.arc(cProj.sx, cProj.sy, Math.max(1.8, hubR * cProj.scale * rScale * 0.85), 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          }
-        };
-
-        const centerA = localToWorld(cxLocal, yMin);
-        const centerB = localToWorld(cxLocal, yMax);
-        const depthA = pointDepth(centerA.wx, centerA.wy, czLocal * rScale);
-        const depthB = pointDepth(centerB.wx, centerB.wy, czLocal * rScale);
-        const aIsFurther = depthA >= depthB;
-
-        // Draw far cap first
-        drawCap(aIsFurther ? yMin : yMax, aIsFurther ? ringA : ringB, aIsFurther ? yMin < 0 : yMax > 0);
-
-        // Sort cylindrical tread strips back-to-front
-        const strips: Array<{ i: number; next: number; depth: number; shade: number; midAng: number }> = [];
-        for (let i = 0; i < segments; i++) {
-          const next = (i + 1) % segments;
-          const midAng = ((i + 0.5) / segments) * Math.PI * 2;
-          const midX = (ringA[i].wx + ringB[next].wx) * 0.5;
-          const midY = (ringA[i].wy + ringB[next].wy) * 0.5;
-          const midZ = (ringA[i].wz + ringB[next].wz) * 0.5;
-          // Smooth cylindrical shading (bright rubber crown at top sin(ang)=+1, darker underside)
-          const topLight = Math.max(0, Math.sin(midAng));
-          const frontLight = Math.max(0, Math.cos(midAng)) * 0.22;
-          const specular = Math.pow(Math.max(0, Math.sin(midAng - 0.15)), 5) * 0.55;
-          const shade = 0.52 + topLight * 0.58 + frontLight + specular;
-          strips.push({ i, next, depth: pointDepth(midX, midY, midZ), shade, midAng });
-        }
-        strips.sort((a, b) => b.depth - a.depth);
-
-        for (const st of strips) {
-          ctx.fillStyle = shadeRgb(baseRgb, st.shade);
-          ctx.beginPath();
-          ctx.moveTo(ringA[st.i].sx, ringA[st.i].sy);
-          ctx.lineTo(ringA[st.next].sx, ringA[st.next].sy);
-          ctx.lineTo(ringB[st.next].sx, ringB[st.next].sy);
-          ctx.lineTo(ringB[st.i].sx, ringB[st.i].sy);
-          ctx.closePath();
-          ctx.fill();
-        }
-
-        // Animated radial rubber tread ribs around visible upper crown
-        if (opts?.treadGrooves) {
-          const rot = opts.wheelAngle ?? 0;
-          ctx.strokeStyle = 'rgba(2, 6, 23, 0.72)';
-          ctx.lineWidth = 1.25;
-          const treadCount = 14;
-          for (let t = 0; t < treadCount; t++) {
-            const a = ((rot + (t / treadCount) * Math.PI * 2) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-            if (Math.sin(a) < -0.15) continue; // underside hidden
-            const lx = cxLocal + Math.cos(a) * (radius + 0.15);
-            const wz = (czLocal + Math.sin(a) * (radius + 0.15)) * rScale;
-            const w1 = localToWorld(lx, yMin + 0.8);
-            const w2 = localToWorld(lx, yMax - 0.8);
-            const p1 = project3D(w1.wx, w1.wy, wz);
-            const p2 = project3D(w2.wx, w2.wy, wz);
-            ctx.beginPath();
-            ctx.moveTo(p1.sx, p1.sy);
-            ctx.lineTo(p2.sx, p2.sy);
-            ctx.stroke();
-          }
-        }
-
-        // Draw near cap last so spokes & hub are always sharp
-        drawCap(aIsFurther ? yMax : yMin, aIsFurther ? ringB : ringA, aIsFurther ? yMax > 0 : yMin < 0);
-      };
-
-      const sensorWingWidth =
-        hardwareConfig.sensorCount === 2
-          ? 18
-          : hardwareConfig.sensorCount === 4
-          ? 26
-          : Math.max(34, Math.min(45, 24 + hardwareConfig.sensorCount * 1.5));
-      const sSpan =
-        hardwareConfig.sensorCount === 2
-          ? 18
-          : hardwareConfig.sensorCount === 4
-          ? 30
-          : (sensorWingWidth - 4.5) * 2;
-
-      if (cameraMode === '2d_top') {
-        // ── HIGH-PRECISION CAD 2D TOP-DOWN 3D-PRINTED LINE FOLLOWER RENDERER ──
-        const fitScale = Math.min((cw - 60) / TRACK_W, (ch - 60) / TRACK_H) * camZoom;
-        const robotCenter = project3D(s.x, s.y, 0);
-        ctx.save();
-        ctx.translate(robotCenter.sx, robotCenter.sy);
-        ctx.rotate(s.theta);
-        ctx.scale(fitScale * rScale, fitScale * rScale);
-
-        const sw = sensorWingWidth;
-
-        // 1. Soft Grounded Ambient Shadow
-        ctx.save();
-        ctx.shadowColor = 'rgba(2, 6, 23, 0.36)';
-        ctx.shadowBlur = 12;
-        ctx.shadowOffsetY = 2;
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.22)';
-        ctx.beginPath();
-        ctx.roundRect(-34, -30, 77, 60, 14);
-        ctx.fill();
-        ctx.restore();
-
-        // 2. Dual N20 Gearmotors + Charcoal Competition Tires with Tread
-        for (const side of [-1, 1]) {
-          ctx.fillStyle = '#eab308';
-          ctx.strokeStyle = '#a16207';
-          ctx.lineWidth = 0.7;
-          ctx.beginPath();
-          ctx.roundRect(-20, side > 0 ? 12 : -19.5, 14, 7.5, 1.5);
-          ctx.fill();
-          ctx.stroke();
-
-          const tireY = side > 0 ? 20.5 : -30.5;
-          const tireGrad = ctx.createLinearGradient(-24, tireY, -1, tireY + 10);
-          tireGrad.addColorStop(0, '#0f172a');
-          tireGrad.addColorStop(0.5, '#334155');
-          tireGrad.addColorStop(1, '#0f172a');
-          ctx.fillStyle = tireGrad;
-          ctx.strokeStyle = '#64748b';
-          ctx.lineWidth = 0.85;
-          ctx.beginPath();
-          ctx.roundRect(-24.5, tireY, 23, 10, 3.5);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.strokeStyle = 'rgba(2, 6, 23, 0.82)';
-          ctx.lineWidth = 1.1;
-          const treadPhase = ((s.wheelAngle * 5) % 5 + 5) % 5;
-          for (let tx = -22 + treadPhase; tx <= -3; tx += 5) {
-            ctx.beginPath();
-            ctx.moveTo(tx, tireY + 1.2);
-            ctx.lineTo(tx, tireY + 8.8);
-            ctx.stroke();
-          }
-        }
-
-        // 3. Twin 3D-Printed Front Sensor A-Frame Struts (with weight-saving center cutout)
-        ctx.fillStyle = shadeRgb(chassisPalette.frame, 0.92);
-        ctx.strokeStyle = chassisPalette.frameStroke;
-        ctx.lineWidth = 1.1;
-        for (const side of [-1, 1]) {
-          ctx.beginPath();
-          ctx.moveTo(14, side * 5);
-          ctx.lineTo(14, side * 12.5);
-          ctx.lineTo(31, side * (sw * 0.48));
-          ctx.lineTo(33.5, side * (sw * 0.34));
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        }
-
-        // 4. Low-Profile Curved Front Sensor Wing
-        ctx.fillStyle = shadeRgb(chassisPalette.wing, 1.0);
-        ctx.strokeStyle = chassisPalette.wingStroke;
-        ctx.lineWidth = 1.15;
-        ctx.beginPath();
-        ctx.moveTo(43.2, 0);
-        ctx.bezierCurveTo(43.2, -sw * 0.45, 38.5, -sw * 0.88, 30.2, -sw);
-        ctx.lineTo(25.2, -sw * 0.95);
-        ctx.bezierCurveTo(29.8, -sw * 0.52, 32.5, -sw * 0.25, 33.5, 0);
-        ctx.bezierCurveTo(32.5, sw * 0.25, 29.8, sw * 0.52, 25.2, sw * 0.95);
-        ctx.lineTo(30.2, sw);
-        ctx.bezierCurveTo(38.5, sw * 0.88, 43.2, sw * 0.45, 43.2, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // 5. Sculpted 3D-Printed Main Unibody Chassis
-        ctx.fillStyle = shadeRgb(chassisPalette.frame, 1.04);
-        ctx.strokeStyle = chassisPalette.frameStroke;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(19, -11);
-        ctx.lineTo(19, 11);
-        ctx.quadraticCurveTo(14, 18, 5, 19.5);
-        ctx.lineTo(-24, 19.5);
-        ctx.quadraticCurveTo(-34, 16, -35.5, 0);
-        ctx.quadraticCurveTo(-34, -16, -24, -19.5);
-        ctx.lineTo(5, -19.5);
-        ctx.quadraticCurveTo(14, -18, 19, -11);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // 6. Rear LiPo Battery Pack + Retaining Strap
-        ctx.fillStyle = '#0f172a';
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.roundRect(-29.5, -11, 14.5, 22, 2.2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = shadeRgb(chassisPalette.frameAccent, 0.9);
-        ctx.fillRect(-24.2, -11.5, 3.8, 23);
-
-        // 7. Central 0.96" OLED Display
-        ctx.fillStyle = '#050914';
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 0.95;
-        ctx.beginPath();
-        ctx.roundRect(-8.5, -9, 18.5, 18, 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.save();
-        ctx.rotate(-Math.PI / 2);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = '800 3.0px monospace';
-        ctx.fillText(chassisPalette.tag, 0, -4.4);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.font = '800 2.7px monospace';
-        ctx.fillText(`P:${currentPlan?.planId ?? 1} S:${execStatus.stepIndex ?? chosenStep ?? 0}`, 0, 0.3);
-        ctx.fillStyle = isRunning ? '#4ade80' : '#94a3b8';
-        ctx.font = '700 2.6px monospace';
-        ctx.fillText(isRunning ? `${liveSpeeds.l}/${liveSpeeds.r}` : 'READY', 0, 4.6);
-        ctx.restore();
-
-        ctx.restore();
-      } else {
-        // ── TRUE 3D-PRINTED CAD COMPETITION LINE FOLLOWER RENDERER (Chase, POV, 3D) ──
-        // 1. Grounded Ambient-Occlusion Contact Shadows directly under tires, caster & sensor boom
-        const drawShadowEllipse = (lx: number, ly: number, rx: number, ry: number, alpha = 0.28) => {
-          ctx.fillStyle = `rgba(15, 23, 42, ${alpha})`;
-          ctx.beginPath();
-          for (let i = 0; i < 16; i++) {
-            const a = (i / 16) * Math.PI * 2;
-            const wp = localToWorld(lx + Math.cos(a) * rx, ly + Math.sin(a) * ry);
-            const pt = project3D(wp.wx, wp.wy, 0.25);
-            if (i === 0) ctx.moveTo(pt.sx, pt.sy);
-            else ctx.lineTo(pt.sx, pt.sy);
-          }
-          ctx.closePath();
-          ctx.fill();
-        };
-        drawShadowEllipse(-13, -25.5, 14.5, 7.5, 0.34); // Left tire contact shadow
-        drawShadowEllipse(-13, 25.5, 14.5, 7.5, 0.34); // Right tire contact shadow
-        drawShadowEllipse(-8, 0, 26, 17, 0.16); // Main deck soft AO
-        drawShadowEllipse(34, 0, 10, sensorWingWidth * 0.92, 0.18); // Front wing low shadow
-
-        // 2. Rear Metallic Ball-Caster touching floor under tail skirt
-        const casterW = localToWorld(-32.5, 0);
-        const casterP = project3D(casterW.wx, casterW.wy, 2.8 * rScale);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.arc(casterP.sx, casterP.sy, Math.max(2.2, 3.0 * casterP.scale * rScale), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // 3. Low-Profile Curved Front Sensor Wing (drawn first for accurate front-to-back depth in Chase/POV)
-        const sensorWingPts: Array<[number, number]> = [
-          [43.2, 0],
-          [42.0, -sensorWingWidth * 0.28],
-          [39.2, -sensorWingWidth * 0.56],
-          [35.2, -sensorWingWidth * 0.82],
-          [30.2, -sensorWingWidth],
-          [24.8, -sensorWingWidth * 0.95],
-          [28.5, -sensorWingWidth * 0.62],
-          [31.5, -sensorWingWidth * 0.32],
-          [32.6, 0],
-          [31.5, sensorWingWidth * 0.32],
-          [28.5, sensorWingWidth * 0.62],
-          [24.8, sensorWingWidth * 0.95],
-          [30.2, sensorWingWidth],
-          [35.2, sensorWingWidth * 0.82],
-          [39.2, sensorWingWidth * 0.56],
-          [42.0, sensorWingWidth * 0.28],
-        ];
-        // Dark slim optical sensor PCB underneath (sits very close to floor z=2.0..4.4)
-        drawCadExtrusion(sensorWingPts, 2.0, 4.4, [15, 23, 42], '#334155', 0.8, 1.0);
-        // Chamfered 3D-printed glare shroud cap on top of sensor PCB (z=4.4..6.2)
-        drawCadExtrusion(
-          [
-            [42.2, 0],
-            [40.8, -sensorWingWidth * 0.30],
-            [38.0, -sensorWingWidth * 0.58],
-            [34.2, -sensorWingWidth * 0.84],
-            [29.8, -sensorWingWidth * 0.96],
-            [26.6, -sensorWingWidth * 0.90],
-            [29.6, -sensorWingWidth * 0.56],
-            [32.4, -sensorWingWidth * 0.26],
-            [33.4, 0],
-            [32.4, sensorWingWidth * 0.26],
-            [29.6, sensorWingWidth * 0.56],
-            [26.6, sensorWingWidth * 0.90],
-            [29.8, sensorWingWidth * 0.96],
-            [34.2, sensorWingWidth * 0.84],
-            [38.0, sensorWingWidth * 0.58],
-            [40.8, sensorWingWidth * 0.30],
-          ],
-          4.4,
-          6.2,
-          chassisPalette.wing,
-          chassisPalette.wingStroke,
-          0.95,
-          1.08
-        );
-
-        // 4. Twin 3D-Printed Tapered A-Frame Boom Arms (open center weight-saving truss)
-        for (const side of [-1, 1]) {
-          drawCadExtrusion(
-            [
-              [14, side * 5.2],
-              [14, side * 12.2],
-              [31.5, side * (sensorWingWidth * 0.46)],
-              [33.5, side * (sensorWingWidth * 0.31)],
-            ],
-            4.5,
-            7.4,
-            chassisPalette.frame,
-            chassisPalette.frameStroke,
-            0.85,
-            1.05
-          );
-          // 3D-printed stiffening spine ridge along each boom arm
-          drawCadExtrusion(
-            [
-              [15, side * 7.2],
-              [15, side * 9.8],
-              [31.5, side * (sensorWingWidth * 0.40)],
-              [32.4, side * (sensorWingWidth * 0.34)],
-            ],
-            7.4,
-            8.8,
-            chassisPalette.frameAccent,
-            undefined,
-            0,
-            1.08
-          );
-        }
-
-        // 5. Dual True 3D Cylindrical Competition Wheels + N20 Micro Metal Gearmotors
-        // Determine left vs right wheel draw order by camera depth so near wheel cleanly overlaps
-        const leftWheelDepth = pointDepth(localToWorld(-13, -25).wx, localToWorld(-13, -25).wy, 11.5 * rScale);
-        const rightWheelDepth = pointDepth(localToWorld(-13, 25).wx, localToWorld(-13, 25).wy, 11.5 * rScale);
-        const wheelOrder: Array<-1 | 1> = leftWheelDepth >= rightWheelDepth ? [-1, 1] : [1, -1];
-
-        const drawMotorAndWheel = (side: -1 | 1) => {
-          // Brushed steel cylindrical N20 motor body
-          drawAxisYCylinder(-13, 11.5, 4.6, side * 11.5, side * 17.2, 12, [148, 163, 184]);
-          // Brass N20 micro reduction gearbox block
-          drawCadExtrusion(
-            [
-              [-8.5, side * 16.8],
-              [-8.5, side * 20.5],
-              [-17.5, side * 20.5],
-              [-17.5, side * 16.8],
-            ],
-            7.0,
-            16.0,
-            [202, 158, 42],
-            '#fef08a',
-            0.65,
-            1.08
-          );
-          // 3D-printed motor clamp collar arch
-          drawCadExtrusion(
-            [
-              [-9.8, side * 13.0],
-              [-9.8, side * 16.2],
-              [-16.2, side * 16.2],
-              [-16.2, side * 13.0],
-            ],
-            6.5,
-            17.0,
-            chassisPalette.frame,
-            chassisPalette.frameStroke,
-            0.75,
-            1.1
-          );
-          // True 3D cylindrical rubber tire + rotating 5-spoke alloy wheel rim
-          drawAxisYCylinder(-13, 11.5, 11.5, side * 20.6, side * 30.2, 20, [26, 33, 47], {
-            treadGrooves: true,
-            rimCap: true,
-            wheelAngle: s.wheelAngle,
-            rimColor: chassisPalette.rim,
-            rimInnerColor: chassisPalette.rimInner,
-          });
-        };
-
-        // Draw far wheel assembly before main body
-        drawMotorAndWheel(wheelOrder[0]);
-
-        // 6. Sculpted Multi-Layer Chamfered 3D-Printed Unibody Chassis Frame
-        // Lower chamfer step (inset slightly for real 3D-printed CAD bevel)
-        drawCadExtrusion(
-          [
-            [18.5, -10.5],
-            [18.5, 10.5],
-            [11.5, 16.8],
-            [2, 18.2],
-            [-23, 18.2],
-            [-31.5, 13.5],
-            [-35.0, 5.5],
-            [-35.0, -5.5],
-            [-31.5, -13.5],
-            [-23, -18.2],
-            [2, -18.2],
-            [11.5, -16.8],
-          ],
-          5.0,
-          7.6,
-          chassisPalette.frame,
-          undefined,
-          0,
-          0.92
-        );
-        // Main 3D-printed unibody deck shell
-        drawCadExtrusion(
-          [
-            [20.2, -10.2],
-            [20.2, 10.2],
-            [13.5, 17.5],
-            [3.5, 19.6],
-            [-24.2, 19.6],
-            [-32.5, 14.5],
-            [-36.5, 5.8],
-            [-36.5, -5.8],
-            [-32.5, -14.5],
-            [-24.2, -19.6],
-            [3.5, -19.6],
-            [13.5, -17.5],
-          ],
-          7.6,
-          11.2,
-          chassisPalette.frame,
-          chassisPalette.frameStroke,
-          1.0,
-          1.06
-        );
-        // Side 3D-printed stiffening fender rails along chassis flanks
-        for (const side of [-1, 1]) {
-          drawCadExtrusion(
-            [
-              [12, side * 15.8],
-              [12, side * 18.6],
-              [-24, side * 18.6],
-              [-24, side * 15.8],
-            ],
-            11.2,
-            12.8,
-            chassisPalette.frameAccent,
-            chassisPalette.frameStroke,
-            0.65,
-            1.08
-          );
-        }
-
-        // Draw near wheel assembly cleanly outside main body
-        drawMotorAndWheel(wheelOrder[1]);
-
-        // 7. Rear 2S/3S LiPo Battery Pack + 3D-Printed Cradle & Strap
-        drawCadExtrusion(
-          [
-            [-14.5, -11.8],
-            [-14.5, 11.8],
-            [-30.2, 11.8],
-            [-30.2, -11.8],
-          ],
-          11.2,
-          17.6,
-          [18, 24, 38],
-          '#475569',
-          0.85,
-          1.05
-        );
-        // 3D-printed battery retention strap across LiPo center
-        drawCadExtrusion(
-          [
-            [-20.5, -12.6],
-            [-20.5, 12.6],
-            [-24.5, 12.6],
-            [-24.5, -12.6],
-          ],
-          11.2,
-          18.2,
-          chassisPalette.frameAccent,
-          chassisPalette.frameStroke,
-          0.6,
-          1.12
-        );
-        // Neat twin power leads (red/black) tucked from LiPo to controller PCB
-        for (const wire of [
-          { yOff: -4.2, col: '#dc2626' },
-          { yOff: -1.8, col: '#1e293b' },
-        ]) {
-          const w0 = localToWorld(-14.5, wire.yOff);
-          const w1 = localToWorld(-11.5, wire.yOff - 2.0);
-          const p0 = project3D(w0.wx, w0.wy, 15.2 * rScale);
-          const p1 = project3D(w1.wx, w1.wy, 13.0 * rScale);
-          ctx.strokeStyle = wire.col;
-          ctx.lineWidth = 1.6;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(p0.sx, p0.sy);
-          ctx.lineTo(p1.sx, p1.sy);
-          ctx.stroke();
-        }
-
-        // 8. Matte-Black Main Controller PCB + 4 Brass M3 Standoffs + 6 Miniature Metallic SMD Switches
-        drawCadExtrusion(
-          [
-            [14.5, -12.2],
-            [14.5, 12.2],
-            [-12.5, 12.2],
-            [-12.5, -12.2],
-          ],
-          11.3,
-          13.0,
-          [14, 20, 32],
-          '#334155',
-          0.85,
-          1.08
-        );
-        // 4 Brass M3 mounting screws on controller PCB corners
-        for (const [sx, sy] of [
-          [12.2, -10.0],
-          [12.2, 10.0],
-          [-10.2, -10.0],
-          [-10.2, 10.0],
-        ] as Array<[number, number]>) {
-          const swP = localToWorld(sx, sy);
-          const sp = project3D(swP.wx, swP.wy, 13.2 * rScale);
-          ctx.fillStyle = '#eab308';
-          ctx.strokeStyle = '#713f12';
-          ctx.lineWidth = 0.6;
-          ctx.beginPath();
-          ctx.arc(sp.sx, sp.sy, Math.max(1.2, 1.45 * sp.scale * rScale), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-        // 6 Proportionate miniature metallic SMD push-buttons (3 left, 3 right)
-        for (const bx of [5.5, 1.0, -3.5]) {
-          for (const side of [-1, 1]) {
-            const bp = localToWorld(bx, side * 14.2);
-            const pp = project3D(bp.wx, bp.wy, 12.2 * rScale);
-            ctx.fillStyle = '#1e293b';
-            ctx.strokeStyle = '#94a3b8';
-            ctx.lineWidth = 0.75;
-            ctx.beginPath();
-            ctx.arc(pp.sx, pp.sy, Math.max(1.3, 1.45 * pp.scale * rScale), 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          }
-        }
-
-        // 9. Ergonomic Angled 0.96" OLED Module on 3D-Printed Tilted Bracket (tilted toward Chase Cam!)
-        const oledCorners3D = [
-          { wp: localToWorld(9.2, -8.8), z: 18.8 }, // front-left (higher)
-          { wp: localToWorld(9.2, 8.8), z: 18.8 }, // front-right (higher)
-          { wp: localToWorld(-6.2, 8.8), z: 14.0 }, // rear-right (lower)
-          { wp: localToWorld(-6.2, -8.8), z: 14.0 }, // rear-left (lower)
-        ];
-        const oledBase2D = oledCorners3D.map((c) => project3D(c.wp.wx, c.wp.wy, 13.0 * rScale));
-        const oledTop2D = oledCorners3D.map((c) => project3D(c.wp.wx, c.wp.wy, c.z * rScale));
-
-        // 3D-printed angled OLED cradle side walls
-        for (let i = 0; i < 4; i++) {
-          const nxt = (i + 1) % 4;
-          ctx.fillStyle = shadeRgb(chassisPalette.frame, i === 2 ? 0.76 : 0.62);
-          ctx.beginPath();
-          ctx.moveTo(oledBase2D[i].sx, oledBase2D[i].sy);
-          ctx.lineTo(oledBase2D[nxt].sx, oledBase2D[nxt].sy);
-          ctx.lineTo(oledTop2D[nxt].sx, oledTop2D[nxt].sy);
-          ctx.lineTo(oledTop2D[i].sx, oledTop2D[i].sy);
-          ctx.closePath();
-          ctx.fill();
-        }
-        // Dark glass OLED display face
-        ctx.fillStyle = '#050a14';
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        oledTop2D.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.sx, pt.sy) : ctx.lineTo(pt.sx, pt.sy)));
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Crisp tilted OLED telemetry bars interpolated on the angled glass plane
-        const oledBar = (uFrac: number, y1: number, y2: number, col: string, w: number) => {
-          const lx = -6.2 + (9.2 - -6.2) * uFrac;
-          const z = (14.0 + (18.8 - 14.0) * uFrac + 0.25) * rScale;
-          const pA = project3D(localToWorld(lx, y1).wx, localToWorld(lx, y1).wy, z);
-          const pB = project3D(localToWorld(lx, y2).wx, localToWorld(lx, y2).wy, z);
-          ctx.strokeStyle = col;
-          ctx.lineWidth = Math.max(1.1, w * Math.min(1.4, pA.scale * 0.4));
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(pA.sx, pA.sy);
-          ctx.lineTo(pB.sx, pB.sy);
-          ctx.stroke();
-        };
-        oledBar(0.78, -6.5, 6.5, '#38bdf8', 2.0);
-        oledBar(0.54, -6.5, 3.8, '#e2e8f0', 1.5);
-        oledBar(0.32, -6.5, 6.2, isRunning ? '#22d3ee' : '#64748b', 1.4);
-        oledBar(0.14, -6.5, 1.8, isRunning ? '#4ade80' : '#475569', 1.5);
-      }
-
-      // Optional Ultrasonic Sensor HC-SR04 with realistic twin silver cylindrical transducers
-      if (hardwareConfig.ultrasonicMode !== 'none') {
-        drawCadExtrusion(
-          [
-            [20.5, -9.5],
-            [20.5, 9.5],
-            [16.5, 9.5],
-            [16.5, -9.5],
-          ],
-          11.4,
-          19.2,
-          [2, 132, 199],
-          '#7dd3fc',
-          0.85,
-          1.08
-        );
-        for (const eyeY of [-5.0, 5.0]) {
-          const eyeW = localToWorld(21.4, eyeY);
-          const eye2D = project3D(eyeW.wx, eyeW.wy, 15.6 * rScale);
-          const rEye = Math.max(2.0, 2.8 * eye2D.scale * rScale);
-          ctx.fillStyle = '#e2e8f0';
-          ctx.strokeStyle = '#334155';
-          ctx.lineWidth = 1.0;
-          ctx.beginPath();
-          ctx.arc(eye2D.sx, eye2D.sy, rEye, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.arc(eye2D.sx, eye2D.sy, rEye * 0.55, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      // Crisp Proportionate Front SMD Optical Sensor Array (embedded cleanly along low sensor wing)
-      const sCount = hardwareConfig.sensorCount;
-      for (let i = 0; i < sCount; i++) {
-        const frac = sCount <= 1 ? 0 : i / (sCount - 1) - 0.5;
-        const ly = frac * sSpan;
-        const lx = 37.5 - Math.pow(Math.abs(frac) * 1.4, 1.55) * 6.5;
-        const spWorld = localToWorld(lx, ly);
-        const isOnLine = sensorReadings[i];
-
-        // Subtle floor IR reflection pinpoint directly on track line
-        const floor2d = project3D(spWorld.wx, spWorld.wy, 0.5);
-        const floorR = Math.max(1.1, Math.min(2.6, 1.3 * floor2d.scale * rScale));
-        ctx.fillStyle = isOnLine ? chassisPalette.ledHalo : 'rgba(148, 163, 184, 0.14)';
-        ctx.beginPath();
-        ctx.arc(floor2d.sx, floor2d.sy, floorR, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Compact SMD LED indicator embedded flush on the low-profile sensor shroud (z = 6.3)
-        const sp2d = project3D(spWorld.wx, spWorld.wy, 6.35 * rScale);
-        const ledR = Math.max(1.5, Math.min(3.1, 1.55 * sp2d.scale * rScale));
-        if (isOnLine) {
-          ctx.fillStyle = chassisPalette.ledHalo;
-          ctx.beginPath();
-          ctx.arc(sp2d.sx, sp2d.sy, ledR * 2.05, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = isOnLine ? chassisPalette.ledOn : chassisPalette.ledOff;
-        ctx.strokeStyle = isOnLine ? '#ffffff' : chassisPalette.ledRing;
-        ctx.lineWidth = 0.85;
-        ctx.beginPath();
-        ctx.arc(sp2d.sx, sp2d.sy, ledR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
     };
 
     rafId = requestAnimationFrame(tick);
@@ -3021,118 +1470,24 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     activeCheckpoint,
   ]);
 
-  // Convert click on canvas to exact 2D track coordinates (inverting the 3D/2D camera floor projection)
+  // Convert click on WebGL canvas to exact 2D track coordinates via Three.js Raycaster
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (isRunning) return;
     const effectiveTool = placementTool !== 'none' ? placementTool : freeMoveMode ? 'robot' : 'none';
     if (effectiveTool === 'none') return;
     const canvas = viewportCanvasRef.current;
-    if (!canvas) return;
+    const threeCtrl = threeSceneRef.current;
+    if (!canvas || !threeCtrl) return;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    const cw = canvas.width;
-    const ch = canvas.height;
-    const sx = ((e.clientX - rect.left) / rect.width) * cw;
-    const sy = ((e.clientY - rect.top) / rect.height) * ch;
+    const normX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const normY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const hit = threeCtrl.unprojectFloor(normX, normY);
+    if (!hit) return;
 
-    let clickX = ((e.clientX - rect.left) / rect.width) * TRACK_W;
-    let clickY = ((e.clientY - rect.top) / rect.height) * TRACK_H;
-
-    if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
-      // Exact 3D ray-to-floor (wz = 0) intersection matching perspCam in tick()
-      const sc = smoothCamRef.current;
-      const rScaleCam = (hardwareConfig.robotScale || 1.0) * 1.18;
-      const clampedFov = Math.max(58, Math.min(125, chaseFovDeg));
-      const focal = (cw * 0.5) / Math.tan(((clampedFov * Math.PI) / 180) * 0.5);
-
-      let cx: number, cy: number, cz: number;
-      let hCos: number, hSin: number, sinT: number, cosT: number, cyScreen: number;
-
-      if (cameraMode === 'pov_cam') {
-        const hHeading = sc.theta + chaseYawOffset * 0.35;
-        hCos = Math.cos(hHeading);
-        hSin = Math.sin(hHeading);
-        const povTilt = (Math.max(60, Math.min(82, 78 + (chaseTiltDeg - 45) * 0.25)) * Math.PI) / 180;
-        sinT = Math.sin(povTilt);
-        cosT = Math.cos(povTilt);
-        const zoomNorm = Math.max(0.7, Math.min(1.55, chaseZoom / 2.5));
-        const camBack = (74 / zoomNorm) * rScaleCam;
-        cx = sc.x - hCos * camBack;
-        cy = sc.y - hSin * camBack;
-        cz = (46 / Math.sqrt(zoomNorm)) * rScaleCam;
-        cyScreen = ch * 0.44;
-      } else {
-        const hHeading = chaseFollowHeading ? sc.theta + chaseYawOffset : -Math.PI / 2 + chaseYawOffset;
-        hCos = Math.cos(hHeading);
-        hSin = Math.sin(hHeading);
-        const tiltRad = (Math.max(8, Math.min(76, chaseTiltDeg)) * Math.PI) / 180;
-        sinT = Math.sin(tiltRad);
-        cosT = Math.cos(tiltRad);
-        const lookAhead = chaseFollowHeading ? 18 * rScaleCam : 0;
-        const tx = sc.x + Math.cos(sc.theta) * lookAhead;
-        const ty = sc.y + Math.sin(sc.theta) * lookAhead;
-        const dist = 420 / Math.max(0.65, chaseZoom);
-        cx = tx - hCos * dist * sinT;
-        cy = ty - hSin * dist * sinT;
-        cz = 6 * rScaleCam + dist * cosT;
-        cyScreen = ch * 0.52;
-      }
-
-      const Fx = hCos * sinT, Fy = hSin * sinT, Fz = -cosT;
-      const Rx = -hSin, Ry = hCos;
-      const Ux = hCos * cosT, Uy = hSin * cosT, Uz = sinT;
-      const ndcX = (sx - cw * 0.5) / focal;
-      const ndcY = (cyScreen - sy) / focal;
-      const rayX = Fx + ndcX * Rx + ndcY * Ux;
-      const rayY = Fy + ndcX * Ry + ndcY * Uy;
-      const rayZ = Fz + ndcY * Uz;
-      if (rayZ < -1e-4) {
-        const t = -cz / rayZ;
-        clickX = cx + t * rayX;
-        clickY = cy + t * rayY;
-      }
-    } else {
-      const projectFloorPoint = (wx: number, wy: number): { sx: number; sy: number } => {
-        if (cameraMode === '2d_top') {
-          const fitScale = Math.min((cw - 60) / TRACK_W, (ch - 60) / TRACK_H) * camZoom;
-          return {
-            sx: cw / 2 + (wx - TRACK_W / 2) * fitScale,
-            sy: ch / 2 + (wy - TRACK_H / 2) * fitScale,
-          };
-        }
-        const cx = wx - TRACK_W / 2;
-        const cy = wy - TRACK_H / 2;
-        const cosY = Math.cos(camYaw);
-        const sinY = Math.sin(camYaw);
-        const rx = cx * cosY - cy * sinY;
-        const ry = cx * sinY + cy * cosY;
-        const baseScale = Math.min(cw / 1420, ch / 860) * camZoom;
-        return {
-          sx: cw * 0.50 + rx * baseScale,
-          sy: ch * 0.50 + ry * Math.cos(camPitch) * baseScale,
-        };
-      };
-
-      const p00 = projectFloorPoint(0, 0);
-      const p10 = projectFloorPoint(TRACK_W, 0);
-      const p01 = projectFloorPoint(0, TRACK_H);
-
-      const a = (p10.sx - p00.sx) / TRACK_W;
-      const b = (p10.sy - p00.sy) / TRACK_W;
-      const c = (p01.sx - p00.sx) / TRACK_H;
-      const d = (p01.sy - p00.sy) / TRACK_H;
-      const det = a * d - b * c;
-      if (Math.abs(det) > 1e-8) {
-        const dx = sx - p00.sx;
-        const dy = sy - p00.sy;
-        clickX = (d * dx - c * dy) / det;
-        clickY = (-b * dx + a * dy) / det;
-      }
-    }
-
-    const tx = Math.max(36, Math.min(TRACK_W - 36, Math.round(clickX)));
-    const ty = Math.max(36, Math.min(TRACK_H - 36, Math.round(clickY)));
+    const tx = Math.max(36, Math.min(TRACK_W - 36, Math.round(hit.x)));
+    const ty = Math.max(36, Math.min(TRACK_H - 36, Math.round(hit.y)));
 
     if (effectiveTool === 'start') {
       setStartPos({ x: tx, y: ty });
@@ -3257,7 +1612,6 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             className={barSelect}
           >
             <option value="chase_cam">Chase Cam</option>
-            <option value="pov_cam">Kamera Robot</option>
             <option value="3d_persp">3D Perspektif</option>
             <option value="2d_top">2D Atas</option>
           </select>
@@ -3270,7 +1624,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
+                if (cameraMode === 'chase_cam') {
                   setChaseZoom((z) => Math.max(0.8, Number((z - 0.25).toFixed(2))));
                 } else {
                   setCamZoom((z) => Math.max(0.55, Number((z - 0.15).toFixed(2))));
@@ -3284,14 +1638,14 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
             <span className="px-1.5 text-[11px] font-mono font-semibold opacity-80">
-              {cameraMode === 'chase_cam' || cameraMode === 'pov_cam'
+              {cameraMode === 'chase_cam'
                 ? `${chaseZoom.toFixed(1)}×`
                 : `${Math.round(camZoom * 100)}%`}
             </span>
             <button
               type="button"
               onClick={() => {
-                if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
+                if (cameraMode === 'chase_cam') {
                   setChaseZoom((z) => Math.min(4.0, Number((z + 0.25).toFixed(2))));
                 } else {
                   setCamZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))));
@@ -3469,8 +1823,6 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
 
             <canvas
               ref={viewportCanvasRef}
-              width={1280}
-              height={760}
               aria-label="Lintasan robot"
               onClick={handleCanvasClick}
               onMouseDown={(e) => {
@@ -3484,9 +1836,9 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 dragRef.current.lastX = e.clientX;
                 dragRef.current.lastY = e.clientY;
                 if (cameraMode === '3d_persp') {
-                  setCamYaw((y) => y + dx * 0.006);
-                  setCamPitch((p) => Math.max(0.3, Math.min(1.35, p + dy * 0.005)));
-                } else if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
+                  setCamYaw((y) => y - dx * 0.006);
+                  setCamPitch((p) => Math.max(0.28, Math.min(1.38, p + dy * 0.005)));
+                } else if (cameraMode === 'chase_cam') {
                   setChaseYawOffset((y) => y + dx * 0.007);
                   setChaseTiltDeg((t) => Math.max(8, Math.min(76, Math.round(t - dy * 0.25))));
                 }
@@ -3498,7 +1850,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 dragRef.current.active = false;
               }}
               onWheel={(e) => {
-                if (cameraMode === 'chase_cam' || cameraMode === 'pov_cam') {
+                if (cameraMode === 'chase_cam') {
                   setChaseZoom((z) => Math.max(0.8, Math.min(4.0, Number((z - e.deltaY * 0.0012).toFixed(2)))));
                 } else {
                   setCamZoom((z) => Math.max(0.55, Math.min(2.2, z - e.deltaY * 0.0008)));
@@ -3510,7 +1862,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             />
 
             {/* Bottom-Left Camera Controls (2.5x · 45° · 100° · Follow) */}
-            {(cameraMode === 'chase_cam' || cameraMode === 'pov_cam') && (
+            {cameraMode === 'chase_cam' && (
               <div
                 className={`absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-1 px-2 py-1 rounded-lg border backdrop-blur-sm text-[11px] font-mono ${
                   isLight
@@ -3562,30 +1914,26 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 >
                   {chaseFovDeg}°
                 </button>
-                {cameraMode === 'chase_cam' && (
-                  <>
-                    <span className="opacity-30">·</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setChaseFollowHeading((v) => !v);
-                        setChaseYawOffset(0);
-                      }}
-                      title="Ikuti arah hadap robot atau kunci orientasi lintasan seperti mode kalibrasi"
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold cursor-pointer transition ${
-                        chaseFollowHeading
-                          ? isLight
-                            ? 'bg-sky-100 text-sky-700'
-                            : 'bg-sky-500/20 text-sky-300'
-                          : isLight
-                          ? 'hover:bg-slate-100 text-slate-600'
-                          : 'hover:bg-slate-800 text-slate-400'
-                      }`}
-                    >
-                      {chaseFollowHeading ? 'Follow Arah' : 'Sudut Tetap'}
-                    </button>
-                  </>
-                )}
+                <span className="opacity-30">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChaseFollowHeading((v) => !v);
+                    setChaseYawOffset(0);
+                  }}
+                  title="Ikuti arah hadap robot atau kunci orientasi lintasan seperti mode kalibrasi"
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold cursor-pointer transition ${
+                    chaseFollowHeading
+                      ? isLight
+                        ? 'bg-sky-100 text-sky-700'
+                        : 'bg-sky-500/20 text-sky-300'
+                      : isLight
+                      ? 'hover:bg-slate-100 text-slate-600'
+                      : 'hover:bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {chaseFollowHeading ? 'Follow Arah' : 'Sudut Tetap'}
+                </button>
                 {(Math.abs(chaseYawOffset) > 0.05 || chaseTiltDeg !== 45 || chaseZoom !== 2.5) && (
                   <button
                     type="button"
@@ -3603,33 +1951,6 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                     Reset
                   </button>
                 )}
-              </div>
-            )}
-
-            {/* Minimal Onboard Sensor Strip HUD in Kamera Robot (POV) */}
-            {cameraMode === 'pov_cam' && placementTool === 'none' && (
-              <div
-                className={`absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border backdrop-blur-sm pointer-events-none ${
-                  isLight
-                    ? 'bg-white/90 border-slate-200 text-slate-700 shadow-xs'
-                    : 'bg-[#0b101b]/90 border-slate-800 text-slate-200'
-                }`}
-              >
-                <span className="text-[10px] font-mono font-semibold opacity-65">SENSOR</span>
-                <div className="flex items-center gap-0.5">
-                  {sensorReadings.map((on, idx) => (
-                    <span
-                      key={idx}
-                      className={`w-2 h-3 rounded-[2px] transition-colors ${
-                        on
-                          ? 'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.8)]'
-                          : isLight
-                          ? 'bg-slate-200'
-                          : 'bg-slate-800'
-                      }`}
-                    />
-                  ))}
-                </div>
               </div>
             )}
 
