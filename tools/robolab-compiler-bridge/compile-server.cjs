@@ -27,11 +27,101 @@ const writeBlynkVirtualPin = blynkBridge ? blynkBridge.writeBlynkVirtualPin : bl
 const pollBlynkSession = blynkBridge ? blynkBridge.pollBlynkSession : blynkUnavailable;
 const disconnectBlynkHardware = blynkBridge ? blynkBridge.disconnectBlynkHardware : () => ({ success: true, connected: false });
 
-const BRIDGE_VERSION = '1.4.0';
+const BRIDGE_VERSION = '1.5.0';
 const PORT = Number(process.env.ROBOLAB_COMPILE_PORT || process.env.PORT) || 3001;
 // If the preferred port is taken by another program, the bridge moves to the next free port
 // (the browser scans 3001-3010 and finds it automatically).
 const PORT_FALLBACK_COUNT = 10;
+
+let renderBridgeDashboardHtml = null;
+try {
+  ({ renderBridgeDashboardHtml } = require('./bridge-dashboard.cjs'));
+} catch (_) {
+  renderBridgeDashboardHtml = null;
+}
+
+const bridgeState = {
+  startedAt: Date.now(),
+  lastWebPingAt: 0,
+  lastWebOrigin: '',
+  totalCompiles: 0,
+  lastCompileAt: 0,
+  logSeq: 0,
+  recentLogs: [],
+  sseClients: new Set(),
+};
+
+function recordBridgeEvent(level, message) {
+  const entry = {
+    id: ++bridgeState.logSeq,
+    ts: Date.now(),
+    level: level || 'info',
+    message: String(message || ''),
+  };
+  bridgeState.recentLogs.push(entry);
+  if (bridgeState.recentLogs.length > 200) {
+    bridgeState.recentLogs.shift();
+  }
+  const payload = `data: ${JSON.stringify({ type: 'log', entry })}\n\n`;
+  for (const client of bridgeState.sseClients) {
+    try {
+      client.write(payload);
+    } catch {
+      bridgeState.sseClients.delete(client);
+    }
+  }
+}
+
+function countBundledLibraries() {
+  const dirs = [
+    path.join(__dirname, 'arduino-data', 'libraries'),
+    path.join(__dirname, '..', 'resources', 'arduino-data', 'libraries'),
+  ];
+  for (const d of dirs) {
+    try {
+      if (fs.existsSync(d)) {
+        return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).length;
+      }
+    } catch {}
+  }
+  return 0;
+}
+
+function getBridgeStatusSnapshot() {
+  const cliPath = getArduinoCliPath();
+  const activePort = global.__robolabBridgePort || PORT;
+  return {
+    ok: true,
+    version: BRIDGE_VERSION,
+    port: activePort,
+    startedAt: bridgeState.startedAt,
+    uptimeSeconds: Math.floor((Date.now() - bridgeState.startedAt) / 1000),
+    platform: process.platform,
+    arch: process.arch,
+    nodeVersion: process.version,
+    arduinoCliPath: cliPath,
+    arduinoCliExists: fs.existsSync(cliPath),
+    librariesCount: countBundledLibraries(),
+    blynkBridge: Boolean(blynkBridge),
+    lastWebPingAt: bridgeState.lastWebPingAt,
+    lastWebOrigin: bridgeState.lastWebOrigin,
+    totalCompiles: bridgeState.totalCompiles,
+    lastCompileAt: bridgeState.lastCompileAt,
+    recentLogs: bridgeState.recentLogs,
+  };
+}
+
+function openDashboardInBrowser(url) {
+  try {
+    if (process.platform === 'win32') {
+      spawn('cmd.exe', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    } else if (process.platform === 'darwin') {
+      spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
+    } else {
+      spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
+    }
+  } catch {}
+}
 
 // Locate bundled arduino-cli.exe / binary (works across Windows, macOS, Linux)
 function getArduinoCliPath() {
@@ -1521,6 +1611,15 @@ function createApiMiddleware() {
     const rawUrl = req.url || '';
     if (!rawUrl.startsWith('/api/')) {
       if (typeof next === 'function') return next();
+      const pathname = rawUrl.split('?')[0];
+      if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html') && renderBridgeDashboardHtml) {
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        res.end(renderBridgeDashboardHtml(global.__robolabBridgePort || PORT, BRIDGE_VERSION));
+        return;
+      }
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Not Found' }));
       return;
@@ -1539,6 +1638,16 @@ function createApiMiddleware() {
         res.writeHead(204);
         res.end();
         return;
+      }
+      const probeOrigin = req.headers.origin || '';
+      if (probeOrigin && !probeOrigin.startsWith(`http://127.0.0.1:${global.__robolabBridgePort || PORT}`)) {
+        const wasStale = !bridgeState.lastWebPingAt || (Date.now() - bridgeState.lastWebPingAt) > 25000;
+        const originChanged = bridgeState.lastWebOrigin !== probeOrigin;
+        bridgeState.lastWebPingAt = Date.now();
+        bridgeState.lastWebOrigin = probeOrigin;
+        if (wasStale || originChanged) {
+          recordBridgeEvent('ok', `Terhubung dengan RoboLab Web (${probeOrigin})`);
+        }
       }
       const cliPath = getArduinoCliPath();
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1581,17 +1690,24 @@ function createApiMiddleware() {
 
     const parsedUrl = new URL(rawUrl, `http://localhost:${PORT}`);
 
-    if (req.method === 'GET' && parsedUrl.pathname === '/api/health') {
-      const cliPath = getArduinoCliPath();
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          ok: true,
-          service: 'RoboLab Studio Web Cloud Compiler',
-          arduinoCliPath: cliPath,
-          arduinoCliExists: fs.existsSync(cliPath),
-        })
-      );
+    if (req.method === 'GET' && parsedUrl.pathname === '/api/bridge-status') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(getBridgeStatusSnapshot()));
+      return;
+    }
+
+    if (req.method === 'GET' && parsedUrl.pathname === '/api/bridge-events') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      res.write(`data: ${JSON.stringify({ type: 'status', data: getBridgeStatusSnapshot() })}\n\n`);
+      bridgeState.sseClients.add(res);
+      req.on('close', () => {
+        bridgeState.sseClients.delete(res);
+      });
       return;
     }
 
@@ -1846,10 +1962,23 @@ function createApiMiddleware() {
 
         try {
           const body = JSON.parse(rawBody || '{}');
-          const result =
-            parsedUrl.pathname === '/api/upload-local'
-              ? await handleUploadLocalRequest(body, onLogChunk, () => clientAborted)
-              : await handleCompileRequest(body, onLogChunk, () => clientAborted);
+          const isUpload = parsedUrl.pathname === '/api/upload-local';
+          const boardLabel = body.board || body.fqbn || 'Arduino';
+          const startedMs = Date.now();
+          recordBridgeEvent('info', `${isUpload ? 'Upload' : 'Kompilasi'} dimulai — target ${boardLabel}`);
+
+          const result = isUpload
+            ? await handleUploadLocalRequest(body, onLogChunk, () => clientAborted)
+            : await handleCompileRequest(body, onLogChunk, () => clientAborted);
+
+          const elapsedSec = ((Date.now() - startedMs) / 1000).toFixed(1);
+          bridgeState.totalCompiles += 1;
+          bridgeState.lastCompileAt = Date.now();
+          if (result && result.success) {
+            recordBridgeEvent('ok', `${isUpload ? 'Upload' : 'Kompilasi'} berhasil (${boardLabel}) dalam ${elapsedSec} dtk`);
+          } else {
+            recordBridgeEvent('error', `${isUpload ? 'Upload' : 'Kompilasi'} gagal (${boardLabel}): ${(result && result.error) || 'Periksa kode sketch'}`);
+          }
 
           if (wantsStreaming) {
             if (!res.writableEnded) {
@@ -1861,6 +1990,7 @@ function createApiMiddleware() {
             res.end(JSON.stringify(result));
           }
         } catch (err) {
+          recordBridgeEvent('error', `Kesalahan server: ${err.message || err}`);
           const errPayload = {
             success: false,
             error: err.message || String(err),
@@ -1928,9 +2058,25 @@ function startCompileServer(port = PORT) {
   server.on('listening', () => {
     const p = server.address().port;
     global.__robolabBridgePort = p;
-    console.log(`[RoboLab Local Compiler] Server aktif di http://127.0.0.1:${p} (CLI: ${getArduinoCliPath()})`);
+    const cliPath = getArduinoCliPath();
+    const dashboardUrl = `http://127.0.0.1:${p}`;
+    console.log('');
+    console.log(`  RoboLab Compiler Bridge v${BRIDGE_VERSION}`);
+    console.log(`  Status    : Aktif`);
+    console.log(`  Dashboard : ${dashboardUrl}`);
+    console.log(`  Endpoint  : ${dashboardUrl}/api/health`);
+    console.log(`  Toolchain : ${cliPath}`);
     if (p !== PORT) {
-      console.log(`[RoboLab Local Compiler] Port ${PORT} dipakai aplikasi lain, bridge berpindah ke port ${p}. Browser akan menemukannya otomatis.`);
+      console.log(`  Info      : Port ${PORT} sedang digunakan, otomatis beralih ke port ${p}.`);
+    }
+    console.log('');
+    recordBridgeEvent('ok', `Bridge aktif di ${dashboardUrl} (Node ${process.version})`);
+    recordBridgeEvent(
+      fs.existsSync(cliPath) ? 'info' : 'warn',
+      fs.existsSync(cliPath) ? `Arduino CLI terdeteksi: ${cliPath}` : `Arduino CLI belum ditemukan di path lokal (${cliPath})`
+    );
+    if (process.env.ROBOLAB_OPEN_DASHBOARD === '1') {
+      openDashboardInBrowser(dashboardUrl);
     }
   });
 
@@ -1938,20 +2084,25 @@ function startCompileServer(port = PORT) {
     if (err && (err.code === 'EADDRINUSE' || err.code === 'EACCES')) {
       const busyPort = port + attempt;
       if (err.code === 'EADDRINUSE' && (await isRoboLabOnPort(busyPort))) {
-        console.log(`[RoboLab Local Compiler] Port ${busyPort} sudah dipakai oleh RoboLab Compiler Bridge lain yang aktif.`);
+        const existingUrl = `http://127.0.0.1:${busyPort}`;
+        console.log(`  RoboLab Compiler Bridge sudah berjalan di ${existingUrl}`);
         global.__robolabBridgePort = busyPort;
+        if (process.env.ROBOLAB_OPEN_DASHBOARD === '1') {
+          openDashboardInBrowser(existingUrl);
+          setTimeout(() => process.exit(0), 250);
+        }
         return;
       }
       attempt += 1;
       if (attempt < PORT_FALLBACK_COUNT) {
-        console.log(`[RoboLab Local Compiler] Port ${busyPort} dipakai aplikasi lain / diblokir. Mencoba port ${port + attempt}...`);
+        console.log(`  Port ${busyPort} sedang digunakan. Mencoba port ${port + attempt}...`);
         tryListen(port + attempt);
         return;
       }
-      console.error(`[RoboLab Local Compiler] Tidak ada port kosong pada ${port}-${port + PORT_FALLBACK_COUNT - 1}.`);
+      console.error(`  Tidak ada port kosong pada rentang ${port}-${port + PORT_FALLBACK_COUNT - 1}.`);
       return;
     }
-    console.warn(`[RoboLab Web Compiler] Server warning:`, err.message || err);
+    console.warn(`  Server warning:`, err.message || err);
   });
 
   tryListen(port);

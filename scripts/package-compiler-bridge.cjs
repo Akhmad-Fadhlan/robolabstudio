@@ -1,148 +1,34 @@
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync, execSync } = require('child_process');
+const JSZip = require('jszip');
 
-console.log('[1/6] Preparing RoboLab Compiler Bridge files...');
+const BRIDGE_VERSION = '1.5.0';
 const rootDir = path.resolve(__dirname, '..');
 const bridgeDir = path.join(rootDir, 'tools', 'robolab-compiler-bridge');
 const publicDownloadsDir = path.join(rootDir, 'public', 'downloads');
 const tmpDir = path.join(rootDir, 'tmp');
 
-if (!fs.existsSync(bridgeDir)) fs.mkdirSync(bridgeDir, { recursive: true });
-if (!fs.existsSync(publicDownloadsDir)) fs.mkdirSync(publicDownloadsDir, { recursive: true });
-if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
-
-// Generate a valid native 32x32 32-bit BGRA Win32 .ico file so compiled .exe files have genuine RT_GROUP_ICON resources
-function ensureWin32Icon(icoPath) {
-  const width = 32;
-  const height = 32;
-  const xorSize = width * height * 4;
-  const andRowBytes = Math.ceil(width / 32) * 4;
-  const andSize = andRowBytes * height;
-  const dibHeaderSize = 40;
-  const imageSize = dibHeaderSize + xorSize + andSize;
-
-  const buf = Buffer.alloc(6 + 16 + imageSize, 0);
-  // ICONDIR
-  buf.writeUInt16LE(0, 0); // Reserved
-  buf.writeUInt16LE(1, 2); // Type: 1 = ICO
-  buf.writeUInt16LE(1, 4); // Count: 1 image
-
-  // ICONDIRENTRY
-  buf.writeUInt8(width, 6);
-  buf.writeUInt8(height, 7);
-  buf.writeUInt8(0, 8);  // ColorCount
-  buf.writeUInt8(0, 9);  // Reserved
-  buf.writeUInt16LE(1, 10); // Planes
-  buf.writeUInt16LE(32, 12); // BitCount
-  buf.writeUInt32LE(imageSize, 14);
-  buf.writeUInt32LE(22, 18); // Offset
-
-  // BITMAPINFOHEADER
-  const dibOffset = 22;
-  buf.writeUInt32LE(dibHeaderSize, dibOffset);
-  buf.writeInt32LE(width, dibOffset + 4);
-  buf.writeInt32LE(height * 2, dibOffset + 8); // XOR + AND height
-  buf.writeUInt16LE(1, dibOffset + 12); // Planes
-  buf.writeUInt16LE(32, dibOffset + 14); // BitCount (32-bit BGRA)
-  buf.writeUInt32LE(0, dibOffset + 16); // BI_RGB
-  buf.writeUInt32LE(xorSize + andSize, dibOffset + 20);
-
-  // Draw rounded emerald-cyan badge with robot face (bottom-up rows)
-  const pixelOffset = dibOffset + dibHeaderSize;
-  for (let y = 0; y < height; y++) {
-    const drawY = height - 1 - y;
-    for (let x = 0; x < width; x++) {
-      const idx = pixelOffset + (y * width + x) * 4;
-      const dx = x - 15.5;
-      const dy = drawY - 15.5;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-
-      if (dist <= 14.2) {
-        // Gradient emerald (#10b981) to cyan (#0ea5e9)
-        const t = (x + drawY) / 64;
-        let r = Math.round(16 * (1 - t) + 14 * t);
-        let g = Math.round(185 * (1 - t) + 165 * t);
-        let b = Math.round(129 * (1 - t) + 233 * t);
-        let a = dist > 13.2 ? Math.max(0, Math.min(255, Math.round((14.2 - dist) * 255))) : 255;
-
-        // Robot head border / eyes in white
-        const inHeadBorder =
-          ((drawY === 10 || drawY === 22) && x >= 8 && x <= 23) ||
-          ((x === 8 || x === 23) && drawY >= 10 && drawY <= 22) ||
-          (x >= 15 && x <= 16 && drawY >= 5 && drawY <= 10);
-        const inEyes =
-          (x >= 11 && x <= 13 && drawY >= 14 && drawY <= 16) ||
-          (x >= 18 && x <= 20 && drawY >= 14 && drawY <= 16) ||
-          (x >= 13 && x <= 18 && drawY === 19);
-
-        if (inHeadBorder || inEyes) {
-          r = 255;
-          g = 255;
-          b = 255;
-        }
-
-        buf[idx] = b;
-        buf[idx + 1] = g;
-        buf[idx + 2] = r;
-        buf[idx + 3] = a;
-      }
-    }
-  }
-
-  fs.writeFileSync(icoPath, buf);
+function ensureDir(dirPath) {
+  if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
 }
 
-const iconPath = path.join(rootDir, 'scripts', 'robolab.ico');
-const manifestPath = path.join(rootDir, 'scripts', 'app.manifest');
-ensureWin32Icon(iconPath);
-
-// Copy compile-server.cjs, arduino-sketch.cjs, blynk-bridge.cjs, and cloud-compiler.cjs
-fs.copyFileSync(
-  path.join(rootDir, 'server', 'compile-server.cjs'),
-  path.join(bridgeDir, 'compile-server.cjs')
-);
-fs.copyFileSync(
-  path.join(rootDir, 'server', 'arduino-sketch.cjs'),
-  path.join(bridgeDir, 'arduino-sketch.cjs')
-);
-const blynkBridgeSrc = path.join(rootDir, 'server', 'blynk-bridge.cjs');
-if (fs.existsSync(blynkBridgeSrc)) {
-  fs.copyFileSync(blynkBridgeSrc, path.join(bridgeDir, 'blynk-bridge.cjs'));
-}
-const cloudCompilerSrc = path.join(rootDir, 'server', 'cloud-compiler.cjs');
-if (fs.existsSync(cloudCompilerSrc)) {
-  fs.copyFileSync(cloudCompilerSrc, path.join(bridgeDir, 'cloud-compiler.cjs'));
-}
-const cloudBinSrc = path.join(rootDir, 'server', 'cloud-binaries');
-const cloudBinDest = path.join(bridgeDir, 'cloud-binaries');
-if (fs.existsSync(cloudBinSrc)) {
-  fs.cpSync(cloudBinSrc, cloudBinDest, { recursive: true });
+function writeNormalizedText(srcPath, destPath, mode) {
+  const raw = fs.readFileSync(srcPath, 'utf8');
+  const lf = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const out = mode === 'crlf' ? lf.replace(/\n/g, '\r\n') : lf;
+  fs.writeFileSync(destPath, out, 'utf8');
 }
 
-// Remove any legacy .vbs script or unsigned custom .exe wrappers so antivirus heuristics never flag the package
-for (const legacyFile of ['start-silent.vbs', 'RoboLabBridge.exe']) {
-  const lp = path.join(bridgeDir, legacyFile);
-  if (fs.existsSync(lp)) {
-    try { fs.unlinkSync(lp); } catch (_) {}
-  }
-}
-
-// Copy arduino-cli.exe
-const binDir = path.join(bridgeDir, 'bin');
-if (!fs.existsSync(binDir)) fs.mkdirSync(binDir, { recursive: true });
-const cliSrc = path.join(rootDir, 'resources', 'bin', 'win32', 'arduino-cli.exe');
-if (fs.existsSync(cliSrc)) {
-  console.log('      * Copying arduino-cli.exe...');
-  fs.copyFileSync(cliSrc, path.join(binDir, 'arduino-cli.exe'));
-}
-
-// Recursively sanitize Arduino libraries: remove non-compilation folders (examples, extras, scripts, tests, doc, linux, travis)
-// and any non-C++ executable/script artifacts (.bin, .elf, .bat, .sh, .py, .reg) so antivirus engines see 100% pure C/C++ headers
+// Sanitize Arduino libraries: remove non-compilation folders and executable/script artifacts
 function sanitizeLibrariesDir(dirPath) {
   if (!fs.existsSync(dirPath)) return;
-  const skipDirs = new Set(['examples', 'extras', 'scripts', 'tests', 'test', 'doc', 'docs', 'linux', 'travis', '.github', '.git']);
-  const blockedExts = new Set(['.bin', '.elf', '.bat', '.cmd', '.vbs', '.ps1', '.sh', '.py', '.reg', '.exe', '.dll', '.vxd']);
+  const skipDirs = new Set([
+    'examples', 'extras', 'scripts', 'tests', 'test', 'doc', 'docs', 'linux', 'travis', '.github', '.git',
+  ]);
+  const blockedExts = new Set([
+    '.bin', '.elf', '.bat', '.cmd', '.vbs', '.ps1', '.sh', '.py', '.reg', '.exe', '.dll', '.vxd',
+  ]);
 
   for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
     const full = path.join(dirPath, entry.name);
@@ -161,152 +47,289 @@ function sanitizeLibrariesDir(dirPath) {
   }
 }
 
-console.log('[2/6] Copying & sanitizing essential Arduino C++ libraries...');
-const libSrc = path.join(rootDir, 'resources', 'arduino-data', 'libraries');
-const libDest = path.join(bridgeDir, 'arduino-data', 'libraries');
-if (fs.existsSync(libDest)) fs.rmSync(libDest, { recursive: true, force: true });
-if (fs.existsSync(libSrc)) {
-  fs.cpSync(libSrc, libDest, { recursive: true });
-  sanitizeLibrariesDir(libDest);
-}
+// Build a standards-compliant POSIX-path ZIP archive using JSZip (forward slashes + Unix +x permissions)
+async function createPosixZip(srcDir, destZip, options = {}) {
+  const { executableNames = new Set() } = options;
+  const zip = new JSZip();
 
-// Copy & sanitize drivers (remove legacy Win98 .VXD / .SYS and silent .reg/.bat scripts)
-const driversSrc = path.join(rootDir, 'resources', 'drivers');
-const driversDest = path.join(bridgeDir, 'drivers');
-if (fs.existsSync(driversDest)) fs.rmSync(driversDest, { recursive: true, force: true });
-if (fs.existsSync(driversSrc)) {
-  fs.cpSync(driversSrc, driversDest, { recursive: true });
-  for (const badDriverFile of [
-    path.join(driversDest, 'cp2102', 'UpdateParam.bat'),
-    path.join(driversDest, 'cp2102', 'UpdateParameters.reg'),
-    path.join(driversDest, 'ch340', 'CH341SER.VXD'),
-    path.join(driversDest, 'ch340', 'CH341S98.SYS'),
-  ]) {
-    if (fs.existsSync(badDriverFile)) {
-      try { fs.unlinkSync(badDriverFile); } catch (_) {}
+  function walk(currentDir, relPrefix) {
+    const entries = fs.readdirSync(currentDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      const fullPath = path.join(currentDir, entry.name);
+      const relPosix = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        walk(fullPath, relPosix);
+      } else if (entry.isFile()) {
+        const data = fs.readFileSync(fullPath);
+        const isExec = executableNames.has(entry.name) || entry.name.endsWith('.sh') || entry.name.endsWith('.command');
+        zip.file(relPosix, data, {
+          unixPermissions: isExec ? '755' : '644',
+          dosPermissions: 0x20,
+          createFolders: false,
+        });
+      }
     }
   }
-}
 
-// Prepare clean Windows staging directory (excluding Unix .sh / .command files)
-console.log('[3/6] Creating clean Windows payload & portable ZIP...');
-const winStage = path.join(tmpDir, 'robolab-bridge-win');
-if (fs.existsSync(winStage)) fs.rmSync(winStage, { recursive: true, force: true });
-fs.mkdirSync(winStage, { recursive: true });
-
-// Copy only clean Windows files into winStage (zero unsigned custom .exe droppers)
-const winRootFiles = [
-  'compile-server.cjs',
-  'blynk-bridge.cjs',
-  'arduino-sketch.cjs',
-  'cloud-compiler.cjs',
-  'install-bridge.bat',
-  'start-bridge.bat',
-  'stop-bridge.bat',
-  'README.md',
-];
-for (const wf of winRootFiles) {
-  const src = path.join(bridgeDir, wf);
-  if (fs.existsSync(src)) {
-    fs.copyFileSync(src, path.join(winStage, wf));
-  }
-}
-for (const folder of ['bin', 'arduino-data', 'cloud-binaries', 'drivers']) {
-  const src = path.join(bridgeDir, folder);
-  if (fs.existsSync(src)) {
-    fs.cpSync(src, path.join(winStage, folder), { recursive: true });
-  }
-}
-
-function createStandardZip(srcDir, destZip) {
+  walk(srcDir, '');
+  const buffer = await zip.generateAsync({
+    type: 'nodebuffer',
+    platform: 'UNIX',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 },
+  });
   if (fs.existsSync(destZip)) fs.unlinkSync(destZip);
-  const psScript = [
-    'Add-Type -AssemblyName System.IO.Compression.FileSystem;',
-    `[System.IO.Compression.ZipFile]::CreateFromDirectory('${srcDir.replace(/'/g, "''")}', '${destZip.replace(/'/g, "''")}', [System.IO.Compression.CompressionLevel]::Optimal, $false);`,
-  ].join(' ');
-  execSync(`powershell -NoProfile -Command "${psScript}"`, { stdio: 'inherit' });
+  fs.writeFileSync(destZip, buffer);
 }
 
-const zipOutput = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Setup.zip');
-const winZipOutput = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Windows.zip');
-createStandardZip(winStage, zipOutput);
-if (fs.existsSync(winZipOutput)) fs.unlinkSync(winZipOutput);
-fs.copyFileSync(zipOutput, winZipOutput);
-const stats = fs.statSync(zipOutput);
-console.log(`      * Created Windows ZIP: ${zipOutput} (${(stats.size / 1024 / 1024).toFixed(2)} MB)`);
+function findMakensis() {
+  const localAppData = process.env.LOCALAPPDATA || '';
+  const candidates = [];
 
-// Remove legacy unsigned Setup.exe dropper so Windows Defender / SmartScreen never flags downloads
-console.log('[4/6] Cleaning up legacy unsigned .exe dropper artifacts...');
-const exeOutput = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Setup.exe');
-if (fs.existsSync(exeOutput)) {
-  try { fs.unlinkSync(exeOutput); } catch (_) {}
-}
-
-// Cleanup temporary Windows staging
-try {
-  fs.rmSync(winStage, { recursive: true, force: true });
-} catch (_) {}
-
-// macOS & Linux packaging
-console.log('[5/6] Packaging macOS & Linux archives...');
-const unixTemp = path.join(tmpDir, 'robolab-bridge-unix');
-if (fs.existsSync(unixTemp)) fs.rmSync(unixTemp, { recursive: true, force: true });
-fs.mkdirSync(unixTemp, { recursive: true });
-
-const unixFiles = [
-  'compile-server.cjs',
-  'blynk-bridge.cjs',
-  'arduino-sketch.cjs',
-  'cloud-compiler.cjs',
-  'start-bridge.sh',
-  'start-bridge.command',
-  'install-bridge.sh',
-  'README.md',
-];
-
-for (const uf of unixFiles) {
-  const src = path.join(bridgeDir, uf);
-  if (fs.existsSync(src)) {
-    fs.copyFileSync(src, path.join(unixTemp, uf));
+  if (localAppData) {
+    const ebCache = path.join(localAppData, 'electron-builder', 'Cache');
+    if (fs.existsSync(ebCache)) {
+      for (const d of fs.readdirSync(ebCache)) {
+        if (!d.startsWith('nsis')) continue;
+        const base = path.join(ebCache, d);
+        for (const sub of [
+          path.join(base, 'makensis.exe'),
+          path.join(base, 'Bin', 'makensis.exe'),
+        ]) {
+          candidates.push(sub);
+        }
+        try {
+          for (const nested of fs.readdirSync(base)) {
+            candidates.push(path.join(base, nested, 'makensis.exe'));
+            candidates.push(path.join(base, nested, 'Bin', 'makensis.exe'));
+          }
+        } catch {}
+      }
+    }
   }
+
+  candidates.push(
+    'C:\\Program Files (x86)\\NSIS\\makensis.exe',
+    'C:\\Program Files\\NSIS\\makensis.exe'
+  );
+
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+
+  try {
+    const out = execSync('where makensis', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const first = out.split(/\r?\n/)[0];
+    if (first && fs.existsSync(first)) return first;
+  } catch {}
+
+  return null;
 }
 
-const unixLibDest = path.join(unixTemp, 'arduino-data', 'libraries');
-fs.mkdirSync(path.dirname(unixLibDest), { recursive: true });
-if (fs.existsSync(libDest)) {
-  fs.cpSync(libDest, unixLibDest, { recursive: true });
-}
+async function main() {
+  console.log(`[1/6] Preparing RoboLab Compiler Bridge v${BRIDGE_VERSION}...`);
+  ensureDir(bridgeDir);
+  ensureDir(publicDownloadsDir);
+  ensureDir(tmpDir);
 
-const macZip = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-macOS.zip');
-try {
-  createStandardZip(unixTemp, macZip);
-  const macStats = fs.statSync(macZip);
-  console.log(`      * Created macOS ZIP: ${macZip} (${(macStats.size / 1024 / 1024).toFixed(2)} MB)`);
-} catch (err) {
-  console.error('Failed to create macOS zip:', err.message);
-}
+  const iconSrc = fs.existsSync(path.join(rootDir, 'build', 'icon.ico'))
+    ? path.join(rootDir, 'build', 'icon.ico')
+    : path.join(rootDir, 'scripts', 'robolab.ico');
 
-const linuxTar = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Linux.tar.gz');
-const linuxZip = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Linux.zip');
-try {
+  // Sync server modules into tools/robolab-compiler-bridge
+  const serverFiles = [
+    'compile-server.cjs',
+    'bridge-dashboard.cjs',
+    'arduino-sketch.cjs',
+    'blynk-bridge.cjs',
+    'cloud-compiler.cjs',
+  ];
+  for (const sf of serverFiles) {
+    const src = path.join(rootDir, 'server', sf);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(bridgeDir, sf));
+    }
+  }
+
+  const cloudBinSrc = path.join(rootDir, 'server', 'cloud-binaries');
+  const cloudBinDest = path.join(bridgeDir, 'cloud-binaries');
+  if (fs.existsSync(cloudBinSrc)) {
+    fs.cpSync(cloudBinSrc, cloudBinDest, { recursive: true });
+  }
+
+  if (fs.existsSync(iconSrc)) {
+    fs.copyFileSync(iconSrc, path.join(bridgeDir, 'robolab.ico'));
+  }
+
+  // Remove any legacy scripts or unsigned custom wrapper binaries
+  for (const legacyFile of ['start-silent.vbs', 'RoboLabBridge.exe']) {
+    const lp = path.join(bridgeDir, legacyFile);
+    if (fs.existsSync(lp)) {
+      try { fs.unlinkSync(lp); } catch {}
+    }
+  }
+
+  // Copy official arduino-cli.exe for Windows
+  const binDir = path.join(bridgeDir, 'bin');
+  ensureDir(binDir);
+  const cliSrc = path.join(rootDir, 'resources', 'bin', 'win32', 'arduino-cli.exe');
+  if (fs.existsSync(cliSrc)) {
+    console.log('      * Copying arduino-cli.exe...');
+    fs.copyFileSync(cliSrc, path.join(binDir, 'arduino-cli.exe'));
+  }
+
+  console.log('[2/6] Copying and sanitizing Arduino C++ libraries...');
+  const libSrc = path.join(rootDir, 'resources', 'arduino-data', 'libraries');
+  const libDest = path.join(bridgeDir, 'arduino-data', 'libraries');
+  if (fs.existsSync(libDest)) fs.rmSync(libDest, { recursive: true, force: true });
+  if (fs.existsSync(libSrc)) {
+    fs.cpSync(libSrc, libDest, { recursive: true });
+    sanitizeLibrariesDir(libDest);
+  }
+
+  const driversSrc = path.join(rootDir, 'resources', 'drivers');
+  const driversDest = path.join(bridgeDir, 'drivers');
+  if (fs.existsSync(driversDest)) fs.rmSync(driversDest, { recursive: true, force: true });
+  if (fs.existsSync(driversSrc)) {
+    fs.cpSync(driversSrc, driversDest, { recursive: true });
+    for (const oldFile of [
+      path.join(driversDest, 'cp2102', 'UpdateParam.bat'),
+      path.join(driversDest, 'cp2102', 'UpdateParameters.reg'),
+      path.join(driversDest, 'ch340', 'CH341SER.VXD'),
+      path.join(driversDest, 'ch340', 'CH341S98.SYS'),
+    ]) {
+      if (fs.existsSync(oldFile)) {
+        try { fs.unlinkSync(oldFile); } catch {}
+      }
+    }
+  }
+
+  // Normalize batch scripts to CRLF and shell scripts to LF in bridgeDir
+  for (const bat of ['install-bridge.bat', 'start-bridge.bat', 'stop-bridge.bat']) {
+    const p = path.join(bridgeDir, bat);
+    if (fs.existsSync(p)) writeNormalizedText(p, p, 'crlf');
+  }
+  for (const sh of ['install-bridge.sh', 'start-bridge.sh', 'start-bridge.command']) {
+    const p = path.join(bridgeDir, sh);
+    if (fs.existsSync(p)) writeNormalizedText(p, p, 'lf');
+  }
+
+  // Stage clean Windows payload
+  console.log('[3/6] Creating Windows portable ZIP...');
+  const winStage = path.join(tmpDir, 'robolab-bridge-win');
+  if (fs.existsSync(winStage)) fs.rmSync(winStage, { recursive: true, force: true });
+  ensureDir(winStage);
+
+  const winRootFiles = [
+    'compile-server.cjs',
+    'bridge-dashboard.cjs',
+    'blynk-bridge.cjs',
+    'arduino-sketch.cjs',
+    'cloud-compiler.cjs',
+    'install-bridge.bat',
+    'start-bridge.bat',
+    'stop-bridge.bat',
+    'robolab.ico',
+    'README.md',
+  ];
+  for (const wf of winRootFiles) {
+    const src = path.join(bridgeDir, wf);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(winStage, wf));
+    }
+  }
+  for (const folder of ['bin', 'arduino-data', 'cloud-binaries', 'drivers']) {
+    const src = path.join(bridgeDir, folder);
+    if (fs.existsSync(src)) {
+      fs.cpSync(src, path.join(winStage, folder), { recursive: true });
+    }
+  }
+
+  const setupZipOutput = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Setup.zip');
+  const winZipOutput = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Windows.zip');
+  await createPosixZip(winStage, winZipOutput);
+  fs.copyFileSync(winZipOutput, setupZipOutput);
+  console.log(`      * Windows ZIP: ${(fs.statSync(winZipOutput).size / 1024 / 1024).toFixed(2)} MB`);
+
+  // Build standard NSIS Windows Installer (.exe)
+  console.log('[4/6] Building Windows Installer (.exe) with NSIS...');
+  const exeOutput = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Setup.exe');
+  const nsisScript = path.join(rootDir, 'scripts', 'bridge-installer.nsi');
+  const makensis = findMakensis();
+
+  if (makensis && fs.existsSync(nsisScript)) {
+    if (fs.existsSync(exeOutput)) fs.unlinkSync(exeOutput);
+    execFileSync(
+      makensis,
+      [
+        '/V2',
+        `/DVERSION=${BRIDGE_VERSION}.0`,
+        `/DDISPLAY_VERSION=${BRIDGE_VERSION}`,
+        `/DSTAGE_DIR=${winStage}`,
+        `/DOUTFILE=${exeOutput}`,
+        `/DICON_FILE=${iconSrc}`,
+        nsisScript,
+      ],
+      { stdio: 'inherit' }
+    );
+    console.log(`      * Windows EXE: ${(fs.statSync(exeOutput).size / 1024 / 1024).toFixed(2)} MB`);
+  } else {
+    console.warn('      ! NSIS makensis.exe not found — skipped building Setup.exe');
+  }
+
+  // Cleanup Windows staging
+  try { fs.rmSync(winStage, { recursive: true, force: true }); } catch {}
+
+  // Stage macOS & Linux payload
+  console.log('[5/6] Packaging macOS & Linux archives...');
+  const unixStage = path.join(tmpDir, 'robolab-bridge-unix');
+  if (fs.existsSync(unixStage)) fs.rmSync(unixStage, { recursive: true, force: true });
+  ensureDir(unixStage);
+
+  const unixFiles = [
+    'compile-server.cjs',
+    'bridge-dashboard.cjs',
+    'blynk-bridge.cjs',
+    'arduino-sketch.cjs',
+    'cloud-compiler.cjs',
+    'start-bridge.sh',
+    'start-bridge.command',
+    'install-bridge.sh',
+    'README.md',
+  ];
+  for (const uf of unixFiles) {
+    const src = path.join(bridgeDir, uf);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(unixStage, uf));
+    }
+  }
+  for (const folder of ['arduino-data', 'cloud-binaries']) {
+    const src = path.join(bridgeDir, folder);
+    if (fs.existsSync(src)) {
+      fs.cpSync(src, path.join(unixStage, folder), { recursive: true });
+    }
+  }
+
+  const execSet = new Set(['start-bridge.sh', 'start-bridge.command', 'install-bridge.sh']);
+  const macZip = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-macOS.zip');
+  await createPosixZip(unixStage, macZip, { executableNames: execSet });
+  console.log(`      * macOS ZIP  : ${(fs.statSync(macZip).size / 1024 / 1024).toFixed(2)} MB`);
+
+  const linuxZip = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Linux.zip');
+  await createPosixZip(unixStage, linuxZip, { executableNames: execSet });
+  console.log(`      * Linux ZIP  : ${(fs.statSync(linuxZip).size / 1024 / 1024).toFixed(2)} MB`);
+
+  const linuxTar = path.join(publicDownloadsDir, 'RoboLab-Compiler-Bridge-Linux.tar.gz');
   if (fs.existsSync(linuxTar)) fs.unlinkSync(linuxTar);
-  execSync(`tar.exe -czf "${linuxTar}" -C "${unixTemp}" .`, { stdio: 'inherit' });
-  const tarStats = fs.statSync(linuxTar);
-  console.log(`      * Created Linux TAR.GZ: ${linuxTar} (${(tarStats.size / 1024 / 1024).toFixed(2)} MB)`);
-} catch (err) {
-  console.error('Failed to create Linux tar.gz:', err.message);
+  execSync(`tar.exe -czf "${linuxTar}" -C "${unixStage}" .`, { stdio: 'inherit' });
+  console.log(`      * Linux TGZ  : ${(fs.statSync(linuxTar).size / 1024 / 1024).toFixed(2)} MB`);
+
+  try { fs.rmSync(unixStage, { recursive: true, force: true }); } catch {}
+
+  console.log('[6/6] Done — all RoboLab Compiler Bridge packages built.');
 }
 
-try {
-  createStandardZip(unixTemp, linuxZip);
-  const lzipStats = fs.statSync(linuxZip);
-  console.log(`      * Created Linux ZIP: ${linuxZip} (${(lzipStats.size / 1024 / 1024).toFixed(2)} MB)`);
-} catch (err) {
-  console.error('Failed to create Linux zip:', err.message);
-}
-
-try {
-  fs.rmSync(unixTemp, { recursive: true, force: true });
-} catch (_) {}
-
-console.log('[6/6] All Compiler Bridge packages (Windows, macOS, Linux) successfully generated and sanitized!');
+main().catch((err) => {
+  console.error('Packaging failed:', err);
+  process.exit(1);
+});

@@ -12640,10 +12640,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20'
                 : 'bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20'
             }`}
-            title={isLocalBridgeOnline ? 'RoboLab Compiler Bridge Aktif (Port 3001)' : 'Pasang RoboLab Compiler Bridge (Ringan ~27MB)'}
+            title={isLocalBridgeOnline ? 'RoboLab Compiler Bridge Aktif' : 'Pasang RoboLab Compiler Bridge'}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${isLocalBridgeOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`}></span>
-            <span>{isLocalBridgeOnline ? '⚡ Compiler Lokal: Aktif' : '⚡ Pasang Compiler Lokal'}</span>
+            <span>{isLocalBridgeOnline ? 'Compiler Lokal: Aktif' : 'Compiler Bridge'}</span>
           </button>
         </div>
         <div className="flex items-center gap-3">
@@ -13922,44 +13922,44 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
       {/* ROBOLAB COMPILER BRIDGE UPLOAD PROMPT MODAL */}
       {showUploadBridgePrompt && (
-        <div className={`fixed inset-0 flex items-center justify-center z-[99999] select-none ${themeMode === 'light' ? 'bg-slate-900/35 backdrop-blur-md' : 'bg-black/70 backdrop-blur-sm'}`}>
-          <div className="glass-panel rounded-2xl p-6 w-[500px] max-w-[92vw] flex flex-col gap-4 shadow-2xl relative overflow-hidden"
-          style={themeMode === 'light' ? { background: '#ffffff', border: '1px solid rgba(0,0,0,0.08)' } : {background: 'var(--glass-bg)', border: '1px solid var(--glass-border)'}}>
-            {/* Header */}
-            <div className="flex justify-between items-center pb-3 border-b" style={{ borderColor: themeMode === 'light' ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)' }}>
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🚀</span>
-                <h3 className={`text-sm font-bold uppercase tracking-wider ${themeMode === 'light' ? 'text-slate-800' : 'text-white'}`}>
-                  Siap Unggah ke Board?
+        <div className={`fixed inset-0 flex items-center justify-center z-[99999] p-4 select-none ${themeMode === 'light' ? 'bg-zinc-950/35 backdrop-blur-[2px]' : 'bg-black/70 backdrop-blur-[2px]'}`}>
+          <div
+            className={`rounded-2xl p-5 w-[460px] max-w-[94vw] flex flex-col gap-4 shadow-2xl border ${
+              themeMode === 'light'
+                ? 'bg-white border-zinc-200 text-zinc-900'
+                : 'bg-[#12141a] border-zinc-800 text-zinc-100'
+            }`}
+          >
+            <div className={`flex justify-between items-center pb-3 border-b ${themeMode === 'light' ? 'border-zinc-200' : 'border-zinc-800'}`}>
+              <div className="flex items-center gap-2.5">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${themeMode === 'light' ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-900'}`}>
+                  <Cpu className="w-4 h-4" />
+                </div>
+                <h3 className={`text-sm font-semibold ${themeMode === 'light' ? 'text-zinc-900' : 'text-zinc-50'}`}>
+                  Compiler Lokal Belum Aktif
                 </h3>
               </div>
-              <button 
-                onClick={() => setShowUploadBridgePrompt(false)} 
-                className={`transition cursor-pointer p-1 rounded-lg ${themeMode === 'light' ? 'text-slate-400 hover:text-slate-800 hover:bg-slate-100' : 'text-slate-500 hover:text-slate-200 hover:bg-white/5'}`}
+              <button
+                type="button"
+                onClick={() => setShowUploadBridgePrompt(false)}
+                className={`transition cursor-pointer p-1.5 rounded-lg ${themeMode === 'light' ? 'text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800'}`}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Content */}
             <div className="flex flex-col gap-3">
-              <p className={`text-xs leading-relaxed ${themeMode === 'light' ? 'text-slate-600' : 'text-slate-300'}`}>
-                Untuk mengompilasi dan mengunggah sketch C++ (terutama <strong>Blynk IoT, ESP8266, dan ESP32</strong>) langsung dari browser dengan performa native, pasang <strong>RoboLab Compiler Bridge (Windows, macOS, Linux)</strong>.
+              <p className={`text-xs leading-relaxed ${themeMode === 'light' ? 'text-zinc-600' : 'text-zinc-300'}`}>
+                Pasang atau jalankan <strong>RoboLab Compiler Bridge</strong> agar kompilasi C++ dan unggah langsung ke board Arduino, ESP32, maupun ESP8266 berjalan melalui perangkat lokal Anda.
               </p>
 
-              <div className={`p-3.5 rounded-xl border text-xs space-y-2 ${themeMode === 'light' ? 'bg-blue-50/70 border-blue-200/80 text-blue-950' : 'bg-blue-500/10 border-blue-500/20 text-blue-200'}`}>
-                <div className="font-bold flex items-center gap-1.5 text-blue-400">
-                  <span>⚡</span> Keunggulan Compiler Bridge:
-                </div>
-                <div className="space-y-1 text-[11px] opacity-90 pl-1">
-                  <div>✓ <strong>Ringan &amp; Instan:</strong> Kompilasi 100% lokal di komputer Anda tanpa antrean server.</div>
-                  <div>✓ <strong>Multiplatform:</strong> Tersedia untuk Windows, macOS (Apple Silicon &amp; Intel), dan Linux.</div>
-                  <div>✓ <strong>System Tray &amp; Background:</strong> Berjalan di background saat dibutuhkan, minim memori.</div>
-                </div>
+              <div className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${themeMode === 'light' ? 'bg-zinc-50 border-zinc-200 text-zinc-700' : 'bg-[#171a22] border-zinc-800 text-zinc-300'}`}>
+                <div>• Mendukung Windows (.exe / .zip), macOS, dan Linux</div>
+                <div>• Kompilasi langsung dengan Arduino CLI dan pustaka C++ bawaan</div>
+                <div>• Deteksi port USB serial otomatis untuk upload firmware</div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row gap-2 pt-2">
+              <div className="flex flex-col sm:flex-row gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -13969,9 +13969,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     setShowUploadBridgePrompt(false);
                     setShowCompilerBridgeModal(true);
                   }}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-500/25 transition cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs transition cursor-pointer"
                 >
-                  <span>⚡ Unduh &amp; Pasang Bridge</span>
+                  <span>Pasang Compiler Bridge</span>
                 </button>
                 <button
                   type="button"
@@ -13982,26 +13982,25 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     setShowUploadBridgePrompt(false);
                     handleArduinoHardwareAction('upload', true);
                   }}
-                  className={`px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer border ${
+                  className={`px-4 py-2 rounded-lg font-medium text-xs transition cursor-pointer border ${
                     themeMode === 'light'
-                      ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                      : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                      ? 'bg-white hover:bg-zinc-100 text-zinc-700 border-zinc-300'
+                      : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border-zinc-700'
                   }`}
                 >
-                  <span>🌐 Lanjut Upload Cloud</span>
+                  <span>Lanjut Upload Cloud</span>
                 </button>
               </div>
 
-              {/* Checkbox Don't Ask Again */}
-              <label className="flex items-center gap-2 pt-1 text-[11px] cursor-pointer opacity-70 hover:opacity-100 select-none">
+              <label className="flex items-center gap-2 pt-1 text-[11px] cursor-pointer opacity-75 hover:opacity-100 select-none">
                 <input
                   type="checkbox"
                   checked={dontShowBridgePromptAgain}
                   onChange={(e) => setDontShowBridgePromptAgain(e.target.checked)}
-                  className="rounded border-slate-600 text-blue-500 focus:ring-0 cursor-pointer"
+                  className="rounded border-zinc-600 text-blue-600 focus:ring-0 cursor-pointer"
                 />
-                <span className={themeMode === 'light' ? 'text-slate-500' : 'text-slate-400'}>
-                  Jangan tampilkan saran ini lagi saat upload
+                <span className={themeMode === 'light' ? 'text-zinc-500' : 'text-zinc-400'}>
+                  Jangan tampilkan pesan ini lagi saat upload
                 </span>
               </label>
             </div>

@@ -1,33 +1,24 @@
 @echo off
 setlocal
-title RoboLab Studio - Install Local Compiler Bridge
-color 0B
-echo ===============================================================================
-echo    ROBOLAB STUDIO - INSTALASI LOCAL COMPILER BRIDGE (AMAN ^& PORTABLE)
-echo ===============================================================================
-echo.
+title Instalasi RoboLab Compiler Bridge
 
 set "SRC_DIR=%~dp0"
+if "%SRC_DIR:~-1%"=="\" set "SRC_DIR=%SRC_DIR:~0,-1%"
 set "DEST_DIR=%LOCALAPPDATA%\RoboLabCompilerBridge"
 
-echo [1/3] Menyiapkan direktori %DEST_DIR% ...
+echo Menyiapkan RoboLab Compiler Bridge di %DEST_DIR% ...
 if not exist "%DEST_DIR%" mkdir "%DEST_DIR%"
 
-echo [2/3] Menyalin file Compiler Bridge (arduino-cli + C++ Libraries)...
-xcopy "%SRC_DIR%*" "%DEST_DIR%\" /E /I /Y /Q >nul
+if /i not "%SRC_DIR%"=="%DEST_DIR%" (
+    echo Menyalin berkas toolchain dan pustaka...
+    xcopy "%SRC_DIR%\*" "%DEST_DIR%\" /E /I /Y /Q >nul
+)
 
-echo [3/3] Membuat pintasan Desktop "RoboLab Compiler Bridge"...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut([Environment]::GetFolderPath('Desktop') + '\RoboLab Compiler Bridge.lnk'); $s.TargetPath = '%DEST_DIR%\start-bridge.bat'; $s.WorkingDirectory = '%DEST_DIR%'; $s.Description = 'Jalankan RoboLab Studio Local Compiler Bridge'; $s.Save()" >nul 2>&1
+echo Membuat pintasan Desktop...
+powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut([Environment]::GetFolderPath('Desktop') + '\RoboLab Compiler Bridge.lnk'); $s.TargetPath = '%DEST_DIR%\start-bridge.bat'; $s.WorkingDirectory = '%DEST_DIR%'; if (Test-Path '%DEST_DIR%\robolab.ico') { $s.IconLocation = '%DEST_DIR%\robolab.ico,0' }; $s.Description = 'RoboLab Studio Compiler Bridge'; $s.Save()" >nul 2>&1
 
-echo.
-echo [INFO] Menyalakan RoboLab Compiler Bridge...
+echo Menjalankan RoboLab Compiler Bridge...
 start "RoboLab Compiler Bridge" "%DEST_DIR%\start-bridge.bat"
 
-echo.
-echo ===============================================================================
-echo  SELESAI! Pintasan "RoboLab Compiler Bridge" tersedia di Desktop Anda.
-echo  - 100%% Aman (Tanpa EXE kustom / dropper, menggunakan Node.js ^& Arduino CLI resmi)
-echo  - Buka RoboLab Studio di browser, status compiler otomatis menjadi Aktif.
-echo ===============================================================================
-echo.
-timeout /t 4
+echo Instalasi selesai. Pintasan tersedia di Desktop.
+timeout /t 2 >nul

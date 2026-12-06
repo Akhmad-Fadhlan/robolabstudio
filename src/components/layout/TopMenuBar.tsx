@@ -245,24 +245,24 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                       <button
                         type="button"
                         onClick={onOpenCompilerBridge}
-                        className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-sm border ${
+                        className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer flex-shrink-0 border ${
                           isDark
-                            ? 'bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border-amber-500/40'
-                            : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300'
+                            ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/35'
+                            : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
                         }`}
-                        title="Pasang RoboLab Compiler Bridge (Windows, macOS, Linux) untuk kompilasi lokal instan (Blynk IoT & ESP)"
+                        title="Pasang RoboLab Compiler Bridge untuk kompilasi dan upload lokal"
                       >
-                        <span className="text-amber-400 font-extrabold text-xs">⚡</span>
-                        <span className="hidden 2xl:inline font-bold">Compiler Bridge</span>
-                        <span className="hidden sm:inline 2xl:hidden font-bold">Compiler</span>
-                        <span className="sm:hidden font-bold">Bridge</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                        <span className="hidden 2xl:inline">Compiler Bridge</span>
+                        <span className="hidden sm:inline 2xl:hidden">Compiler</span>
+                        <span className="sm:hidden">Bridge</span>
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={onOpenCompilerBridge}
-                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer flex-shrink-0"
-                        title="RoboLab Compiler Bridge Aktif di Port 3001 (Kompilasi C++ & Blynk 100% Native Lokal)"
+                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer flex-shrink-0"
+                        title="RoboLab Compiler Bridge aktif di komputer lokal"
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         <span className="hidden sm:inline">Bridge Aktif</span>
