@@ -267,8 +267,8 @@ void loop() {
   </block>
   <block type="arduino_loop" x="40" y="140">
     <statement name="STACK">
-      <block type="serial_print">
-        <value name="CONTENT">
+      <block type="arduino_serial_print">
+        <value name="TEXT">
           <block type="pin_analog_read"><field name="PIN">A0</field></block>
         </value>
         <next><block type="arduino_delay"><field name="MS">300</field></block></next>
@@ -399,13 +399,15 @@ void loop() {
     xml: `<xml xmlns="https://developers.google.com/blockly/xml">
   <block type="arduino_setup" x="40" y="40">
     <statement name="STACK">
-      <block type="serial_begin"><field name="BAUD">9600</field></block>
+      <block type="serial_begin"><field name="BAUD">9600</field><next>
+        <block type="arduino_pin_mode"><field name="PIN">13</field><field name="MODE">OUTPUT</field></block>
+      </next></block>
     </statement>
   </block>
   <block type="arduino_loop" x="40" y="140">
     <statement name="STACK">
-      <block type="serial_print">
-        <value name="CONTENT"><block type="text"><field name="TEXT">Telemetri RoboLab Berjalan...</field></block></value>
+      <block type="arduino_serial_print">
+        <value name="TEXT"><block type="text"><field name="TEXT">Telemetri RoboLab Berjalan...</field></block></value>
         <next><block type="arduino_delay"><field name="MS">1000</field></block></next>
       </block>
     </statement>
@@ -477,13 +479,21 @@ void loop() {
     xml: `<xml xmlns="https://developers.google.com/blockly/xml">
   <block type="arduino_setup" x="40" y="40">
     <statement name="STACK">
-      <block type="serial_begin"><field name="BAUD">9600</field></block>
+      <block type="serial_begin"><field name="BAUD">9600</field><next>
+        <block type="lib_display_begin"><next>
+          <block type="lib_display_setcursor"><field name="X">0</field><field name="Y">0</field><next>
+            <block type="lib_display_print">
+              <value name="TEXT"><block type="text"><field name="TEXT">HALO ROBOLAB!</field></block></value>
+            </block>
+          </next></block>
+        </next></block>
+      </next></block>
     </statement>
   </block>
-  <block type="arduino_loop" x="40" y="140">
+  <block type="arduino_loop" x="40" y="220">
     <statement name="STACK">
-      <block type="serial_print">
-        <value name="CONTENT"><block type="text"><field name="TEXT">Scanning I2C Bus...</field></block></value>
+      <block type="arduino_serial_print">
+        <value name="TEXT"><block type="text"><field name="TEXT">Scanning I2C Bus (0x27)...</field></block></value>
         <next><block type="arduino_delay"><field name="MS">5000</field></block></next>
       </block>
     </statement>
@@ -552,15 +562,17 @@ void loop() {
     xml: `<xml xmlns="https://developers.google.com/blockly/xml">
   <block type="arduino_setup" x="40" y="40">
     <statement name="STACK">
-      <block type="pin_digital_write"><field name="PIN">13</field><field name="STATE">LOW</field><next>
-        <block type="serial_begin"><field name="BAUD">9600</field></block>
+      <block type="serial_begin"><field name="BAUD">9600</field><next>
+        <block type="arduino_pin_mode"><field name="PIN">13</field><field name="MODE">OUTPUT</field><next>
+          <block type="arduino_pin_mode"><field name="PIN">2</field><field name="MODE">INPUT_PULLUP</field></block>
+        </next></block>
       </next></block>
     </statement>
   </block>
-  <block type="arduino_loop" x="40" y="140">
+  <block type="arduino_loop" x="40" y="180">
     <statement name="STACK">
-      <block type="serial_print">
-        <value name="CONTENT"><block type="text"><field name="TEXT">Interrupt System Running</field></block></value>
+      <block type="arduino_serial_print">
+        <value name="TEXT"><block type="text"><field name="TEXT">Menunggu interupsi Pin D2...</field></block></value>
         <next><block type="arduino_delay"><field name="MS">2000</field></block></next>
       </block>
     </statement>

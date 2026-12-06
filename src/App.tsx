@@ -58,6 +58,7 @@ import {
 
 import { LIBRARY_PROJECT_TEMPLATES } from './data/libraryProjectTemplates';
 import { ARDUINO_HARDWARE_LESSONS } from './data/arduinoHardwareLessons';
+import { PYTHON_LESSON_BLOCKS, MICROPYTHON_LESSON_BLOCKS } from './data/lessonBlocklyXmls';
 import {
   ArduinoPinoutVisualizer,
   DigitalOutputVisualizer,
@@ -12224,9 +12225,13 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           {currentTab === 'learning' && (() => {
             const currentLessons = learningCategory === 'fundamental' ? PYTHON_LESSONS : (learningCategory === 'hardware' ? ARDUINO_HARDWARE_LESSONS : MICROPYTHON_LESSONS);
             const currentLesson = currentLessons[activeLessonIndex] || currentLessons[0];
-            const exampleBlocks = showLearningProjects || learningCategory === 'fundamental' ? '' : learningCategory === 'hardware'
-              ? arduinoToBlocklyXml(currentLesson.code)
-              : pythonToBlocklyXml(currentLesson.code);
+            const exampleBlocks = showLearningProjects
+              ? ''
+              : learningCategory === 'hardware'
+              ? ((currentLesson as any).xml || arduinoToBlocklyXml(currentLesson.code))
+              : learningCategory === 'micropython'
+              ? (MICROPYTHON_LESSON_BLOCKS[activeLessonIndex] || pythonToBlocklyXml(currentLesson.code))
+              : (PYTHON_LESSON_BLOCKS[activeLessonIndex] || pythonToBlocklyXml(currentLesson.code));
 
             const handleLoadLessonToEditor = () => {
               setLearningLessonLoadedCount(prev => prev + 1);
@@ -12261,21 +12266,23 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                   { text: `✓ Memuat materi Hardware Arduino '${currentLesson.title}' ke workspace editor!`, type: 'success' }
                 ]);
               } else if (learningCategory === 'micropython') {
+                setBoard('ESP32 DevKit V1');
                 setFiles(prev => ({ ...prev, 'python/main.py': currentLesson.code }));
-                setWorkspaceXmls(prev => ({ ...prev, 'python/main.py': '' }));
+                setWorkspaceXmls(prev => ({ ...prev, 'python/main.py': exampleBlocks }));
                 setSyncStatuses(prev => ({ ...prev, 'python/main.py': false }));
                 setActiveFile('python/main.py');
                 setCurrentTab('ide');
-                setWorkspaceMode('code');
+                setWorkspaceMode('split');
                 setTerminalLogs(prev => [
                   ...prev,
-                  { text: `✓ Memuat kode MicroPython & Sirkuit Simulator interaktif ke editor!`, type: 'success' }
+                  { text: `✓ Memuat kode & blok MicroPython ke workspace editor!`, type: 'success' }
                 ]);
               } else {
                 setFiles(prev => ({
                   ...prev,
                   'python/main.py': currentLesson.code
                 }));
+                setWorkspaceXmls(prev => ({ ...prev, 'python/main.py': exampleBlocks }));
                 setSyncStatuses(prev => ({
                   ...prev,
                   'python/main.py': false,
@@ -12283,10 +12290,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                 }));
                 setActiveFile('python/main.py');
                 setCurrentTab('ide');
-                setWorkspaceMode('code');
+                setWorkspaceMode('split');
                 setTerminalLogs(prev => [
                   ...prev,
-                  { text: `✓ Memuat kode fundamental Python ke 'python/main.py'`, type: 'info' }
+                  { text: `✓ Memuat kode & blok fundamental Python ke 'python/main.py'`, type: 'info' }
                 ]);
               }
             };

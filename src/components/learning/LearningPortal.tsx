@@ -93,12 +93,11 @@ export const LearningPortal: React.FC<LearningPortalProps> = ({
   visualizerNode,
 }) => {
   const isLight = themeMode === 'light';
-  const [codeTab, setCodeTab] = useState<'code' | 'blocks'>('code');
+  const [viewMode, setViewMode] = useState<'split' | 'blocks' | 'code'>('split');
   const [copied, setCopied] = useState(false);
   const [completed, setCompleted] = useState<Record<string, boolean>>(() => loadCompletedMap());
 
   useEffect(() => {
-    setCodeTab('code');
     setCopied(false);
   }, [learningCategory, activeLessonIndex]);
 
@@ -433,7 +432,7 @@ export const LearningPortal: React.FC<LearningPortalProps> = ({
                 </section>
               )}
 
-              {/* 4. CODE EXAMPLE & BLOCKLY VISUAL SWITCHER */}
+              {/* 4. LIVE BLOCKLY PREVIEW & CODE WORKBENCH */}
               <section
                 className={`rounded-2xl border overflow-hidden ${
                   isLight ? 'bg-white border-slate-200/90 shadow-xs' : 'bg-[#0f131d] border-slate-800/90'
@@ -444,45 +443,55 @@ export const LearningPortal: React.FC<LearningPortalProps> = ({
                     isLight ? 'border-slate-100 bg-slate-50/70' : 'border-slate-800/80 bg-slate-900/50'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setCodeTab('code')}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                        codeTab === 'code'
-                          ? isLight
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-900'
-                          : isLight
-                          ? 'text-slate-600 hover:bg-slate-200/70'
-                          : 'text-slate-400 hover:bg-slate-800'
-                      }`}
-                    >
-                      <Code2 className="w-3.5 h-3.5" />
-                      <span>{t(language, 'learning', 'codeExample')}</span>
-                    </button>
-
-                    {exampleBlocks && (
-                      <button
-                        type="button"
-                        onClick={() => setCodeTab('blocks')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                          codeTab === 'blocks'
-                            ? isLight
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-slate-100 text-slate-900'
-                            : isLight
-                            ? 'text-slate-600 hover:bg-slate-200/70'
-                            : 'text-slate-400 hover:bg-slate-800'
-                        }`}
-                      >
-                        <Blocks className="w-3.5 h-3.5" />
-                        <span>Susunan Blok Visual</span>
-                      </button>
-                    )}
+                  <div className="flex items-center gap-2">
+                    <Blocks className="w-4 h-4 text-sky-500" />
+                    <div>
+                      <h4 className={`text-xs sm:text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                        Pratinjau Blok Visual &amp; Kode Program
+                      </h4>
+                      <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                        Susunan blok sesuai editor Blockly di RoboLab Studio — geser atau perbesar untuk melihat detail.
+                      </p>
+                    </div>
                   </div>
 
-                  {codeTab === 'code' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {exampleBlocks && (
+                      <div
+                        className={`inline-flex p-0.5 rounded-lg border ${
+                          isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        {(
+                          [
+                            { key: 'split', label: 'Berdampingan' },
+                            { key: 'blocks', label: 'Blok Visual' },
+                            { key: 'code', label: 'Kode' },
+                          ] as const
+                        ).map((mode) => {
+                          const active = viewMode === mode.key;
+                          return (
+                            <button
+                              key={mode.key}
+                              type="button"
+                              onClick={() => setViewMode(mode.key)}
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                                active
+                                  ? isLight
+                                    ? 'bg-white text-slate-900 shadow-xs'
+                                    : 'bg-slate-800 text-white'
+                                  : isLight
+                                  ? 'text-slate-600 hover:text-slate-900'
+                                  : 'text-slate-400 hover:text-slate-200'
+                              }`}
+                            >
+                              {mode.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       onClick={handleCopyCode}
@@ -497,33 +506,69 @@ export const LearningPortal: React.FC<LearningPortalProps> = ({
                       {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copied ? t(language, 'learning', 'copied') : t(language, 'learning', 'copy')}</span>
                     </button>
-                  )}
+                  </div>
                 </div>
 
-                {codeTab === 'code' ? (
-                  <div className={`p-4 overflow-x-auto ${isLight ? 'bg-[#0f172a]' : 'bg-[#070a10]'}`}>
-                    <pre className="font-mono text-xs sm:text-[13px] leading-relaxed text-slate-100 select-text">
-                      {codeLines.map((line, i) => (
-                        <div key={i} className="flex gap-4 hover:bg-white/[0.03] px-1 rounded">
-                          <span className="w-6 text-right select-none text-slate-600 shrink-0">{i + 1}</span>
-                          <span
-                            className={
-                              line.trim().startsWith('//') || line.trim().startsWith('#')
-                                ? 'text-slate-400'
-                                : 'text-emerald-300'
-                            }
-                          >
-                            {line || ' '}
-                          </span>
-                        </div>
-                      ))}
-                    </pre>
-                  </div>
-                ) : (
-                  <div className="p-4">
-                    <BlocklyPreview key={currentLesson.title} xml={exampleBlocks} />
-                  </div>
-                )}
+                <div
+                  className={`p-4 grid gap-4 ${
+                    exampleBlocks && viewMode === 'split'
+                      ? 'grid-cols-1 xl:grid-cols-2 items-start'
+                      : 'grid-cols-1'
+                  }`}
+                >
+                  {/* Live Blockly Workspace Preview */}
+                  {exampleBlocks && (viewMode === 'split' || viewMode === 'blocks') && (
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className={`inline-flex items-center gap-1.5 font-semibold ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                          <Blocks className="w-3.5 h-3.5 text-sky-500" />
+                          <span>Susunan Blok Blockly</span>
+                        </span>
+                        <span className={isLight ? 'text-slate-400' : 'text-slate-500'}>
+                          Seret kanvas untuk menggeser
+                        </span>
+                      </div>
+                      <BlocklyPreview
+                        key={`${learningCategory}-${activeLessonIndex}-${themeMode}`}
+                        xml={exampleBlocks}
+                        themeMode={themeMode}
+                      />
+                    </div>
+                  )}
+
+                  {/* Code Listing */}
+                  {(!exampleBlocks || viewMode === 'split' || viewMode === 'code') && (
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className={`inline-flex items-center gap-1.5 font-semibold ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                          <Code2 className="w-3.5 h-3.5 text-emerald-500" />
+                          <span>{t(language, 'learning', 'codeExample')}</span>
+                        </span>
+                        <span className={`font-mono ${isLight ? 'text-slate-400' : 'text-slate-500'}`}>
+                          {learningCategory === 'hardware' ? 'main.ino' : 'main.py'}
+                        </span>
+                      </div>
+                      <div className={`rounded-xl border p-4 overflow-auto max-h-[460px] ${isLight ? 'bg-[#0f172a] border-slate-800' : 'bg-[#070a10] border-slate-800'}`}>
+                        <pre className="font-mono text-xs sm:text-[13px] leading-relaxed text-slate-100 select-text">
+                          {codeLines.map((line, i) => (
+                            <div key={i} className="flex gap-4 hover:bg-white/[0.03] px-1 rounded">
+                              <span className="w-6 text-right select-none text-slate-600 shrink-0">{i + 1}</span>
+                              <span
+                                className={
+                                  line.trim().startsWith('//') || line.trim().startsWith('#')
+                                    ? 'text-slate-400'
+                                    : 'text-emerald-300'
+                                }
+                              >
+                                {line || ' '}
+                              </span>
+                            </div>
+                          ))}
+                        </pre>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </section>
 
               {/* 5. INTERACTIVE 3-STEP PRACTICE CHECKLIST */}
