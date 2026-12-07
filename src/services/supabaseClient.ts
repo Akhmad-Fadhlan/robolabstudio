@@ -155,25 +155,47 @@ export async function signInWithGoogle(): Promise<void> {
   // Open popup synchronously during click gesture so browser popup blockers allow it
   const width = 520;
   const height = 660;
-  const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
-  const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
-  const popup = window.open(
-    'about:blank',
-    'robolab_google_oauth',
-    `width=${width},height=${height},left=${left},top=${top},menubar=no,toolbar=no,location=yes,status=no`
-  );
+  const left = Math.max(0, Math.round((window.screenX || 0) + ((window.outerWidth || width) - width) / 2));
+  const top = Math.max(0, Math.round((window.screenY || 0) + ((window.outerHeight || height) - height) / 2));
+
+  const isNavigablePopup = (win: Window | null | undefined): boolean => {
+    if (!win) return false;
+    try {
+      return !win.closed && Boolean(win.location);
+    } catch {
+      return false;
+    }
+  };
+
+  let popup: Window | null = null;
+  try {
+    popup = window.open(
+      'about:blank',
+      'robolab_google_oauth',
+      `width=${width},height=${height},left=${left},top=${top},menubar=no,toolbar=no,location=yes,status=no`
+    );
+  } catch {
+    popup = null;
+  }
+
+  if (popup && !isNavigablePopup(popup)) {
+    try { popup.close(); } catch {}
+    popup = null;
+  }
 
   if (popup) {
     try {
-      popup.document.write(`<!DOCTYPE html><html><head><title>Login Google - RoboLab Studio</title><style>
+      if (popup.document) {
+        popup.document.write(`<!DOCTYPE html><html><head><title>Login Google - RoboLab Studio</title><style>
         body { margin:0; height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
                background:#090d16; color:#f8fafc; font-family:system-ui,-apple-system,sans-serif; gap:16px; }
         .spin { width:38px; height:38px; border:3px solid rgba(56,189,248,0.2); border-top-color:#38bdf8;
                 border-radius:50%; animation:s 0.9s linear infinite; }
         @keyframes s { to { transform:rotate(360deg); } }
       </style></head><body><div class="spin"></div><div>Menghubungkan ke Google...</div></body></html>`);
-      popup.document.close();
-    } catch (_) {}
+        popup.document.close();
+      }
+    } catch {}
   }
 
   const redirectOrigin = window.location.origin;
@@ -182,29 +204,55 @@ export async function signInWithGoogle(): Promise<void> {
     provider: 'google',
     options: {
       redirectTo: redirectOrigin,
-      skipBrowserRedirect: Boolean(popup),
+      skipBrowserRedirect: true,
     },
   });
 
   if (error) {
     if (popup && !popup.closed) {
-      try { popup.close(); } catch (_) {}
+      try { popup.close(); } catch {}
     }
     throw error;
   }
 
-  if (!popup) {
-    // Fallback if popup was blocked by browser
-    if (data?.url) window.location.href = data.url;
-    return;
-  }
-
   if (!data?.url) {
-    try { popup.close(); } catch (_) {}
+    if (popup && !popup.closed) {
+      try { popup.close(); } catch {}
+    }
     throw new Error('Gagal mendapatkan URL autentikasi Google dari Supabase.');
   }
 
-  popup.location.href = data.url;
+  let popupNavigated = false;
+  if (popup && isNavigablePopup(popup)) {
+    try {
+      if (typeof popup.location.assign === 'function') {
+        popup.location.assign(data.url);
+      } else {
+        popup.location.href = data.url;
+      }
+      popupNavigated = true;
+    } catch {
+      try { popup.close(); } catch {}
+      popup = null;
+    }
+  } else if (popup) {
+    try { popup.close(); } catch {}
+    popup = null;
+  }
+
+  if (!popupNavigated || !popup) {
+    // Fallback if popup was blocked, closed early, or lacks a navigable location object
+    if (typeof window !== 'undefined' && window.location) {
+      if (typeof window.location.assign === 'function') {
+        window.location.assign(data.url);
+      } else {
+        window.location.href = data.url;
+      }
+    }
+    return;
+  }
+
+  const activePopup = popup;
 
   return new Promise<void>((resolve, reject) => {
     let settled = false;
@@ -214,8 +262,8 @@ export async function signInWithGoogle(): Promise<void> {
       clearInterval(fastTimer);
       clearTimeout(timeoutTimer);
       window.removeEventListener('message', onMessage);
-      if (popup && !popup.closed) {
-        try { popup.close(); } catch (_) {}
+      if (activePopup && !activePopup.closed) {
+        try { activePopup.close(); } catch {}
       }
     };
 
@@ -252,7 +300,7 @@ export async function signInWithGoogle(): Promise<void> {
     const fastTimer = setInterval(async () => {
       if (settled) return;
       try {
-        if (popup.closed) {
+        if (activePopup.closed) {
           clearInterval(fastTimer);
           // Popup closed by user (or finished) without delivering a session
           if (!settled) {
@@ -261,11 +309,11 @@ export async function signInWithGoogle(): Promise<void> {
           }
           return;
         }
-        const href = popup.location.href;
+        const href = activePopup.location?.href;
         if (href && href.includes('access_token=')) {
           await tryCompleteFromHash(href);
         }
-      } catch (_) {
+      } catch {
         // Cross-origin frame while on accounts.google.com — expected
       }
     }, 400);
