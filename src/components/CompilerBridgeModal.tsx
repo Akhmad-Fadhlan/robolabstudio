@@ -138,13 +138,13 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
     },
     macos: {
       label: 'macOS',
-      hint: 'Tempel di Terminal macOS:',
-      cmd: `curl -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-macOS.zip" -o /tmp/robolab-bridge.zip && mkdir -p ~/RoboLabBridge && unzip -oq /tmp/robolab-bridge.zip -d ~/RoboLabBridge && rm -f /tmp/robolab-bridge.zip && chmod +x ~/RoboLabBridge/start-bridge.sh ~/RoboLabBridge/start-bridge.command && ~/RoboLabBridge/start-bridge.sh`,
+      hint: 'Tempel di Terminal macOS (memasang RoboLab Compiler Bridge.app ke Applications tanpa peringatan Gatekeeper):',
+      cmd: `curl -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-macOS.zip" -o /tmp/robolab-bridge-mac.zip && rm -rf /tmp/robolab-bridge-mac && unzip -oq /tmp/robolab-bridge-mac.zip -d /tmp/robolab-bridge-mac && rm -f /tmp/robolab-bridge-mac.zip && bash "/tmp/robolab-bridge-mac/RoboLab-Compiler-Bridge-macOS/Install RoboLab Bridge.command" --auto && rm -rf /tmp/robolab-bridge-mac`,
     },
     linux: {
       label: 'Linux',
-      hint: 'Tempel di Terminal Linux:',
-      cmd: `mkdir -p ~/RoboLabBridge && curl -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz" | tar -xz -C ~/RoboLabBridge && chmod +x ~/RoboLabBridge/start-bridge.sh && ~/RoboLabBridge/start-bridge.sh`,
+      hint: 'Tempel di Terminal Linux (memasang ke menu aplikasi & perintah robolab-bridge):',
+      cmd: `curl -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz" -o /tmp/robolab-bridge.tar.gz && rm -rf /tmp/robolab-bridge-linux && mkdir -p /tmp/robolab-bridge-linux && tar -xzf /tmp/robolab-bridge.tar.gz -C /tmp/robolab-bridge-linux && rm -f /tmp/robolab-bridge.tar.gz && bash /tmp/robolab-bridge-linux/RoboLab-Compiler-Bridge-Linux/install.sh`,
     },
   };
 
@@ -199,7 +199,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                       : 'bg-zinc-800/80 text-zinc-300 border-zinc-700'
                   }`}
                 >
-                  v1.5.0
+                  v1.6.0
                 </span>
               </div>
               <p className={`text-xs truncate ${mutedText}`}>
@@ -433,15 +433,15 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                 <ul className={`space-y-1.5 text-xs mb-4 ${secondaryText}`}>
                   <li className="flex items-start gap-2">
                     <span className="mt-1.5 w-1 h-1 rounded-full bg-current opacity-60 shrink-0" />
-                    <span>Kompatibel dengan chip M1–M4 dan Mac Intel</span>
+                    <span>Aplikasi macOS native (<code className="font-mono text-[11px]">.app</code>) untuk chip M1–M4 &amp; Intel</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="mt-1.5 w-1 h-1 rounded-full bg-current opacity-60 shrink-0" />
-                    <span>Jalankan dengan klik ganda <code className="font-mono text-[11px]">start-bridge.command</code></span>
+                    <span>Buka <code className="font-mono text-[11px]">RoboLab Compiler Bridge.app</code> atau jalankan installer <code className="font-mono text-[11px]">.command</code></span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="mt-1.5 w-1 h-1 rounded-full bg-current opacity-60 shrink-0" />
-                    <span>Otomatis menyiapkan Arduino CLI saat pertama dijalankan</span>
+                    <span>Otomatis terpasang di Applications &amp; menyiapkan Arduino CLI</span>
                   </li>
                 </ul>
               </div>
@@ -453,7 +453,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                   className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs transition cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Unduh Paket macOS (.zip)</span>
+                  <span>Unduh Aplikasi macOS (.zip)</span>
                 </a>
                 <button
                   type="button"
@@ -472,7 +472,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                   ) : (
                     <Terminal className="w-3.5 h-3.5" />
                   )}
-                  <span>{copiedKey === 'card-macos' ? 'Perintah Tersalin' : 'Salin Perintah Terminal'}</span>
+                  <span>{copiedKey === 'card-macos' ? 'Perintah Tersalin' : 'Salin Installer Terminal'}</span>
                 </button>
               </div>
             </div>
@@ -520,31 +520,31 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                 <ul className={`space-y-1.5 text-xs mb-4 ${secondaryText}`}>
                   <li className="flex items-start gap-2">
                     <span className="mt-1.5 w-1 h-1 rounded-full bg-current opacity-60 shrink-0" />
-                    <span>Mendukung arsitektur x86_64 dan ARM (Raspberry Pi)</span>
+                    <span>Installer <code className="font-mono text-[11px]">.deb</code> native untuk Ubuntu, Debian, Mint &amp; Raspberry Pi</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="mt-1.5 w-1 h-1 rounded-full bg-current opacity-60 shrink-0" />
-                    <span>Dilengkapi skrip pengaturan izin USB (<code className="font-mono text-[11px]">dialout</code>)</span>
+                    <span>Otomatis mengatur menu aplikasi, perintah <code className="font-mono text-[11px]">robolab-bridge</code> &amp; izin USB (<code className="font-mono text-[11px]">dialout</code>)</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="mt-1.5 w-1 h-1 rounded-full bg-current opacity-60 shrink-0" />
-                    <span>Launcher menu aplikasi (<code className="font-mono text-[11px]">.desktop</code>) via <code className="font-mono text-[11px]">install-bridge.sh</code></span>
+                    <span>Arsip <code className="font-mono text-[11px]">.tar.gz</code> universal untuk Fedora, Arch &amp; distro lain</span>
                   </li>
                 </ul>
               </div>
 
               <div className={`space-y-2 pt-3 border-t ${isLight ? 'border-zinc-200' : 'border-zinc-800'}`}>
                 <a
-                  href="/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz"
-                  download="RoboLab-Compiler-Bridge-Linux.tar.gz"
+                  href="/downloads/RoboLab-Compiler-Bridge-Linux.deb"
+                  download="RoboLab-Compiler-Bridge-Linux.deb"
                   className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs transition cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Unduh Paket Linux (.tar.gz)</span>
+                  <span>Unduh Installer (.deb)</span>
                 </a>
                 <a
-                  href="/downloads/RoboLab-Compiler-Bridge-Linux.zip"
-                  download="RoboLab-Compiler-Bridge-Linux.zip"
+                  href="/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz"
+                  download="RoboLab-Compiler-Bridge-Linux.tar.gz"
                   className={`w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-medium border transition cursor-pointer ${
                     isLight
                       ? 'bg-white hover:bg-zinc-100 text-zinc-700 border-zinc-300'
@@ -552,7 +552,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                   }`}
                 >
                   <FolderArchive className="w-3.5 h-3.5" />
-                  <span>Arsip ZIP (.zip)</span>
+                  <span>Paket Universal (.tar.gz)</span>
                 </a>
               </div>
             </div>
@@ -646,7 +646,13 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                 }`}
               >
                 <p>
-                  • Memerlukan <b>Node.js LTS</b> (tersedia di <span className="font-mono">nodejs.org</span>; di Windows dapat terpasang otomatis melalui <span className="font-mono">winget</span>).
+                  • Memerlukan <b>Node.js LTS</b> (tersedia di <span className="font-mono">nodejs.org</span>; di Windows dapat terpasang otomatis melalui <span className="font-mono">winget</span>, di macOS via <span className="font-mono">brew install node</span>).
+                </p>
+                <p>
+                  • <b>macOS Gatekeeper:</b> Bila membuka <span className="font-mono">.app</span> dari hasil unduhan browser dan muncul peringatan pengembang tak dikenal, klik kanan → <b>Open</b> (atau <b>System Settings → Privacy &amp; Security → Open Anyway</b>), atau gunakan <b>Installer Terminal</b> di atas agar bebas quarantine.
+                </p>
+                <p>
+                  • <b>Linux (.deb):</b> Pasang dengan klik ganda atau <span className="font-mono">sudo apt install ./RoboLab-Compiler-Bridge-Linux.deb</span>, lalu buka <b>RoboLab Compiler Bridge</b> dari menu aplikasi atau jalankan <span className="font-mono">robolab-bridge</span>.
                 </p>
                 <p>
                   • Saat bridge berjalan, halaman dashboard status terbuka di <span className="font-mono">http://127.0.0.1:3001</span> (otomatis beralih ke port 3002–3010 bila 3001 sedang dipakai).

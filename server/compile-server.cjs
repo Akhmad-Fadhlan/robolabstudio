@@ -128,6 +128,15 @@ function getArduinoCliPath() {
   const isWin = process.platform === 'win32';
   const binaryName = isWin ? 'arduino-cli.exe' : 'arduino-cli';
 
+  // 0. Explicit override via env var
+  if (process.env.ROBOLAB_ARDUINO_CLI && fs.existsSync(process.env.ROBOLAB_ARDUINO_CLI)) {
+    return process.env.ROBOLAB_ARDUINO_CLI;
+  }
+  if (process.env.ROBOLAB_DATA_DIR) {
+    const dataDirBin = path.join(process.env.ROBOLAB_DATA_DIR, 'bin', binaryName);
+    if (fs.existsSync(dataDirBin)) return dataDirBin;
+  }
+
   // 1. Check local tools/robolab-compiler-bridge/bin or working directory bin
   const localBridgeBin = path.join(__dirname, 'bin', binaryName);
   if (fs.existsSync(localBridgeBin)) return localBridgeBin;
@@ -155,8 +164,10 @@ function getArduinoCliPath() {
     }
     return 'arduino-cli.exe';
   } else {
-    // macOS & Linux candidates
+    // macOS & Linux candidates (including user-space data dirs for .app / .deb installs)
     const unixCandidates = [
+      path.join(os.homedir(), 'Library', 'Application Support', 'RoboLabCompilerBridge', 'bin', 'arduino-cli'),
+      path.join(os.homedir(), '.local', 'share', 'robolab-compiler-bridge', 'bin', 'arduino-cli'),
       '/opt/homebrew/bin/arduino-cli',
       '/usr/local/bin/arduino-cli',
       '/usr/bin/arduino-cli',
