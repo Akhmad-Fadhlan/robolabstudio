@@ -25,6 +25,7 @@ import { CommandPalette } from './components/layout/CommandPalette';
 import { TerminalPanel } from './components/layout/TerminalPanel';
 import { CompilerBridgeModal } from './components/CompilerBridgeModal';
 import { BoardSelectorModal, BoardTriggerButton } from './components/BoardSelectorModal';
+import { LibraryWorkbench, LibraryManagerModal } from './components/LibraryWorkbench';
 import { PythonLogo } from './components/icons/PythonLogo';
 import { ArduinoLogo } from './components/icons/ArduinoLogo';
 import { MicroPythonLogo } from './components/icons/MicroPythonLogo';
@@ -78,7 +79,6 @@ import { hasNativeOnlyArduinoCode, sourceFileToBlockly } from './utils/sourceFil
 import { fileExtension, isBlockSourceFile, isCppSourceFile, isPythonSourceFile, openableFileExtensions } from './utils/sourceFileTypes';
 import { convertArduinoCodeToBlocklyXmlWithGemini } from './services/geminiLibraryService';
 import { findKnownLibrary } from './data/knownLibrarySignatures';
-import { IOT_LIBRARY_CATALOG } from './data/iotLibraryCatalog';
 
 export const isBareSkeletonCode = (code: string, lang: 'arduino' | 'python' = 'arduino'): boolean => {
   const trimmed = (code || '').trim();
@@ -3219,23 +3219,13 @@ if __name__ == '__main__':
   },
   {
     name: "ESP8266 Blynk IoT Kontrol Motor DC (Robot Car)",
-    board: "ESP8266 NodeMCU",
-    description: "Kontrol arah gerak robot mobil (V0: Maju, V1: Mundur, V2: Belok Kanan, V3: Belok Kiri) via WiFi menggunakan aplikasi Blynk IoT Cloud & driver motor L298N/L293D.",
+    board: "NodeMCU / ESP8266",
+    description: "Kontrol arah gerak robot mobil (V2: Maju, V3: Mundur, V1: Belok Kanan, V0: Belok Kiri) via WiFi menggunakan aplikasi Blynk IoT Cloud & driver motor L298N/L293D.",
     iconColor: "emerald",
     components: ['motorDC', 'led'],
-    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="blynk_config" x="40" y="40"><value name="TEMPLATE_ID"><shadow type="text"><field name="TEXT">TMPL6_74poyiq</field></shadow></value><value name="TEMPLATE_NAME"><shadow type="text"><field name="TEXT">rc</field></shadow></value><value name="AUTH_TOKEN"><shadow type="text"><field name="TEXT">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value></block><block type="blynk_on_write" x="40" y="160"><field name="VPIN">V0</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="480"><field name="VPIN">V1</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="800"><field name="VPIN">V2</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="1120"><field name="VPIN">V3</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></next></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></next></block></statement></block></next></block></statement></block><block type="arduino_setup" x="40" y="1440"><statement name="STACK"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field><next><block type="blynk_begin"><value name="AUTH"><shadow type="text"><field name="TEXT">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value><value name="SSID"><shadow type="text"><field name="TEXT">NamaWiFiAnda</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">PasswordWiFi</field></shadow></value></block></next></block></next></block></statement></block><block type="arduino_loop" x="40" y="1620"><statement name="STACK"><block type="blynk_run"></block></statement></block></xml>',
-    ino: `// RoboLab Studio - ESP8266 Blynk IoT Kontrol Motor DC (Robot Car)
-// Pin Driver Motor (L298N / L293D):
-// - Pin 4 (D2) : Enable A (Motor Kiri)
-// - Pin 5 (D1) : Enable B (Motor Kanan)
-// - Pin 0 (D3) : IN1 (Arah Motor Kiri)
-// - Pin 2 (D4) : IN2 (Arah Motor Kanan)
-//
-// Kontrol Virtual Pin Blynk:
-// - V0 : Maju (Forward)
-// - V1 : Mundur (Backward)
-// - V2 : Belok Kanan (Turn Right)
-// - V3 : Belok Kiri (Turn Left)
+    xml: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"blynk_on_write\" id=\"Wg:S~A=Z0Ihsn}.k-=G6\" x=\"113\" y=\"-62\"><field name=\"VPIN\">V2</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"3Il/1-i/sA[{.OyRgla?\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"XJFMre@pMtVUj4am^2di\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"_4iX`w?riFiBsSKD5;gx\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"4V35$#vo?OstJ2p?p[gs\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"ShibxuKk7G-%`I^P8{va\"><field name=\"PIN\">2</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"oL~]/S23:.#U!ItYrO0H\"><field name=\"PIN\">0</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"us=7a_.9$ww*v2F,;P=o\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"%5.xU4su7OMOG6DMC-W,\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"Mg}Tx;{hDz@Do2X$VBc8\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"{Py?%v!Bvf]Q30SEFPX}\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"XI^qi,*J{n(L?SGMb{r)\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"I_5?,O6WF;kEH(F`RRrt\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"GZ|IAMokh*6%__jKMQx3\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"HJz{z0G/BwNTaBNoMNNo\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"blynk_on_write\" id=\"Zey4Rv:of}i%tt)Whl6F\" x=\"588\" y=\"-37\"><field name=\"VPIN\">V0</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"N16u1fp1}Frog.U#K$O%\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"]}}#FVQ[C1Yvs?tH_W2`\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"ccG~NbD_jpPj5cohrbj(\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"6N)((Q`W@5.~6()DT3Zm\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"4_aVO${oulBPS{F[lgJ^\"><field name=\"PIN\">2</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"F0!M4@4f[E973{=O)0aj\"><field name=\"PIN\">0</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"r3zjx+R(`K4QY4ojwua5\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"~FJ7EDU?V6Pv(46xdBw/\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\";OInnN_5AhE8nf+j_dS3\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"ZH5;aD6Q`H.QCRq9f`vf\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"(+k6s(?6v=i26#m@tbY%\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"mfu:[`4cDhq3NuhL{y^o\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"ZCwYOcZIfZ$g:Baj8D3T\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"nk1H~[]B:%.{68SHS:}f\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"blynk_on_write\" id=\".`OK[gn/3?U6=2/=~$58\" x=\"1113\" y=\"-37\"><field name=\"VPIN\">V1</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"kSx~Sau:Bg63|6ovYIK)\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"Q`T{@DzQ/,Hqq@vg?O3*\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"mi@y|QP7/6RO)mlSUOiN\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"yjc~Rm(.ER.L:BQ|@aLS\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"-cvzdWWYtbpf^6KV)2;}\"><field name=\"PIN\">2</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"l!+x0|,_ieVv%$qee=9x\"><field name=\"PIN\">0</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"r7YCBilf+kvnI}n}XoS9\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"4KC.rxlhN(Flp#w3/@.J\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"n_BW_`w[IY?]jYo90ejz\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"Ko)nvf8?eH/MhKZ7~ASV\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"V~G]?`Ao^xwFjTXBx(v1\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\")yF3h%M-PHAm{s54#?f}\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\";5ed{ts|MD]P:g3)$lai\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"rD?$33ptmZG~/b=A/l3=\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"arduino_setup\" id=\"uuq|p^`nk#%FP~3p7m#l\" x=\"-462\" y=\"138\"><statement name=\"STACK\"><block type=\"pin_digital_write\" id=\"}Ps*-8uu9AGhrBhV_`aJ\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"QYS}4t[RIZOv7!fuqpE}\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field><next><block type=\"blynk_config\" id=\"Fh1oa~jgbkj[f$o[u7o5\"><value name=\"TEMPLATE_ID\"><shadow type=\"text\" id=\"L.h@txw,1atYmziYyUsr\"><field name=\"TEXT\">TMPL6_74poyiq</field></shadow></value><value name=\"TEMPLATE_NAME\"><shadow type=\"text\" id=\"rBZf%h0`}[HXpANqAd5H\"><field name=\"TEXT\">rc</field></shadow></value><value name=\"AUTH_TOKEN\"><shadow type=\"text\" id=\"trF?$]Y0bXp2h2MvmBV}\"><field name=\"TEXT\">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value><next><block type=\"blynk_begin\" id=\"B85oZ*+8jWU$Q^6oncX;\"><value name=\"AUTH\"><shadow type=\"text\" id=\"TyTdz,0PAO;c%/4w*av*\"><field name=\"TEXT\">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value><value name=\"SSID\"><shadow type=\"text\" id=\"x7@SACWX[c[vo~p9gsy2\"><field name=\"TEXT\">i</field></shadow></value><value name=\"PASS\"><shadow type=\"text\" id=\"oi~wW{a]/NSd_h8g8x),\"><field name=\"TEXT\">12345678</field></shadow></value></block></next></block></next></block></next></block></statement></block><block type=\"blynk_on_write\" id=\"1*D1@G@fgTOn@S;5P{IN\" x=\"1688\" y=\"63\"><field name=\"VPIN\">V3</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"+zsS3$+|)nv/~`;GN4{[\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"t?:iop[[nHFA:Y0JoA1L\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"%u3%)h/PTba{akyQEDyt\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"ZK1l8p|=:9Qg|A3R5fyy\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"rR/=Im4g]|:#[CT^cjsH\"><field name=\"PIN\">2</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"8Db$b9UE+BQB{O.BON7D\"><field name=\"PIN\">0</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"19J!p]R.0@:Uu(R%7#_i\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"zJzan?,7:|GVhIvD=TS-\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"/szF!hfG%O^9Qt(_=D}T\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"iK3:BoTMFZ=dCArT(FAW\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"if38t(Bv:BMf81.NJarN\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"X(Yh6(lq0xqNYeh3QtKf\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"[nt0K^PrXpfEHpq4ZjV?\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"{ILe;-fSoG$FS2u+5LQy\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"arduino_loop\" id=\"tsPL7$,+#$wz@K_F|ALk\" x=\"-412\" y=\"638\"><statement name=\"STACK\"><block type=\"blynk_run\" id=\"3[t_iZoc-FU]_6Yna)Cz\"></block></statement></block></xml>",
+    ino: `// RoboLab Studio - Generated Arduino Code
+// Blocks in workspace: blynk_on_write, blynk_on_write, blynk_on_write, arduino_setup, blynk_on_write, arduino_loop, controls_if, controls_if, controls_if, pin_digital_write, controls_if, blynk_run, robolab_logic_compare, pin_digital_write, controls_if, robolab_logic_compare, pin_digital_write, controls_if, robolab_logic_compare, pin_digital_write, controls_if, pin_digital_write, robolab_logic_compare, pin_digital_write, controls_if, blynk_param_as_int, math_number, pin_digital_write, robolab_logic_compare, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, robolab_logic_compare, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, robolab_logic_compare, pin_digital_write, blynk_config, blynk_param_as_int, math_number, pin_digital_write, robolab_logic_compare, pin_digital_write, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, text, text, text, blynk_begin, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, pin_digital_write, pin_digital_write, pin_digital_write, text, text, text, pin_digital_write
 #define BLYNK_TEMPLATE_ID "TMPL6_74poyiq"
 #define BLYNK_TEMPLATE_NAME "rc"
 #define BLYNK_AUTH_TOKEN "RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0"
@@ -3244,61 +3234,58 @@ if __name__ == '__main__':
 #include <ESP8266WiFi.h>
 #include <BlynkSimpleEsp8266.h>
 
-// V0: MAJU (Forward)
-BLYNK_WRITE(V0) {
-  int param_val = param.asInt();
-  if (param_val == 0) { // Tombol ditekan -> Maju
-    digitalWrite(2, HIGH);
-    digitalWrite(0, HIGH);
-    digitalWrite(4, HIGH);
-    digitalWrite(5, HIGH);
-  }
-  if (param_val == 1) { // Tombol dilepas -> Berhenti
-    digitalWrite(4, LOW);
-    digitalWrite(5, LOW);
-  }
-}
-
-// V1: MUNDUR (Backward)
-BLYNK_WRITE(V1) {
-  int param_val = param.asInt();
-  if (param_val == 0) { // Tombol ditekan -> Mundur
-    digitalWrite(2, LOW);
-    digitalWrite(0, LOW);
-    digitalWrite(5, HIGH);
-    digitalWrite(4, HIGH);
-  }
-  if (param_val == 1) { // Tombol dilepas -> Berhenti
-    digitalWrite(4, LOW);
-    digitalWrite(5, LOW);
-  }
-}
-
-// V2: BELOK KANAN (Turn Right)
+// Blynk Callback Functions
 BLYNK_WRITE(V2) {
   int param_val = param.asInt();
-  if (param_val == 0) { // Tombol ditekan -> Belok Kanan
+  if (param_val == 0) {
     digitalWrite(2, HIGH);
-    digitalWrite(0, LOW);
+    digitalWrite(0, HIGH);
     digitalWrite(5, HIGH);
     digitalWrite(4, HIGH);
   }
-  if (param_val == 1) { // Tombol dilepas -> Berhenti
+  if (param_val == 1) {
     digitalWrite(4, LOW);
     digitalWrite(5, LOW);
   }
 }
 
-// V3: BELOK KIRI (Turn Left)
-BLYNK_WRITE(V3) {
+BLYNK_WRITE(V0) {
   int param_val = param.asInt();
-  if (param_val == 0) { // Tombol ditekan -> Belok Kiri
+  if (param_val == 0) {
     digitalWrite(2, LOW);
     digitalWrite(0, HIGH);
+    digitalWrite(4, HIGH);
+    digitalWrite(5, HIGH);
+  }
+  if (param_val == 1) {
+    digitalWrite(4, LOW);
+    digitalWrite(5, LOW);
+  }
+}
+
+BLYNK_WRITE(V1) {
+  int param_val = param.asInt();
+  if (param_val == 0) {
+    digitalWrite(2, HIGH);
+    digitalWrite(0, LOW);
     digitalWrite(5, HIGH);
     digitalWrite(4, HIGH);
   }
-  if (param_val == 1) { // Tombol dilepas -> Berhenti
+  if (param_val == 1) {
+    digitalWrite(4, LOW);
+    digitalWrite(5, LOW);
+  }
+}
+
+BLYNK_WRITE(V3) {
+  int param_val = param.asInt();
+  if (param_val == 0) {
+    digitalWrite(2, LOW);
+    digitalWrite(0, LOW);
+    digitalWrite(5, HIGH);
+    digitalWrite(4, HIGH);
+  }
+  if (param_val == 1) {
     digitalWrite(4, LOW);
     digitalWrite(5, LOW);
   }
@@ -3306,66 +3293,85 @@ BLYNK_WRITE(V3) {
 
 void setup() {
   Serial.begin(115200);
-  // Inisialisasi pin kontrol motor sebagai OUTPUT
-  pinMode(4, OUTPUT); // ENA
-  pinMode(5, OUTPUT); // ENB
-  pinMode(0, OUTPUT); // IN1
-  pinMode(2, OUTPUT); // IN2
+  // Configure I/O pins
+  pinMode(4, OUTPUT);
+  pinMode(2, OUTPUT);
+  pinMode(5, OUTPUT);
+  pinMode(0, OUTPUT);
 
-  // Pastikan motor berhenti di awal
   digitalWrite(4, LOW);
   digitalWrite(5, LOW);
-  digitalWrite(0, LOW);
-  digitalWrite(2, LOW);
-
-  // Hubungkan ke server resmi Blynk Cloud (blynk.cloud port 80)
-  Blynk.begin(BLYNK_AUTH_TOKEN, "RoboLab-WiFi", "12345678", "blynk.cloud", 80);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin("i", "12345678");
+  int _wifi_retry = 0;
+  while ((WiFi.status() != WL_CONNECTED || WiFi.localIP() == IPAddress(0, 0, 0, 0)) && _wifi_retry < 60) {
+    delay(500);
+    Serial.print(".");
+    _wifi_retry++;
+  }
+  int _gw_timeout = 0;
+  while (WiFi.gatewayIP() == IPAddress(0, 0, 0, 0) && _gw_timeout < 40) {
+    delay(100);
+    _gw_timeout++;
+  }
+  Serial.println("\\nConnected to WiFi!");
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+  Serial.print("Gateway: ");
+  Serial.println(WiFi.gatewayIP());
+  delay(300);
+  Serial.println("Connecting to Blynk Cloud...");
+  Blynk.config(BLYNK_AUTH_TOKEN, "blynk.cloud", 80);
+  if (!Blynk.connect(7000)) {
+    Serial.println("Mencoba jalur kluster langsung (sgp1.blynk.cloud)...");
+    Blynk.config(BLYNK_AUTH_TOKEN, "sgp1.blynk.cloud", 80);
+    Blynk.connect(7000);
+  }
+  if (Blynk.connected()) {
+    Serial.println("✓ Connected to Blynk! Status: ONLINE 🎉");
+  } else {
+    Serial.println("Blynk connection pending (retrying in loop)...");
+  }
 }
 
 void loop() {
-  Blynk.run();
+  static bool _blynkWasConnected = false;
+  if (Blynk.connected()) {
+    if (!_blynkWasConnected) {
+      _blynkWasConnected = true;
+      Serial.println("✓ Connected to Blynk! Status: ONLINE 🎉");
+    }
+    Blynk.run();
+  } else {
+    if (_blynkWasConnected) {
+      _blynkWasConnected = false;
+      Serial.println("⚠️ Blynk terputus, mencoba menyambung kembali...");
+    }
+    if (WiFi.status() == WL_CONNECTED) {
+      static unsigned long _lastBlynkRetry = 0;
+      if (millis() - _lastBlynkRetry > 4000) {
+        _lastBlynkRetry = millis();
+        if (!Blynk.connect(3000)) {
+          Blynk.config(BLYNK_AUTH_TOKEN, "sgp1.blynk.cloud", 80);
+        }
+      }
+    }
+  }
 }`,
-    py: `# Proyek: ESP8266 Blynk IoT Kontrol Motor DC (Robot Car)
-# Virtual Pin: V0=Maju, V1=Mundur, V2=Kanan, V3=Kiri
+    py: `import machine
 import time
-import robolab as robot
 
-def maju():
-    robot.digital_write(2, 1)
-    robot.digital_write(0, 1)
-    robot.digital_write(4, 1)
-    robot.digital_write(5, 1)
+pin4 = machine.Pin(4, machine.Pin.OUT)
+pin2 = machine.Pin(2, machine.Pin.OUT)
+pin5 = machine.Pin(5, machine.Pin.OUT)
+pin0 = machine.Pin(0, machine.Pin.OUT)
 
-def mundur():
-    robot.digital_write(2, 0)
-    robot.digital_write(0, 0)
-    robot.digital_write(4, 1)
-    robot.digital_write(5, 1)
+pin4.value(0)
+pin5.value(0)
+robot.blynk_begin("RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0", "i", "12345678")
 
-def belok_kanan():
-    robot.digital_write(2, 1)
-    robot.digital_write(0, 0)
-    robot.digital_write(4, 1)
-    robot.digital_write(5, 1)
-
-def belok_kiri():
-    robot.digital_write(2, 0)
-    robot.digital_write(0, 1)
-    robot.digital_write(4, 1)
-    robot.digital_write(5, 1)
-
-def stop_motor():
-    robot.digital_write(4, 0)
-    robot.digital_write(5, 0)
-
-def loop():
-    robot.blynk_begin("RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0", "RoboLab-WiFi", "12345678")
-    while True:
-        robot.blynk_run()
-        time.sleep(0.05)
-
-if __name__ == '__main__':
-    loop()`
+while True:
+    robot.blynk_run()`
   },
   {
     name: "ESP32 Blynk IoT Smart Control",
@@ -11046,672 +11052,38 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             </div>
           )}
 
-          {/* TAB 3: PACKAGE MANAGER - PROFESSIONAL ENGINEERING WORKBENCH */}
-          {currentTab === 'packages' && (() => {
-            const isLight = themeMode === 'light';
-            const installedArduinoCount = (packages.arduino || []).filter((p: any) => p.installed).length;
-            const installedPythonCount = (packages.python || []).filter((p: any) => p.installed).length;
-            const installedBoardsCount = (packages.boards || []).filter((b: any) => b.installed).length;
-
-            const renderLibBadgeIcon = (name: string, cat?: string) => {
-              const lower = name.toLowerCase();
-              if (lower.includes('blynk') || lower.includes('firebase') || lower.includes('mqtt') || lower.includes('pubsub')) {
-                return <Compass className="w-4 h-4" />;
-              }
-              if (lower.includes('oled') || lower.includes('ssd1306') || lower.includes('lcd') || lower.includes('display')) {
-                return <FileText className="w-4 h-4" />;
-              }
-              if (lower.includes('servo') || lower.includes('stepper') || lower.includes('neopixel')) {
-                return <Sliders className="w-4 h-4" />;
-              }
-              if (cat === 'Sensor') {
-                return <Activity className="w-4 h-4" />;
-              }
-              return <Package className="w-4 h-4" />;
-            };
-
-            const handleAddCustomGithubRepo = () => {
-              const raw = customGithubUrlInput.trim();
-              if (!raw) return;
-              const match = raw.match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
-              const repoName = match ? match[2].replace(/\.git$/i, '') : raw.split('/').pop()?.replace(/\.git$/i, '') || raw;
-              const author = match ? match[1] : 'GitHub Repository';
-              const githubUrl = raw.startsWith('http') ? raw : (match ? `https://github.com/${match[1]}/${repoName}` : '');
-              handleToggleLibraryBlock({
-                name: repoName,
-                author,
-                desc: `Custom Arduino library imported from ${githubUrl || repoName}`,
-                version: '1.0.0',
-                githubUrl
-              }, true);
-              setCustomGithubUrlInput('');
-              setShowCustomGithubForm(false);
-            };
-
-            return (
-              <div className="absolute inset-0 overflow-y-auto px-6 py-5" style={{ background: 'transparent' }}>
-                <div className="max-w-6xl mx-auto space-y-5">
-                  {/* Workbench Header & Summary Bar */}
-                  <div className={`flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b select-none ${
-                    isLight ? 'border-slate-200/80' : 'border-slate-800/80'
-                  }`}>
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2.5">
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center border ${
-                          isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-200'
-                        }`}>
-                          <Package className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
-                        </div>
-                        <div>
-                          <h2 className={`text-base font-bold tracking-tight flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>
-                            <span>Library &amp; Toolchain Manager</span>
-                            <span className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md border ${
-                              isLight ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-slate-900 border-slate-800 text-slate-400'
-                            }`}>
-                              {installedArduinoCount} Active in Toolbox
-                            </span>
-                          </h2>
-                          <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                            Kelola pustaka C++ Arduino, paket Python (pip), dan core kompilator mikrokontroler.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Search & Import Bar */}
-                    <div className="flex items-center gap-2.5 w-full md:w-auto">
-                      <div className="relative flex-1 md:w-72">
-                        <Search className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 ${isLight ? 'text-slate-400' : 'text-slate-500'}`} />
-                        <input
-                          type="text"
-                          placeholder="Cari nama library, header (.h), sensor, atau fungsi..."
-                          value={pkgSearch}
-                          onChange={(e) => setPkgSearch(e.target.value)}
-                          className={`w-full rounded-lg pl-9 pr-8 py-2 text-xs focus:outline-none transition border ${
-                            isLight
-                              ? 'bg-white border-slate-200/90 text-slate-800 placeholder-slate-400 focus:border-slate-400 shadow-2xs'
-                              : 'bg-[#0b0e17] border-slate-800 text-slate-200 placeholder-slate-500 focus:border-slate-600'
-                          }`}
-                        />
-                        {pkgSearch && (
-                          <button
-                            type="button"
-                            onClick={() => setPkgSearch('')}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                      {pkgTab === 'arduino' && (
-                        <button
-                          type="button"
-                          onClick={() => setShowCustomGithubForm(prev => !prev)}
-                          className={`px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                            isLight
-                              ? 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 shadow-2xs'
-                              : 'bg-[#0b0e17] hover:bg-slate-900 text-slate-200 border-slate-800'
-                          }`}
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Impor GitHub</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Optional Custom GitHub Repo Importer */}
-                  {pkgTab === 'arduino' && showCustomGithubForm && (
-                    <div className={`p-3.5 rounded-xl border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 ${
-                      isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#0b0e17] border-slate-800'
-                    }`}>
-                      <div className="space-y-0.5">
-                        <div className={`text-xs font-bold ${isLight ? 'text-slate-800' : 'text-slate-200'}`}>
-                          Tambah Pustaka Arduino dari URL GitHub / Nama Repository
-                        </div>
-                        <div className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                          Contoh: <code className="font-mono">https://github.com/adafruit/DHT-sensor-library</code> atau nama library resmi Arduino.
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 sm:w-96">
-                        <input
-                          type="text"
-                          value={customGithubUrlInput}
-                          onChange={(e) => setCustomGithubUrlInput(e.target.value)}
-                          onKeyDown={(e) => { if (e.key === 'Enter') handleAddCustomGithubRepo(); }}
-                          placeholder="https://github.com/owner/library-name"
-                          className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-mono border outline-none ${
-                            isLight ? 'bg-white border-slate-300 text-slate-800' : 'bg-[#070910] border-slate-700 text-slate-200'
-                          }`}
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAddCustomGithubRepo}
-                          className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer shrink-0"
-                          style={{ background: 'var(--accent-gradient)' }}
-                        >
-                          Pasang
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Navigation Bar: Section Switcher + Category & Status Filters */}
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className={`inline-flex p-1 rounded-lg border ${
-                      isLight ? 'bg-slate-100 border-slate-200/80' : 'bg-[#0b0e17] border-slate-800'
-                    }`}>
-                      {([
-                        { id: 'arduino', label: 'Arduino C++ Libraries', count: installedArduinoCount, icon: <ArduinoLogo className="w-3.5 h-3.5" /> },
-                        { id: 'python', label: 'Python Packages (PyPI)', count: installedPythonCount, icon: <PythonLogo className="w-3.5 h-3.5" /> },
-                        { id: 'boards', label: 'Board Cores (MCU)', count: installedBoardsCount, icon: <Cpu className="w-3.5 h-3.5" /> },
-                      ] as const).map(tab => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setPkgTab(tab.id)}
-                          className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition select-none cursor-pointer inline-flex items-center gap-2 ${
-                            pkgTab === tab.id
-                              ? isLight
-                                ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/60'
-                                : 'bg-slate-800/90 text-white shadow-2xs border border-slate-700'
-                              : isLight
-                                ? 'text-slate-600 hover:text-slate-900'
-                                : 'text-slate-400 hover:text-slate-200'
-                          }`}
-                        >
-                          {tab.icon}
-                          <span>{tab.label}</span>
-                          <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
-                            pkgTab === tab.id
-                              ? isLight ? 'bg-slate-100 text-slate-700' : 'bg-slate-900 text-slate-300'
-                              : isLight ? 'bg-slate-200/70 text-slate-600' : 'bg-slate-900/60 text-slate-500'
-                          }`}>
-                            {tab.count}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-
-                    {pkgTab === 'arduino' && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {/* Status Filter: All vs Installed */}
-                        <div className={`inline-flex p-0.5 rounded-lg border text-[11px] font-semibold ${
-                          isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#0b0e17] border-slate-800'
-                        }`}>
-                          <button
-                            type="button"
-                            onClick={() => setLibStatusFilter('all')}
-                            className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                              libStatusFilter === 'all'
-                                ? isLight ? 'bg-white text-slate-900 shadow-2xs' : 'bg-slate-800 text-white'
-                                : isLight ? 'text-slate-600' : 'text-slate-400'
-                            }`}
-                          >
-                            Semua Katalog
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setLibStatusFilter('installed')}
-                            className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                              libStatusFilter === 'installed'
-                                ? isLight ? 'bg-white text-emerald-700 shadow-2xs' : 'bg-slate-800 text-emerald-400'
-                                : isLight ? 'text-slate-600' : 'text-slate-400'
-                            }`}
-                          >
-                            Terpasang ({installedArduinoCount})
-                          </button>
-                        </div>
-
-                        {/* Category Filter */}
-                        <div className="flex items-center gap-1 overflow-x-auto text-[11px]">
-                          {(['Semua', 'Sensor', 'Display', 'IoT', 'Aktuator'] as const).map(cat => (
-                            <button
-                              key={cat}
-                              type="button"
-                              onClick={() => setLibCategoryFilter(cat)}
-                              className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer select-none whitespace-nowrap border ${
-                                libCategoryFilter === cat
-                                  ? isLight
-                                    ? 'bg-slate-900 text-white border-slate-900'
-                                    : 'bg-slate-100 text-slate-900 border-slate-100'
-                                  : isLight
-                                    ? 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                    : 'bg-[#0b0e17] text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200'
-                              }`}
-                            >
-                              {cat === 'IoT' ? 'IoT & Cloud' : cat}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* TAB CONTENT 1: ARDUINO LIBRARIES */}
-                  {pkgTab === 'arduino' && (
-                    <div>
-                      {(() => {
-                        const query = pkgSearch.toLowerCase().trim();
-                        const filterCat = libCategoryFilter;
-
-                        const catalogMap = new Map<string, any>();
-                        IOT_LIBRARY_CATALOG.forEach(item => catalogMap.set(item.name.toLowerCase(), item));
-
-                        (packages.arduino || []).forEach((p: any) => {
-                          const key = p.name.toLowerCase();
-                          if (!catalogMap.has(key)) {
-                            catalogMap.set(key, {
-                              name: p.name,
-                              displayName: p.displayName || p.name,
-                              author: p.author || 'Arduino / Community',
-                              desc: p.desc || `Pustaka C++ ${p.name}`,
-                              cat: p.cat || 'Core',
-                              version: p.version || '1.0.0',
-                              githubUrl: p.githubUrl || '',
-                              tags: p.tags || [p.name.toLowerCase()]
-                            });
-                          }
-                        });
-
-                        const allItems = Array.from(catalogMap.values());
-
-                        const filtered = allItems.filter(item => {
-                          const isInstalled = (packages.arduino || []).some((p: any) => p.name.toLowerCase() === item.name.toLowerCase() && p.installed);
-                          if (libStatusFilter === 'installed' && !isInstalled) return false;
-                          if (filterCat !== 'Semua') {
-                            if (filterCat === 'Sensor' && item.cat !== 'Sensor') return false;
-                            if (filterCat === 'Display' && item.cat !== 'Display') return false;
-                            if (filterCat === 'IoT' && item.cat !== 'IoT') return false;
-                            if (filterCat === 'Aktuator' && item.cat !== 'Aktuator') return false;
-                          }
-                          if (!query) return true;
-                          if (item.name.toLowerCase().includes(query)) return true;
-                          if ((item.displayName || '').toLowerCase().includes(query)) return true;
-                          if ((item.desc || '').toLowerCase().includes(query)) return true;
-                          if (Array.isArray(item.tags) && item.tags.some((t: string) => t.toLowerCase().includes(query))) return true;
-                          return false;
-                        });
-
-                        if (filtered.length === 0) {
-                          return (
-                            <div className={`text-center py-14 rounded-xl border border-dashed space-y-2 ${
-                              isLight ? 'bg-slate-50/50 border-slate-300 text-slate-600' : 'bg-[#0b0e17]/40 border-slate-800 text-slate-400'
-                            }`}>
-                              <Package className="w-7 h-7 mx-auto opacity-40" />
-                              <p className="text-sm font-semibold">
-                                Tidak ada library yang cocok dengan filter saat ini
-                              </p>
-                              <p className="text-xs opacity-75">
-                                Coba ubah kata kunci pencarian atau gunakan tombol &ldquo;Impor GitHub&rdquo; di kanan atas.
-                              </p>
-                            </div>
-                          );
-                        }
-
-                        return (
-                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                            {filtered.map((lib) => {
-                              const installedPkg = (packages.arduino || []).find((p: any) => p.name.toLowerCase() === lib.name.toLowerCase() && p.installed);
-                              const isLibInstalled = Boolean(installedPkg);
-                              const isInstalling = installingLib === lib.name;
-                              const isUninstalling = !!uninstallingMap[lib.name];
-                              const known = findKnownLibrary(lib.name);
-                              const headerFile = known?.mainHeader || installedPkg?.headers?.[0] || `${lib.name.replace(/\s+/g, '_')}.h`;
-                              const methodCount = known?.methods?.length || installedPkg?.parsedApi?.methods?.length || 0;
-                              const matchingExample = PROJECTS_LIST.find(
-                                (p) => ((p as any).libraryName || '').toLowerCase() === lib.name.toLowerCase()
-                              );
-
-                              return (
-                                <div
-                                  key={lib.name}
-                                  className={`p-4 rounded-xl border flex flex-col justify-between gap-3.5 transition ${
-                                    isLibInstalled
-                                      ? isLight
-                                        ? 'bg-white border-emerald-500/40 shadow-2xs'
-                                        : 'bg-[#0d121d] border-emerald-500/30'
-                                      : isLight
-                                        ? 'bg-white border-slate-200/90 hover:border-slate-300 shadow-2xs'
-                                        : 'bg-[#0b0e17] border-slate-800/80 hover:border-slate-700'
-                                  }`}
-                                >
-                                  <div className="flex items-start justify-between gap-3">
-                                    <div className="flex items-start gap-3 min-w-0 flex-1">
-                                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
-                                        isLibInstalled
-                                          ? isLight
-                                            ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
-                                            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                                          : isLight
-                                            ? 'bg-slate-100 border-slate-200/80 text-slate-600'
-                                            : 'bg-slate-900 border-slate-800 text-slate-400'
-                                      }`}>
-                                        {renderLibBadgeIcon(lib.name, lib.cat)}
-                                      </div>
-
-                                      <div className="min-w-0 flex-1 space-y-1">
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                          <h3 className={`text-sm font-bold tracking-tight truncate ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>
-                                            {lib.displayName || lib.name}
-                                          </h3>
-                                          <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                                            isLight ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-slate-900 border-slate-800 text-slate-400'
-                                          }`}>
-                                            v{lib.version || '1.0.0'}
-                                          </span>
-                                          {lib.cat && (
-                                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
-                                              isLight ? 'bg-sky-50 text-sky-700 border border-sky-200/60' : 'bg-sky-500/10 text-sky-300 border border-sky-500/20'
-                                            }`}>
-                                              {lib.cat}
-                                            </span>
-                                          )}
-                                        </div>
-
-                                        <p className={`text-xs leading-relaxed line-clamp-2 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                                          {lib.desc}
-                                        </p>
-                                      </div>
-                                    </div>
-
-                                    {isLibInstalled && (
-                                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 border ${
-                                        isLight
-                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                          : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
-                                      }`}>
-                                        <Check className="w-3 h-3" />
-                                        <span>Installed</span>
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  {/* Technical Metadata & Action Footer */}
-                                  <div className={`pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 ${
-                                    isLight ? 'border-slate-100' : 'border-slate-800/70'
-                                  }`}>
-                                    <div className="flex items-center gap-2 flex-wrap text-[10.5px]">
-                                      <code className={`font-mono px-1.5 py-0.5 rounded border ${
-                                        isLight ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-slate-900/90 border-slate-800 text-slate-300'
-                                      }`}>
-                                        #include &lt;{headerFile}&gt;
-                                      </code>
-                                      {methodCount > 0 && (
-                                        <span className={`font-mono ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                                          • {methodCount} API blocks
-                                        </span>
-                                      )}
-                                      <span className={isLight ? 'text-slate-400' : 'text-slate-500'}>
-                                        • {lib.author || 'Community'}
-                                      </span>
-                                      {lib.githubUrl && (
-                                        <a
-                                          href={lib.githubUrl}
-                                          target="_blank"
-                                          rel="noreferrer"
-                                          onClick={(e) => e.stopPropagation()}
-                                          className={`font-semibold hover:underline ${isLight ? 'text-sky-600' : 'text-sky-400'}`}
-                                        >
-                                          Repo ↗
-                                        </a>
-                                      )}
-                                    </div>
-
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      {matchingExample && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleOpenTemplate(matchingExample.name, 'simulator')}
-                                          title={`Uji contoh rangkaian ${matchingExample.name} di Simulator`}
-                                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer inline-flex items-center gap-1 ${
-                                            isLight
-                                              ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                                              : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800'
-                                          }`}
-                                        >
-                                          <Cpu className="w-3 h-3" />
-                                          <span>Uji Simulasi</span>
-                                        </button>
-                                      )}
-
-                                      {isLibInstalled ? (
-                                        <>
-                                          <button
-                                            type="button"
-                                            onClick={() => openLibraryBlocks(lib.name)}
-                                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
-                                              isLight
-                                                ? 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200'
-                                                : 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border-sky-500/30'
-                                            }`}
-                                          >
-                                            Buka Blok
-                                          </button>
-                                          <button
-                                            type="button"
-                                            disabled={isUninstalling}
-                                            onClick={() => handleToggleLibraryBlock(lib, false)}
-                                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer inline-flex items-center gap-1 disabled:opacity-50 ${
-                                              isLight
-                                                ? 'bg-white hover:bg-rose-50 text-rose-600 border-slate-200 hover:border-rose-200'
-                                                : 'bg-slate-900 hover:bg-rose-950/40 text-rose-400 border-slate-800 hover:border-rose-800/50'
-                                            }`}
-                                            title={`Nonaktifkan ${lib.name} dari toolbox Blockly`}
-                                          >
-                                            {isUninstalling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                                            <span>Copot</span>
-                                          </button>
-                                        </>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          disabled={isInstalling}
-                                          onClick={() => handleToggleLibraryBlock(lib, true)}
-                                          className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 ${
-                                            isLight
-                                              ? 'bg-slate-900 hover:bg-slate-800 text-white shadow-2xs'
-                                              : 'bg-sky-600 hover:bg-sky-500 text-white'
-                                          }`}
-                                        >
-                                          {isInstalling ? (
-                                            <>
-                                              <Loader2 className="w-3 h-3 animate-spin" />
-                                              <span>Memasang...</span>
-                                            </>
-                                          ) : (
-                                            <>
-                                              <Plus className="w-3 h-3" />
-                                              <span>Pasang ke Toolbox</span>
-                                            </>
-                                          )}
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  )}
-
-                  {/* TAB CONTENT 2: PYTHON PIP PACKAGES */}
-                  {pkgTab === 'python' && (
-                    <div className="space-y-3">
-                      <div className={`p-3 rounded-xl border flex items-center justify-between text-xs ${
-                        isLight ? 'bg-slate-50 border-slate-200 text-slate-600' : 'bg-[#0b0e17] border-slate-800 text-slate-400'
-                      }`}>
-                        <span>
-                          {desktopPython
-                            ? 'Paket di bawah ini dipasang langsung ke environment Python lokal yang terhubung dengan RoboLab Desktop.'
-                            : 'Mode Web: Klik "Salin pip" untuk menyalin perintah instalasi ke terminal Python lokal Anda.'}
-                        </span>
-                        {pipFeedback && <span role="status" className="font-mono font-semibold text-sky-400">{pipFeedback}</span>}
-                      </div>
-
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                        {packages.python
-                          .filter((p: any) => p.name.toLowerCase().includes(pkgSearch.toLowerCase()) || String(p.desc || '').toLowerCase().includes(pkgSearch.toLowerCase()) || String(p.category || '').toLowerCase().includes(pkgSearch.toLowerCase()))
-                          .map((pkg: any) => (
-                            <div
-                              key={pkg.name}
-                              className={`p-4 rounded-xl border flex flex-col justify-between gap-3 transition ${
-                                isLight ? 'bg-white border-slate-200/90 hover:border-slate-300 shadow-2xs' : 'bg-[#0b0e17] border-slate-800/80 hover:border-slate-700'
-                              }`}
-                            >
-                              <div className="space-y-1">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2">
-                                    <span className={`text-sm font-bold font-mono ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>{pkg.name}</span>
-                                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono border ${
-                                      isLight ? 'text-slate-600 bg-slate-100 border-slate-200' : 'text-slate-400 bg-slate-900 border-slate-800'
-                                    }`}>
-                                      {pkg.category || 'Python'}{pkg.version ? ` · v${pkg.version}` : ''}
-                                    </span>
-                                  </div>
-                                  {pkg.installed && (
-                                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
-                                      isLight ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
-                                    }`}>
-                                      ✓ Installed
-                                    </span>
-                                  )}
-                                </div>
-                                <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{pkg.desc}</p>
-                              </div>
-
-                              <div className={`pt-2.5 border-t flex items-center justify-between gap-2 ${isLight ? 'border-slate-100' : 'border-slate-800/70'}`}>
-                                <code className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                                  isLight ? 'bg-slate-50 border-slate-200 text-slate-600' : 'bg-slate-900 border-slate-800 text-slate-400'
-                                }`}>
-                                  pip install {pkg.name}
-                                </code>
-                                <div className="flex items-center gap-1.5">
-                                  {pkg.installed ? (
-                                    <button
-                                      type="button"
-                                      disabled={uninstallingMap[pkg.name]}
-                                      onClick={() => handleUninstallPkg('python', pkg.name)}
-                                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer inline-flex items-center gap-1 disabled:opacity-50 ${
-                                        isLight
-                                          ? 'bg-white hover:bg-rose-50 text-rose-600 border-slate-200'
-                                          : 'bg-slate-900 hover:bg-rose-950/40 text-rose-400 border-slate-800'
-                                      }`}
-                                    >
-                                      {uninstallingMap[pkg.name] ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                                      <span>Uninstall</span>
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      disabled={installingMap[pkg.name]?.loading}
-                                      onClick={() => handleInstallPkg('python', pkg.name)}
-                                      className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer inline-flex items-center gap-1.5 ${
-                                        isLight ? 'bg-slate-900 hover:bg-slate-800 text-white' : 'bg-sky-600 hover:bg-sky-500 text-white'
-                                      }`}
-                                    >
-                                      {installingMap[pkg.name]?.loading ? (
-                                        <>
-                                          <Loader2 className="w-3 h-3 animate-spin" />
-                                          <span>{installingMap[pkg.name]?.progress || 'Mengunduh...'}</span>
-                                        </>
-                                      ) : (
-                                        <span>{desktopPython ? 'Install Package' : 'Salin Perintah pip'}</span>
-                                      )}
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* TAB CONTENT 3: BOARD MANAGER */}
-                  {pkgTab === 'boards' && (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                      {packages.boards
-                        .filter((p: any) => p.name.toLowerCase().includes(pkgSearch.toLowerCase()) || p.desc.toLowerCase().includes(pkgSearch.toLowerCase()))
-                        .map((pkg: any) => (
-                          <div
-                            key={pkg.name}
-                            className={`p-4 rounded-xl border flex flex-col justify-between gap-3 transition ${
-                              isLight ? 'bg-white border-slate-200/90 hover:border-slate-300 shadow-2xs' : 'bg-[#0b0e17] border-slate-800/80 hover:border-slate-700'
-                            }`}
-                          >
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                  <span className={`text-sm font-bold ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>{pkg.name}</span>
-                                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono border ${
-                                    isLight ? 'text-slate-600 bg-slate-100 border-slate-200' : 'text-slate-400 bg-slate-900 border-slate-800'
-                                  }`}>
-                                    v{pkg.version}
-                                  </span>
-                                </div>
-                                {pkg.installed && (
-                                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
-                                    isLight ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
-                                  }`}>
-                                    ✓ Core Installed
-                                  </span>
-                                )}
-                              </div>
-                              <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{pkg.desc}</p>
-                            </div>
-
-                            <div className={`pt-2.5 border-t flex items-center justify-between gap-2 ${isLight ? 'border-slate-100' : 'border-slate-800/70'}`}>
-                              <span className={`text-[10px] font-mono truncate max-w-[260px] ${isLight ? 'text-slate-400' : 'text-slate-500'}`}>
-                                {pkg.url}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={pkg.installed || installingMap[pkg.name]?.loading}
-                                onClick={() => {
-                                  const coreMap: Record<string, { coreName: string; url?: string }> = {
-                                    'ESP32 Arduino': { coreName: 'esp32:esp32', url: 'https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json' },
-                                    'Arduino AVR Boards': { coreName: 'arduino:avr', url: 'https://downloads.arduino.cc/packages/package_index.json' },
-                                    'ESP8266 Arduino': { coreName: 'esp8266:esp8266', url: 'https://arduino.esp8266.com/stable/package_esp8266com_index.json' },
-                                    'STM32 Boards': { coreName: 'STMicroelectronics:stm32', url: 'https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json' },
-                                    'Raspberry Pi Pico': { coreName: 'rp2040:rp2040', url: 'https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json' }
-                                  };
-                                  const target = coreMap[pkg.name] || { coreName: pkg.name, url: pkg.url };
-                                  handleInstallBoardCore(pkg.name, target.coreName, target.url);
-                                }}
-                                className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer shrink-0 inline-flex items-center gap-1.5 ${
-                                  pkg.installed
-                                    ? isLight
-                                      ? 'bg-slate-100 text-slate-500 cursor-default'
-                                      : 'bg-slate-900 text-slate-500 cursor-default'
-                                    : isLight
-                                      ? 'bg-slate-900 hover:bg-slate-800 text-white'
-                                      : 'bg-sky-600 hover:bg-sky-500 text-white'
-                                }`}
-                              >
-                                {installingMap[pkg.name]?.loading ? (
-                                  <>
-                                    <Loader2 className="w-3 h-3 animate-spin" />
-                                    <span>{installingMap[pkg.name]?.progress || 'Mengunduh Core...'}</span>
-                                  </>
-                                ) : pkg.installed ? (
-                                  <span>Terpasang</span>
-                                ) : (
-                                  <span>Install Core</span>
-                                )}
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
+          {/* TAB 3: LIBRARY & PACKAGE WORKBENCH — CLAYMORPHISM REAL HARDWARE CARDS */}
+          {currentTab === 'packages' && (
+            <LibraryWorkbench
+              themeMode={themeMode}
+              packages={packages}
+              pkgTab={pkgTab}
+              setPkgTab={setPkgTab}
+              pkgSearch={pkgSearch}
+              setPkgSearch={setPkgSearch}
+              libCategoryFilter={libCategoryFilter}
+              setLibCategoryFilter={setLibCategoryFilter}
+              libStatusFilter={libStatusFilter}
+              setLibStatusFilter={setLibStatusFilter}
+              showCustomGithubForm={showCustomGithubForm}
+              setShowCustomGithubForm={setShowCustomGithubForm}
+              customGithubUrlInput={customGithubUrlInput}
+              setCustomGithubUrlInput={setCustomGithubUrlInput}
+              installingLib={installingLib}
+              uninstallingMap={uninstallingMap}
+              installingMap={installingMap}
+              desktopPython={desktopPython}
+              pipFeedback={pipFeedback}
+              projectsList={PROJECTS_LIST}
+              findKnownLibrary={findKnownLibrary}
+              handleToggleLibraryBlock={handleToggleLibraryBlock}
+              openLibraryBlocks={openLibraryBlocks}
+              handleOpenTemplate={handleOpenTemplate}
+              handleInstallPkg={handleInstallPkg}
+              handleUninstallPkg={handleUninstallPkg}
+              handleInstallBoardCore={handleInstallBoardCore}
+            />
+          )}
 
           {/* TAB: HARDWARE SIMULATOR (ISOLATED WORKSPACE) */}
           {currentTab === 'simulator' && (
@@ -14015,361 +13387,27 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         </div>
       )}
 
-      {/* 12. LIBRARY MANAGER MODAL (Professional Engineering Dialog) */}
-      {showLibraryManagerModal && (() => {
-        const isLight = themeMode === 'light';
-        const installedCount = (packages.arduino || []).filter((p: any) => p.installed).length;
-        return (
-          <div
-            className={`fixed inset-0 flex items-center justify-center z-[99999] select-none p-4 ${
-              isLight ? 'bg-slate-900/30 backdrop-blur-xs' : 'bg-black/65 backdrop-blur-xs'
-            }`}
-            onClick={(e) => { if (e.target === e.currentTarget) setShowLibraryManagerModal(false); }}
-          >
-            <div
-              className={`rounded-2xl w-full max-w-[760px] max-h-[82vh] flex flex-col shadow-2xl relative overflow-hidden border ${
-                isLight ? 'bg-white border-slate-200' : 'bg-[#0b0e17] border-slate-800'
-              }`}
-            >
-              {/* Header */}
-              <div className={`flex justify-between items-center px-5 py-4 border-b shrink-0 ${
-                isLight ? 'border-slate-200/80' : 'border-slate-800'
-              }`}>
-                <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center border ${
-                    isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-200'
-                  }`}>
-                    <Package className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className={`text-sm font-bold tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                        Arduino &amp; IoT Library Manager
-                      </h3>
-                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                        isLight ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-slate-900 border-slate-800 text-slate-400'
-                      }`}>
-                        {installedCount} Active
-                      </span>
-                    </div>
-                    <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                      Aktifkan pustaka C++ untuk memunculkan kategori blok di Blockly dan menyertakan header saat kompilasi.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowLibraryManagerModal(false)}
-                  className={`transition cursor-pointer p-1.5 rounded-lg ${
-                    isLight ? 'text-slate-400 hover:text-slate-700 hover:bg-slate-100' : 'text-slate-500 hover:text-slate-200 hover:bg-white/5'
-                  }`}
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Search & Category Bar */}
-              <div className={`px-5 py-3 border-b space-y-2.5 shrink-0 ${
-                isLight ? 'bg-slate-50/70 border-slate-200/70' : 'bg-[#080a11] border-slate-800/80'
-              }`}>
-                <div className="relative">
-                  <Search className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 ${isLight ? 'text-slate-400' : 'text-slate-500'}`} />
-                  <input
-                    type="text"
-                    value={libSearchQuery}
-                    onChange={(e) => setLibSearchQuery(e.target.value)}
-                    placeholder="Cari nama library, sensor, atau header (contoh: DHT11, NewPing, SSD1306, Blynk, MFRC522)..."
-                    className={`w-full rounded-lg pl-9 pr-8 py-2 text-xs focus:outline-none border ${
-                      isLight
-                        ? 'bg-white border-slate-200 text-slate-900 placeholder-slate-400 focus:border-slate-400'
-                        : 'bg-[#0d111c] border-slate-800 text-slate-100 placeholder-slate-500 focus:border-slate-600'
-                    }`}
-                  />
-                  {libSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setLibSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1 overflow-x-auto text-[11px]">
-                    {(['Semua', 'Sensor', 'Display', 'IoT', 'Aktuator'] as const).map(cat => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => setLibCategoryFilter(cat)}
-                        className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer select-none whitespace-nowrap border ${
-                          libCategoryFilter === cat
-                            ? isLight
-                              ? 'bg-slate-900 text-white border-slate-900'
-                              : 'bg-slate-100 text-slate-900 border-slate-100'
-                            : isLight
-                              ? 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                              : 'bg-[#0d111c] text-slate-400 border-slate-800 hover:text-slate-200'
-                        }`}
-                      >
-                        {cat === 'IoT' ? 'IoT & Cloud' : cat}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className={`inline-flex p-0.5 rounded-md border text-[10.5px] font-semibold ${
-                    isLight ? 'bg-slate-200/70 border-slate-200' : 'bg-[#0d111c] border-slate-800'
-                  }`}>
-                    <button
-                      type="button"
-                      onClick={() => setLibStatusFilter('all')}
-                      className={`px-2 py-0.5 rounded transition cursor-pointer ${
-                        libStatusFilter === 'all'
-                          ? isLight ? 'bg-white text-slate-900 shadow-2xs' : 'bg-slate-800 text-white'
-                          : isLight ? 'text-slate-600' : 'text-slate-400'
-                      }`}
-                    >
-                      Semua
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLibStatusFilter('installed')}
-                      className={`px-2 py-0.5 rounded transition cursor-pointer ${
-                        libStatusFilter === 'installed'
-                          ? isLight ? 'bg-white text-emerald-700 shadow-2xs' : 'bg-slate-800 text-emerald-400'
-                          : isLight ? 'text-slate-600' : 'text-slate-400'
-                      }`}
-                    >
-                      Terpasang ({installedCount})
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Libraries List */}
-              <div className="flex-1 overflow-y-auto px-5 py-3 space-y-2">
-                {isSearchingLibs && (
-                  <div className="text-center py-4 text-xs text-slate-400">
-                    Mencari pustaka di indeks Arduino...
-                  </div>
-                )}
-                {(() => {
-                  const query = libSearchQuery.toLowerCase().trim();
-                  const filterCat = libCategoryFilter;
-
-                  const catalogMap = new Map<string, any>();
-                  IOT_LIBRARY_CATALOG.forEach(item => catalogMap.set(item.name.toLowerCase(), item));
-
-                  (packages.arduino || []).forEach((p: any) => {
-                    const key = p.name.toLowerCase();
-                    if (!catalogMap.has(key)) {
-                      catalogMap.set(key, {
-                        name: p.name,
-                        displayName: p.displayName || p.name,
-                        author: p.author || 'Arduino / Community',
-                        desc: p.desc || `Pustaka ${p.name}`,
-                        cat: p.cat || 'Core',
-                        version: p.version || '1.0.0',
-                        githubUrl: '',
-                        tags: [p.name.toLowerCase()]
-                      });
-                    }
-                  });
-
-                  const allItems = Array.from(catalogMap.values());
-
-                  const filtered = allItems.filter(item => {
-                    const isInstalled = (packages.arduino || []).some((p: any) => p.name.toLowerCase() === item.name.toLowerCase() && p.installed);
-                    if (libStatusFilter === 'installed' && !isInstalled) return false;
-                    if (filterCat !== 'Semua') {
-                      if (filterCat === 'Sensor' && item.cat !== 'Sensor') return false;
-                      if (filterCat === 'Display' && item.cat !== 'Display') return false;
-                      if (filterCat === 'IoT' && item.cat !== 'IoT') return false;
-                      if (filterCat === 'Aktuator' && item.cat !== 'Aktuator') return false;
-                    }
-                    if (!query) return true;
-                    if (item.name.toLowerCase().includes(query)) return true;
-                    if ((item.displayName || '').toLowerCase().includes(query)) return true;
-                    if ((item.desc || '').toLowerCase().includes(query)) return true;
-                    if (Array.isArray(item.tags) && item.tags.some((t: string) => t.toLowerCase().includes(query))) return true;
-                    return false;
-                  });
-
-                  if (filtered.length === 0) {
-                    return (
-                      <div className="text-center py-10 space-y-1.5">
-                        <Package className="w-6 h-6 mx-auto text-slate-400 opacity-50" />
-                        <p className={`text-xs font-semibold ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-                          Tidak ada library yang cocok dengan &ldquo;{libSearchQuery}&rdquo;
-                        </p>
-                        <p className="text-[11px] text-slate-400">
-                          Coba gunakan kata kunci lain atau pilih tab Semua.
-                        </p>
-                      </div>
-                    );
-                  }
-
-                  return filtered.map((lib) => {
-                    const installedPkg = (packages.arduino || []).find((p: any) => p.name.toLowerCase() === lib.name.toLowerCase() && p.installed);
-                    const isLibInstalled = Boolean(installedPkg);
-                    const isInstalling = installingLib === lib.name;
-                    const isUninstalling = !!uninstallingMap[lib.name];
-                    const known = findKnownLibrary(lib.name);
-                    const headerFile = known?.mainHeader || installedPkg?.headers?.[0] || `${lib.name.replace(/\s+/g, '_')}.h`;
-                    const matchingExample = PROJECTS_LIST.find(
-                      (p) => ((p as any).libraryName || '').toLowerCase() === lib.name.toLowerCase()
-                    );
-
-                    return (
-                      <div
-                        key={lib.name}
-                        className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
-                          isLibInstalled
-                            ? isLight
-                              ? 'bg-emerald-50/40 border-emerald-500/40'
-                              : 'bg-emerald-950/15 border-emerald-500/30'
-                            : isLight
-                              ? 'bg-white hover:bg-slate-50/80 border-slate-200'
-                              : 'bg-[#0f1320] hover:bg-[#131829] border-slate-800'
-                        }`}
-                      >
-                        <div className="space-y-1 min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className={`text-xs font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                              {lib.displayName || lib.name}
-                            </h4>
-                            <code className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${
-                              isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-300'
-                            }`}>
-                              &lt;{headerFile}&gt;
-                            </code>
-                            <span className={`text-[10px] font-mono ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                              v{lib.version}
-                            </span>
-                            {lib.cat && (
-                              <span className={`text-[9.5px] font-medium px-1.5 py-0.2 rounded ${
-                                isLight ? 'bg-sky-50 text-sky-700 border border-sky-200/70' : 'bg-sky-500/10 text-sky-300 border border-sky-500/20'
-                              }`}>
-                                {lib.cat}
-                              </span>
-                            )}
-                          </div>
-                          <p className={`text-[11px] leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                            {lib.desc}
-                          </p>
-                          <div className="flex items-center gap-2 text-[10px] text-slate-500">
-                            <span>Maintainer: {lib.author}</span>
-                            {lib.githubUrl && (
-                              <a
-                                href={lib.githubUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className={`font-semibold hover:underline ${isLight ? 'text-sky-600' : 'text-sky-400'}`}
-                              >
-                                GitHub Repository ↗
-                              </a>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {matchingExample && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setShowLibraryManagerModal(false);
-                                handleOpenTemplate(matchingExample.name, 'simulator');
-                              }}
-                              className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-semibold border transition cursor-pointer inline-flex items-center gap-1 ${
-                                isLight
-                                  ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                                  : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700'
-                              }`}
-                              title="Muat contoh program & rangkaian ke Simulator"
-                            >
-                              <Cpu className="w-3 h-3" />
-                              <span>Uji Simulasi</span>
-                            </button>
-                          )}
-                          {isLibInstalled ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openLibraryBlocks(lib.name)}
-                                className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-semibold border transition cursor-pointer ${
-                                  isLight
-                                    ? 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200'
-                                    : 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border-sky-500/30'
-                                }`}
-                              >
-                                Buka Blok
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isUninstalling}
-                                onClick={() => handleToggleLibraryBlock(lib, false)}
-                                className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-semibold border transition cursor-pointer inline-flex items-center gap-1 disabled:opacity-50 ${
-                                  isLight
-                                    ? 'bg-white hover:bg-rose-50 text-rose-600 border-slate-200'
-                                    : 'bg-slate-900 hover:bg-rose-950/40 text-rose-400 border-slate-800'
-                                }`}
-                              >
-                                {isUninstalling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                                <span>Copot</span>
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={isInstalling}
-                              onClick={() => handleToggleLibraryBlock(lib, true)}
-                              className={`px-3 py-1.5 rounded-lg text-[10.5px] font-semibold transition cursor-pointer inline-flex items-center gap-1 disabled:opacity-50 ${
-                                isLight ? 'bg-slate-900 hover:bg-slate-800 text-white' : 'bg-sky-600 hover:bg-sky-500 text-white'
-                              }`}
-                            >
-                              {isInstalling ? (
-                                <>
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                  <span>Memasang...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Plus className="w-3 h-3" />
-                                  <span>Pasang</span>
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-
-              {/* Footer */}
-              <div className={`flex justify-between items-center px-5 py-3 border-t shrink-0 ${
-                isLight ? 'bg-slate-50 border-slate-200/80' : 'bg-[#080a11] border-slate-800'
-              }`}>
-                <span className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Pustaka yang dipasang langsung tersedia sebagai blok visual di panel kiri Blockly.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowLibraryManagerModal(false)}
-                  className={`text-xs font-semibold px-4 py-1.5 rounded-lg transition cursor-pointer ${
-                    isLight ? 'bg-slate-900 text-white hover:bg-slate-800' : 'bg-slate-100 text-slate-900 hover:bg-white'
-                  }`}
-                >
-                  Tutup
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {/* 12. LIBRARY MANAGER MODAL — CLAYMORPHISM REAL HARDWARE CARDS */}
+      <LibraryManagerModal
+        isOpen={showLibraryManagerModal}
+        onClose={() => setShowLibraryManagerModal(false)}
+        themeMode={themeMode}
+        packagesArduino={packages.arduino || []}
+        libSearchQuery={libSearchQuery}
+        setLibSearchQuery={setLibSearchQuery}
+        libCategoryFilter={libCategoryFilter}
+        setLibCategoryFilter={setLibCategoryFilter}
+        libStatusFilter={libStatusFilter}
+        setLibStatusFilter={setLibStatusFilter}
+        isSearchingLibs={isSearchingLibs}
+        installingLib={installingLib}
+        uninstallingMap={uninstallingMap}
+        projectsList={PROJECTS_LIST}
+        findKnownLibrary={findKnownLibrary}
+        handleToggleLibraryBlock={handleToggleLibraryBlock}
+        openLibraryBlocks={openLibraryBlocks}
+        handleOpenTemplate={handleOpenTemplate}
+      />
 
       {/* 13. EXTENSIONS MODAL */}
       {showExtensionsModal && (

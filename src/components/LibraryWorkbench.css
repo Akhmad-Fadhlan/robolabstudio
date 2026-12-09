@@ -1,0 +1,577 @@
+/* ============================================================================
+   ROBOLAB STUDIO — CLAYMORPHISM LIBRARY & PACKAGE WORKBENCH
+   Tactile 3D ceramic-clay design with real hardware component showcases
+   ============================================================================ */
+
+.clay-lib-root {
+  font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Sculpted Hero Shell */
+.clay-lib-hero {
+  border-radius: 30px;
+  padding: 22px 24px;
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow 0.25s ease;
+}
+
+.clay-lib-light .clay-lib-hero {
+  background: linear-gradient(145deg, #f8fbff 0%, #edf4ff 55%, #e6effd 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    14px 18px 34px rgba(37, 99, 235, 0.11),
+    -6px -6px 18px rgba(255, 255, 255, 0.92),
+    inset 5px 6px 14px rgba(255, 255, 255, 0.98),
+    inset -6px -8px 18px rgba(148, 163, 184, 0.22);
+}
+
+.clay-lib-dark .clay-lib-hero {
+  background: linear-gradient(145deg, #1b243b 0%, #141b2e 58%, #101626 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    16px 22px 42px rgba(0, 0, 0, 0.56),
+    inset 3px 4px 12px rgba(255, 255, 255, 0.08),
+    inset -6px -10px 20px rgba(2, 6, 15, 0.68);
+}
+
+/* Raised Clay Stat Tile */
+.clay-lib-stat {
+  border-radius: 20px;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 148px;
+}
+
+.clay-lib-light .clay-lib-stat {
+  background: linear-gradient(145deg, #ffffff 0%, #eff5fe 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    6px 8px 16px rgba(148, 163, 184, 0.24),
+    -4px -4px 12px rgba(255, 255, 255, 0.92),
+    inset 2px 3px 6px rgba(255, 255, 255, 0.96),
+    inset -3px -4px 8px rgba(148, 163, 184, 0.16);
+}
+
+.clay-lib-dark .clay-lib-stat {
+  background: linear-gradient(145deg, #212c47 0%, #172034 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow:
+    6px 10px 18px rgba(0, 0, 0, 0.44),
+    inset 2px 3px 6px rgba(255, 255, 255, 0.07),
+    inset -3px -5px 9px rgba(2, 6, 14, 0.62);
+}
+
+/* Inset Clay Tray (Segmented Tab Bar / Search) */
+.clay-lib-tray {
+  border-radius: 22px;
+  padding: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.clay-lib-light .clay-lib-tray {
+  background: #e5eefb;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 4px 5px 10px rgba(148, 163, 184, 0.3),
+    inset -4px -4px 10px rgba(255, 255, 255, 0.9);
+}
+
+.clay-lib-dark .clay-lib-tray {
+  background: #0d1220;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow:
+    inset 4px 6px 12px rgba(2, 5, 14, 0.74),
+    inset -2px -2px 6px rgba(255, 255, 255, 0.04);
+}
+
+/* Clay Segmented Tab Button */
+.clay-lib-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 16px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.clay-lib-light .clay-lib-tab {
+  color: #475569;
+  background: transparent;
+}
+
+.clay-lib-light .clay-lib-tab:hover:not(.is-active) {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.clay-lib-dark .clay-lib-tab {
+  color: #94a3b8;
+  background: transparent;
+}
+
+.clay-lib-dark .clay-lib-tab:hover:not(.is-active) {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.clay-lib-tab.is-active {
+  background: linear-gradient(145deg, #38bdf8 0%, #2563eb 58%, #4f46e5 100%) !important;
+  color: #ffffff !important;
+  box-shadow:
+    0 10px 20px -6px rgba(37, 99, 235, 0.52),
+    inset 2px 3px 6px rgba(255, 255, 255, 0.42),
+    inset -3px -4px 8px rgba(30, 27, 75, 0.34);
+}
+
+/* Clay Inset Search Input */
+.clay-lib-search {
+  display: flex;
+  align-items: center;
+  border-radius: 18px;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.clay-lib-light .clay-lib-search {
+  background: #e7effb;
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 4px 5px 10px rgba(148, 163, 184, 0.3),
+    inset -4px -4px 10px rgba(255, 255, 255, 0.92);
+}
+
+.clay-lib-light .clay-lib-search:focus-within {
+  background: #eff5ff;
+  border-color: rgba(56, 189, 248, 0.72);
+  box-shadow:
+    0 0 0 3px rgba(56, 189, 248, 0.16),
+    inset 3px 4px 8px rgba(148, 163, 184, 0.22);
+}
+
+.clay-lib-dark .clay-lib-search {
+  background: #0d1322;
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 4px 6px 12px rgba(2, 6, 15, 0.75),
+    inset -2px -2px 6px rgba(255, 255, 255, 0.04);
+}
+
+.clay-lib-dark .clay-lib-search:focus-within {
+  border-color: rgba(56, 189, 248, 0.58);
+  box-shadow:
+    0 0 0 3px rgba(56, 189, 248, 0.18),
+    inset 4px 6px 12px rgba(2, 6, 15, 0.75);
+}
+
+/* Tactile Filter Pill */
+.clay-lib-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  white-space: nowrap;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.clay-lib-light .clay-lib-pill {
+  background: linear-gradient(145deg, #ffffff 0%, #ebf2fc 100%);
+  color: #475569;
+  box-shadow:
+    5px 6px 12px rgba(148, 163, 184, 0.26),
+    -3px -3px 10px rgba(255, 255, 255, 0.94),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.94),
+    inset -2px -3px 5px rgba(148, 163, 184, 0.16);
+}
+
+.clay-lib-light .clay-lib-pill:hover {
+  transform: translateY(-2px);
+  color: #0f172a;
+}
+
+.clay-lib-dark .clay-lib-pill {
+  background: linear-gradient(145deg, #222d46 0%, #182034 100%);
+  color: #94a3b8;
+  box-shadow:
+    5px 7px 14px rgba(0, 0, 0, 0.44),
+    inset 2px 2px 5px rgba(255, 255, 255, 0.08),
+    inset -2px -3px 6px rgba(2, 6, 15, 0.56);
+}
+
+.clay-lib-dark .clay-lib-pill:hover {
+  transform: translateY(-2px);
+  color: #f8fafc;
+}
+
+.clay-lib-pill.is-active {
+  background: linear-gradient(145deg, #38bdf8 0%, #2563eb 62%, #4f46e5 100%) !important;
+  color: #ffffff !important;
+  box-shadow:
+    0 9px 18px -5px rgba(37, 99, 235, 0.5),
+    inset 2px 3px 6px rgba(255, 255, 255, 0.44),
+    inset -3px -4px 8px rgba(30, 27, 75, 0.34) !important;
+}
+
+.clay-lib-pill.is-emerald {
+  background: linear-gradient(145deg, #10b981 0%, #059669 100%) !important;
+  color: #ffffff !important;
+  box-shadow:
+    0 9px 18px -5px rgba(16, 185, 129, 0.48),
+    inset 2px 3px 5px rgba(255, 255, 255, 0.4) !important;
+}
+
+/* ============================================================================
+   CLAYMORPHISM HARDWARE LIBRARY CARD
+   ============================================================================ */
+.clay-lib-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px;
+  padding: 15px;
+  border: 2px solid transparent;
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
+}
+
+.clay-lib-light .clay-lib-card {
+  background: linear-gradient(155deg, #ffffff 0%, #f5f9ff 62%, #ecf2fd 100%);
+  border-color: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    12px 16px 30px rgba(148, 163, 184, 0.26),
+    -6px -6px 18px rgba(255, 255, 255, 0.94),
+    inset 4px 5px 12px rgba(255, 255, 255, 0.98),
+    inset -5px -7px 14px rgba(148, 163, 184, 0.2);
+}
+
+.clay-lib-light .clay-lib-card:hover {
+  transform: translateY(-6px);
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow:
+    16px 24px 38px rgba(37, 99, 235, 0.15),
+    -6px -6px 20px rgba(255, 255, 255, 0.98),
+    inset 4px 6px 12px rgba(255, 255, 255, 1),
+    inset -5px -8px 16px rgba(148, 163, 184, 0.22);
+}
+
+.clay-lib-light .clay-lib-card.is-installed {
+  background: linear-gradient(155deg, #ffffff 0%, #f1fdf7 62%, #e6faef 100%);
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow:
+    12px 18px 32px rgba(16, 185, 129, 0.14),
+    -6px -6px 18px rgba(255, 255, 255, 0.94),
+    inset 4px 5px 12px rgba(255, 255, 255, 0.98),
+    inset -5px -7px 14px rgba(16, 185, 129, 0.14);
+}
+
+.clay-lib-dark .clay-lib-card {
+  background: linear-gradient(155deg, #212c45 0%, #182035 64%, #141b2c 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    12px 18px 32px rgba(0, 0, 0, 0.52),
+    inset 3px 4px 10px rgba(255, 255, 255, 0.08),
+    inset -5px -8px 16px rgba(2, 6, 14, 0.66);
+}
+
+.clay-lib-dark .clay-lib-card:hover {
+  transform: translateY(-6px);
+  border-color: rgba(56, 189, 248, 0.48);
+  box-shadow:
+    16px 26px 42px rgba(0, 0, 0, 0.66),
+    0 0 24px -6px rgba(56, 189, 248, 0.24),
+    inset 3px 5px 12px rgba(255, 255, 255, 0.11),
+    inset -5px -8px 18px rgba(2, 6, 14, 0.72);
+}
+
+.clay-lib-dark .clay-lib-card.is-installed {
+  background: linear-gradient(155deg, #1b2f3c 0%, #152432 64%, #111c29 100%);
+  border-color: rgba(16, 185, 129, 0.52);
+  box-shadow:
+    12px 20px 34px rgba(0, 0, 0, 0.56),
+    0 0 22px -6px rgba(16, 185, 129, 0.22),
+    inset 3px 5px 12px rgba(52, 211, 153, 0.12),
+    inset -5px -8px 16px rgba(2, 6, 14, 0.72);
+}
+
+/* Real Hardware Component Photo Showcase Stage */
+.clay-lib-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+}
+
+.clay-lib-stage.is-light-backdrop {
+  background: linear-gradient(145deg, #ffffff 0%, #f1f5fb 100%);
+}
+
+.clay-lib-light .clay-lib-stage {
+  border: 1px solid rgba(203, 213, 225, 0.65);
+  box-shadow:
+    inset 2px 3px 8px rgba(15, 23, 42, 0.12),
+    0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.clay-lib-dark .clay-lib-stage {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 2px 3px 10px rgba(0, 0, 0, 0.35),
+    0 6px 16px rgba(0, 0, 0, 0.38);
+}
+
+.clay-lib-photo {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.clay-lib-card:hover .clay-lib-photo {
+  transform: scale(1.07);
+}
+
+.clay-lib-stage-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(15, 23, 42, 0.68) 0%,
+    rgba(15, 23, 42, 0.14) 40%,
+    rgba(15, 23, 42, 0.12) 100%
+  );
+  pointer-events: none;
+}
+
+.clay-lib-stage-caption {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.clay-lib-caption-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tactile Clay Action Buttons */
+.clay-lib-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 15px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, opacity 0.18s ease;
+}
+
+.clay-lib-btn:not(:disabled):hover {
+  transform: translateY(-2px);
+}
+
+.clay-lib-btn:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.clay-lib-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.clay-lib-btn-primary {
+  background: linear-gradient(145deg, #38bdf8 0%, #2563eb 58%, #4f46e5 100%);
+  color: #ffffff;
+  box-shadow:
+    0 9px 18px -5px rgba(37, 99, 235, 0.48),
+    inset 2px 3px 6px rgba(255, 255, 255, 0.4),
+    inset -3px -4px 7px rgba(30, 27, 75, 0.35);
+}
+
+.clay-lib-btn-emerald {
+  background: linear-gradient(145deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  box-shadow:
+    0 9px 18px -5px rgba(16, 185, 129, 0.48),
+    inset 2px 3px 6px rgba(255, 255, 255, 0.38),
+    inset -3px -4px 7px rgba(6, 78, 59, 0.35);
+}
+
+.clay-lib-light .clay-lib-btn-soft {
+  background: linear-gradient(145deg, #ffffff 0%, #e7effb 100%);
+  color: #1e293b;
+  box-shadow:
+    5px 6px 12px rgba(148, 163, 184, 0.26),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.94),
+    inset -2px -3px 5px rgba(148, 163, 184, 0.2);
+}
+
+.clay-lib-dark .clay-lib-btn-soft {
+  background: linear-gradient(145deg, #273452 0%, #1c263e 100%);
+  color: #e2e8f0;
+  box-shadow:
+    5px 7px 14px rgba(0, 0, 0, 0.44),
+    inset 1.5px 2px 4px rgba(255, 255, 255, 0.09),
+    inset -2px -3px 6px rgba(2, 6, 15, 0.56);
+}
+
+.clay-lib-light .clay-lib-btn-danger {
+  background: linear-gradient(145deg, #fff5f6 0%, #ffe4e8 100%);
+  color: #e11d48;
+  box-shadow:
+    4px 5px 10px rgba(225, 29, 72, 0.14),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.95),
+    inset -2px -3px 5px rgba(244, 63, 94, 0.16);
+}
+
+.clay-lib-dark .clay-lib-btn-danger {
+  background: linear-gradient(145deg, #3b1c2a 0%, #2a131f 100%);
+  color: #fb7185;
+  box-shadow:
+    4px 6px 12px rgba(0, 0, 0, 0.44),
+    inset 1.5px 2px 4px rgba(255, 255, 255, 0.07),
+    inset -2px -3px 6px rgba(15, 4, 10, 0.6);
+}
+
+/* Soft Clay Info Chip */
+.clay-lib-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.clay-lib-light .clay-lib-chip {
+  background: linear-gradient(145deg, #f2f7ff 0%, #e4edf9 100%);
+  color: #334155;
+  box-shadow:
+    inset 1.5px 2px 4px rgba(255, 255, 255, 0.94),
+    inset -1.5px -2px 4px rgba(148, 163, 184, 0.22);
+}
+
+.clay-lib-dark .clay-lib-chip {
+  background: linear-gradient(145deg, #1b243b 0%, #12192a 100%);
+  color: #cbd5e1;
+  box-shadow:
+    inset 1.5px 2px 4px rgba(255, 255, 255, 0.06),
+    inset -1.5px -2px 5px rgba(2, 6, 15, 0.62);
+}
+
+/* Friendly Use-case Callout Strip inside Card */
+.clay-lib-usecase {
+  border-radius: 14px;
+  padding: 8px 11px;
+  font-size: 11px;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.clay-lib-light .clay-lib-usecase {
+  background: linear-gradient(145deg, #edf4ff 0%, #e4eefc 100%);
+  color: #334155;
+  box-shadow:
+    inset 2px 3px 6px rgba(148, 163, 184, 0.18),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.9);
+}
+
+.clay-lib-dark .clay-lib-usecase {
+  background: linear-gradient(145deg, #151d30 0%, #101727 100%);
+  color: #94a3b8;
+  box-shadow:
+    inset 2px 3px 6px rgba(2, 6, 15, 0.62),
+    inset -1px -1px 4px rgba(255, 255, 255, 0.04);
+}
+
+/* Modal Wrapper for LibraryManagerModal */
+.clay-lib-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 2.5vw, 28px);
+}
+
+.clay-lib-modal-backdrop.clay-lib-light {
+  background: radial-gradient(circle at 25% 20%, rgba(191, 219, 254, 0.5), rgba(15, 23, 42, 0.36));
+  backdrop-filter: blur(12px) saturate(130%);
+}
+
+.clay-lib-modal-backdrop.clay-lib-dark {
+  background: radial-gradient(circle at 30% 15%, rgba(56, 189, 248, 0.12), rgba(3, 6, 14, 0.78));
+  backdrop-filter: blur(14px) saturate(125%);
+}
+
+.clay-lib-modal-window {
+  width: min(1120px, 100%);
+  max-height: min(88vh, 860px);
+  border-radius: 34px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.clay-lib-light .clay-lib-modal-window {
+  background: linear-gradient(155deg, #f3f7fe 0%, #e9f0fb 55%, #e4ecf9 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 34px 70px -16px rgba(15, 23, 42, 0.28),
+    inset 6px 8px 18px rgba(255, 255, 255, 0.96),
+    inset -8px -10px 22px rgba(148, 163, 184, 0.32);
+}
+
+.clay-lib-dark .clay-lib-modal-window {
+  background: linear-gradient(155deg, #1b2338 0%, #141a2b 58%, #101624 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 36px 80px -14px rgba(0, 0, 0, 0.78),
+    inset 4px 6px 14px rgba(255, 255, 255, 0.08),
+    inset -8px -12px 24px rgba(2, 6, 16, 0.72);
+}
