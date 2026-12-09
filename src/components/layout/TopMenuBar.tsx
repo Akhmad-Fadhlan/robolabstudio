@@ -11,6 +11,7 @@ import {
 import type { LangCode } from '../../i18n';
 import { LANGUAGES, t } from '../../i18n';
 import { PythonLogo } from '../icons/PythonLogo';
+import { BoardSelectorModal, BoardTriggerButton } from '../BoardSelectorModal';
 
 interface TopMenuBarProps {
   isSerialConnected: boolean;
@@ -110,6 +111,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
 }) => {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
+  const [showBoardSelector, setShowBoardSelector] = useState(false);
   const [moreMenuPos, setMoreMenuPos] = useState<{ top: number; left: number }>({ top: 48, left: 220 });
   const [langMenuPos, setLangMenuPos] = useState<{ top: number; right: number }>({ top: 48, right: 16 });
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -447,27 +449,25 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                 </div>
               )}
 
-              {/* Board Selector */}
-              <div className={`flex items-center gap-1.5 rounded-full px-2 sm:px-2.5 py-1 border flex-shrink-0 shadow-sm ${
-                isDark ? 'bg-white/5 border-white/10' : 'bg-[var(--theme-pill-bg,#e0f2fe)] hover:opacity-90 border-[var(--theme-pill-border,#bae6fd)] text-[var(--theme-pill-text,#075985)]'
-              }`}>
-                <span className="text-[10px] font-bold uppercase tracking-wide text-purple-400 hidden 2xl:inline">{tb('boardLabel')}</span>
-                <select 
-                  value={board} 
-                  onChange={(e) => setBoard(e.target.value)}
-                  className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[75px] sm:max-w-[95px] md:max-w-[110px] lg:max-w-[125px] 2xl:max-w-[150px] truncate"
-                >
-                  <option value="ESP32 DevKit V1" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>ESP32 DevKit V1</option>
-                  <option value="NodeMCU / ESP8266" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>NodeMCU / ESP8266</option>
-                  <option value="Arduino Uno" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Arduino Uno</option>
-                  <option value="Arduino Nano" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Arduino Nano</option>
-                  <option value="Arduino Mega" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Arduino Mega</option>
-                  <option value="ATmega128 (MegaCore)" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>ATmega128 (MegaCore)</option>
-                  <option value="Raspberry Pi Pico" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>Raspberry Pi Pico</option>
-                  <option value="STM32 Boards" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>STM32 Boards</option>
-                  <option value="BBC micro:bit" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>BBC micro:bit</option>
-                </select>
-              </div>
+              {/* Board Selector — Claymorphism Modal Trigger */}
+              <BoardTriggerButton
+                board={board}
+                onClick={() => setShowBoardSelector(true)}
+                themeMode={themeMode}
+                label={tb('boardLabel')}
+                title={`${tb('boardLabel')} ${board} — Klik untuk memilih board`}
+              />
+
+              <BoardSelectorModal
+                isOpen={showBoardSelector}
+                onClose={() => setShowBoardSelector(false)}
+                selectedBoard={board}
+                onSelectBoard={setBoard}
+                mode="ide"
+                themeMode={themeMode}
+                language={language}
+                onOpenBoardManager={onOpenBoardManager}
+              />
 
               {/* Port Selector */}
               <div className={`flex items-center gap-1.5 rounded-full px-2 sm:px-2.5 py-1 border flex-shrink-0 shadow-sm ${

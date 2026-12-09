@@ -24,6 +24,7 @@ import { ExplorerPanel } from './components/layout/ExplorerPanel';
 import { CommandPalette } from './components/layout/CommandPalette';
 import { TerminalPanel } from './components/layout/TerminalPanel';
 import { CompilerBridgeModal } from './components/CompilerBridgeModal';
+import { BoardSelectorModal, BoardTriggerButton } from './components/BoardSelectorModal';
 import { PythonLogo } from './components/icons/PythonLogo';
 import { ArduinoLogo } from './components/icons/ArduinoLogo';
 import { MicroPythonLogo } from './components/icons/MicroPythonLogo';
@@ -3559,6 +3560,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   >({ status: 'idle' });
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showBoardManagerModal, setShowBoardManagerModal] = useState(false);
+  const [showSimBoardModal, setShowSimBoardModal] = useState(false);
   const [showLibraryManagerModal, setShowLibraryManagerModal] = useState(false);
   const [showExtensionsModal, setShowExtensionsModal] = useState(false);
   const [libSearchQuery, setLibSearchQuery] = useState('');
@@ -11820,28 +11822,25 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     </select>
                   </div>
 
-                  {/* Simulator Virtual Board dropdown */}
-                  <div className={`flex min-w-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold shadow-sm ${
-                    themeMode === 'light' ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-200'
-                  }`}>
-                    <select
-                      value={simBoard}
-                      disabled={simulatorMode === 'robot'}
-                      aria-label="Board simulator"
-                      onChange={(e) => setSimBoard(e.target.value)}
-                      className="bg-transparent outline-none cursor-pointer text-xs font-bold"
-                    >
-                      <option value="ESP32 DevKit V1" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>ESP32 DevKit V1</option>
-                      <option value="ESP32-CAM" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>ESP32-CAM</option>
-                      <option value="ESP8266 NodeMCU" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>ESP8266 NodeMCU</option>
-                      <option value="Arduino Uno" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>Arduino Uno</option>
-                      <option value="Arduino Nano" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>Arduino Nano</option>
-                      <option value="Arduino Mega" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>Arduino Mega</option>
-                      <option value="Raspberry Pi Pico" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>Raspberry Pi Pico</option>
-                      <option value="STM32 BluePill" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>STM32 BluePill</option>
-                      <option value="BBC micro:bit" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>BBC micro:bit</option>
-                    </select>
-                  </div>
+                  {/* Simulator Virtual Board selector — Claymorphism Modal Trigger */}
+                  <BoardTriggerButton
+                    board={simBoard}
+                    disabled={simulatorMode === 'robot'}
+                    compact
+                    themeMode={themeMode}
+                    onClick={() => setShowSimBoardModal(true)}
+                    title={simulatorMode === 'robot' ? 'Board terkunci pada mode Simulator Robot' : `Board Simulator: ${simBoard} — Klik untuk memilih`}
+                  />
+
+                  <BoardSelectorModal
+                    isOpen={showSimBoardModal}
+                    onClose={() => setShowSimBoardModal(false)}
+                    selectedBoard={simBoard}
+                    onSelectBoard={(b) => setSimBoard(b)}
+                    mode="simulator"
+                    themeMode={themeMode}
+                    language={language}
+                  />
 
                   {/* Reset Simulator Workspace Code */}
                   <button
