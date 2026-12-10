@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Check,
   ChevronDown,
@@ -24,6 +24,7 @@ import {
   getBoardValueForMode,
   getBoardsForMode,
 } from '../data/boardsCatalog';
+import { BoardDetail } from './BoardDetail';
 import './BoardSelectorModal.css';
 
 interface BoardSelectorModalProps {
@@ -75,6 +76,18 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
   const [activeCategory, setActiveCategory] = useState<BoardCategory>('all');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  const [detail, setDetail] = useState<BoardCatalogItem | null>(null);
+  const rackRef = useRef<HTMLDivElement>(null);
+  const lastBoardId = useRef('');
+  const reduceMotion = useReducedMotion();
+  const layoutPrefix = React.useId();
+  const returnToList = () => {
+    setDetail(null);
+    requestAnimationFrame(() => rackRef.current?.querySelector<HTMLButtonElement>(
+      `[data-board="${lastBoardId.current}"]`
+    )?.focus());
+  };
+
   const availableBoards = useMemo(() => getBoardsForMode(mode), [mode]);
 
   const currentBoardMeta = useMemo(
@@ -87,15 +100,21 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
     if (!isOpen) return;
     setSearchQuery('');
     setActiveCategory('all');
+    setDetail(null);
+  }, [isOpen, mode]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        if (detail) returnToList();
+        else onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, detail]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<BoardCategory, number> = {
@@ -234,7 +253,7 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
             </div>
 
             {/* ── SEARCH & CATEGORY FILTER BAR ───────────────────────────── */}
-            <div className="px-5 sm:px-7 pt-4 pb-2 flex flex-col md:flex-row md:items-center gap-3 flex-shrink-0">
+            {!detail && <div className="px-5 sm:px-7 pt-4 pb-2 flex flex-col md:flex-row md:items-center gap-3 flex-shrink-0">
               <div className="clay-search-box md:w-72 lg:w-80 flex-shrink-0">
                 <Search
                   className={`w-4 h-4 ml-3.5 flex-shrink-0 ${
@@ -305,9 +324,11 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
               </div>
             </div>
 
+            }
             {/* ── SCROLLABLE CLAY CARD GRID ──────────────────────────────── */}
             <div className="clay-board-scroll flex-1 overflow-y-auto px-5 sm:px-7 py-4 sm:py-5">
-              {filteredBoards.length === 0 ? (
+              {detail ? <BoardDetail key={detail.id} board={detail} en={isEnglish} theme={themeMode}
+                layoutId={layoutPrefix+detail.id} back={returnToList} select={() => handleCardSelect(detail)}/> : filteredBoards.length === 0 ? (
                 <div
                   className={`flex flex-col items-center justify-center py-16 text-center rounded-3xl ${
                     isDark ? 'bg-white/[0.02] text-slate-400' : 'bg-white/50 text-slate-500'
@@ -324,7 +345,7 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div ref={rackRef} className="clay-board-rack grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                   {filteredBoards.map((item) => {
                     const valueForMode = getBoardValueForMode(item, mode);
                     const isSelected =
@@ -334,15 +355,13 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
                     const catMeta = CATEGORY_META[item.category];
 
                     return (
-                      <button
+                      <article
                         key={item.id}
-                        type="button"
-                        onClick={() => handleCardSelect(item)}
                         className={`clay-board-card group ${isSelected ? 'is-selected' : ''}`}
                       >
                         {/* Real Hardware Photography Showcase */}
                         <div className="clay-photo-stage">
-                          <img
+                          <motion.img layoutId={reduceMotion ? undefined : layoutPrefix+item.id}
                             src={item.image}
                             alt={item.name}
                             loading="eager"
@@ -354,6 +373,7 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
                             }`}
                           />
 
+                          <span className="clay-photo-badge clay-explore-hint" aria-hidden="true">{isEnglish ? 'Explore' : 'Jelajahi'} ↗</span>
                           {/* Top-left family badge */}
                           <span
                             className="clay-photo-badge absolute top-2.5 left-2.5"
@@ -466,7 +486,8 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
                               ))}
                             </div>
 
-                            <span
+                            <button type="button" onClick={() => handleCardSelect(item)}
+                              aria-label={(isEnglish ? "Use " : "Gunakan ") + item.name}
                               className={`clay-card-action flex-shrink-0 ${
                                 isSelected ? 'is-selected' : 'is-idle'
                               }`}
@@ -481,10 +502,13 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
                               ) : (
                                 'Pilih Board'
                               )}
-                            </span>
+                            </button>
                           </div>
                         </div>
-                      </button>
+                        <button type="button" aria-label={(isEnglish ? 'Explore ' : 'Jelajahi ') + item.name}
+                          data-board={item.id} className="clay-card-explore"
+                          onClick={() => { lastBoardId.current = item.id; setDetail(item); }}/>
+                      </article>
                     );
                   })}
                 </div>

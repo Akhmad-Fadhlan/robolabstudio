@@ -527,3 +527,27 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* Keep the existing clay surfaces and provide separate preview and quick-select targets. */
+.clay-card-explore { position:absolute; inset:0; border-radius:inherit; background:transparent; cursor:pointer; }
+.clay-board-card .clay-card-action { position:relative; z-index:1; cursor:pointer; }
+.clay-card-explore:focus-visible, .clay-detail button:focus-visible, .clay-card-action:focus-visible { outline:3px solid #268bce; outline-offset:-3px; }
+.clay-detail { color:#20364c; }
+.clay-dark .clay-detail { color:#e5eef7; }
+.clay-detail-columns { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); align-items:start; gap:1.5rem; margin-top:1rem; }
+.clay-detail-stage { aspect-ratio:auto; }
+.clay-detail-photo { position:relative; width:100%; }
+.clay-detail-photo img { width:100%; height:auto; display:block; }
+.clay-detail-copy { display:grid; gap:.8rem; min-width:0; font-size:.9rem; }
+.clay-detail-copy h3 { font-size:1.25rem; font-weight:800; }
+.clay-detail-copy > button { justify-self:start; }
+.clay-pin { position:absolute; width:32px; height:32px; transform:translate(-50%,-50%); display:grid; place-items:center; cursor:pointer; }
+.clay-pin::after { content:''; width:12px; height:12px; border-radius:50%; background:#fff; border:3px solid #125887; box-shadow:0 1px 4px #10213e99; }
+.clay-pin[aria-pressed=true]::after { background:#ffdd79; transform:scale(1.35); }
+@media(max-width:639px) {
+  .clay-board-rack { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; padding:4px 4px 14px; }
+  .clay-board-rack > article { flex:0 0 87%; scroll-snap-align:center; }
+  .clay-detail-columns { grid-template-columns:minmax(0,1fr); gap:.85rem; }
+  .clay-detail-photo { max-width:340px; }
+}
+.clay-explore-hint { position:absolute; bottom:.55rem; right:.55rem; background:#24394f; color:white; }
