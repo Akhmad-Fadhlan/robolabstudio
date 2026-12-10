@@ -14,10 +14,9 @@ import {
   PlayCircle,
   Plus,
   Search,
-  Sparkles,
   Terminal,
   Trash2,
-  Wand2,
+  Lightbulb,
   X,
 } from 'lucide-react';
 import { ArduinoLogo } from './icons/ArduinoLogo';
@@ -175,7 +174,7 @@ const ArduinoLibraryCard: React.FC<ArduinoLibCardProps> = ({
             className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold text-slate-900 shadow-md"
             style={{ background: 'rgba(255, 255, 255, 0.92)' }}
           >
-            <Sparkles className="w-3 h-3 text-amber-500" />
+            <Layers className="w-3 h-3" style={{ color: 'var(--accent-primary, #0284c7)' }} />
             {visual.level}
           </span>
         )}
@@ -242,7 +241,7 @@ const ArduinoLibraryCard: React.FC<ArduinoLibCardProps> = ({
 
         {/* Friendly beginner use-case callout */}
         <div className="clay-lib-usecase mt-2.5">
-          <Wand2 className="w-3.5 h-3.5 text-sky-500 shrink-0 mt-0.5" />
+          <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--accent-primary, #0284c7)' }} />
           <span>
             <strong className={isLight ? 'text-slate-800' : 'text-slate-200'}>Cocok untuk:</strong>{' '}
             {visual.useCase}
@@ -503,9 +502,9 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
               <div
                 className="w-14 h-14 rounded-[20px] flex items-center justify-center text-white shrink-0"
                 style={{
-                  background: 'linear-gradient(145deg, #38bdf8 0%, #2563eb 58%, #4f46e5 100%)',
+                  background: 'var(--accent-gradient, linear-gradient(145deg, #38bdf8, #0284c7))',
                   boxShadow:
-                    '0 12px 24px -6px rgba(37, 99, 235, 0.5), inset 3px 4px 8px rgba(255,255,255,0.45), inset -4px -5px 10px rgba(30,27,75,0.35)',
+                    '0 12px 24px -6px rgba(var(--accent-rgb, 14, 165, 233), 0.45), inset 3px 4px 8px rgba(255,255,255,0.42), inset -4px -5px 10px rgba(0,0,0,0.22)',
                 }}
               >
                 <Package className="w-7 h-7" strokeWidth={2.2} />
@@ -520,14 +519,15 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
                     Pusat Library &amp; Komponen
                   </h2>
                   <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase tracking-wider ${
-                      isLight
-                        ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                        : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                    }`}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase tracking-wider border"
+                    style={{
+                      background: isLight ? 'var(--theme-pill-bg, #e0f2fe)' : 'rgba(var(--accent-rgb, 56, 189, 248), 0.18)',
+                      color: isLight ? 'var(--theme-pill-text, #075985)' : 'var(--accent-primary, #38bdf8)',
+                      borderColor: isLight ? 'var(--theme-pill-border, #bae6fd)' : 'rgba(var(--accent-rgb, 56, 189, 248), 0.32)',
+                    }}
                   >
-                    <Sparkles className="w-3 h-3" />
-                    Visual Hardware Catalog
+                    <Cpu className="w-3 h-3" />
+                    Katalog Hardware
                   </span>
                 </div>
                 <p
@@ -535,19 +535,25 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
                     isLight ? 'text-slate-600' : 'text-slate-300'
                   }`}
                 >
-                  Pilih sensor, layar, aktuator, dan layanan IoT dengan foto komponen asli. Begitu dipasang, blok visual Blockly &amp; header C++ langsung siap digunakan.
+                  Pasang pustaka sensor, layar, aktuator, dan layanan IoT agar blok visual Blockly serta header C++ langsung siap dipakai.
                 </p>
 
                 {/* Beginner-friendly 3-step guide pills */}
                 <div className="flex flex-wrap items-center gap-2 mt-3 text-[11px] font-bold">
                   <span className="clay-lib-chip">
-                    <span className="w-4 h-4 rounded-full bg-sky-500 text-white inline-flex items-center justify-center text-[10px]">
+                    <span
+                      className="w-4 h-4 rounded-full text-white inline-flex items-center justify-center text-[10px]"
+                      style={{ background: 'var(--accent-gradient, #0284c7)' }}
+                    >
                       1
                     </span>
                     Pilih Komponen
                   </span>
                   <span className="clay-lib-chip">
-                    <span className="w-4 h-4 rounded-full bg-indigo-500 text-white inline-flex items-center justify-center text-[10px]">
+                    <span
+                      className="w-4 h-4 rounded-full text-white inline-flex items-center justify-center text-[10px]"
+                      style={{ background: 'var(--accent-gradient, #0284c7)' }}
+                    >
                       2
                     </span>
                     Klik Pasang Library
@@ -1301,9 +1307,9 @@ export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({
                 <div
                   className="w-12 h-12 rounded-[18px] flex items-center justify-center text-white shrink-0"
                   style={{
-                    background: 'linear-gradient(145deg, #38bdf8 0%, #2563eb 58%, #4f46e5 100%)',
+                    background: 'var(--accent-gradient, linear-gradient(145deg, #38bdf8, #0284c7))',
                     boxShadow:
-                      '0 10px 20px -6px rgba(37,99,235,0.48), inset 3px 4px 8px rgba(255,255,255,0.45)',
+                      '0 10px 20px -6px rgba(var(--accent-rgb, 14, 165, 233), 0.45), inset 3px 4px 8px rgba(255,255,255,0.42)',
                   }}
                 >
                   <Package className="w-6 h-6" strokeWidth={2.2} />

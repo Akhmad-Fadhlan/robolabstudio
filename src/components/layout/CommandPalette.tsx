@@ -70,29 +70,50 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const isDark = themeMode === 'dark';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 px-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div 
+    <div
+      className={`fixed inset-0 z-[99999] flex items-start justify-center pt-24 px-4 backdrop-blur-sm animate-fadeIn ${
+        isDark ? 'bg-black/60' : 'bg-slate-900/30'
+      }`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
         className={`w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border ${
-          isDark 
-            ? 'bg-[#0e0f17] border-purple-500/30 text-white' 
-            : 'bg-white border-purple-300 text-slate-900'
+          isDark ? 'bg-[#0e111b] text-white' : 'bg-white text-slate-900'
         }`}
+        style={{
+          borderColor: isDark
+            ? 'rgba(var(--accent-rgb, 56, 189, 248), 0.3)'
+            : 'var(--theme-pill-border, #cbd5e1)',
+        }}
         onKeyDown={handleKeyDown}
       >
         {/* Search bar input */}
-        <div className="flex items-center px-4 py-3 border-b border-white/10 gap-3">
-          <Search className="w-5 h-5 text-purple-400 flex-shrink-0" />
+        <div
+          className={`flex items-center px-4 py-3 border-b gap-3 ${
+            isDark ? 'border-white/10' : 'border-slate-200/80'
+          }`}
+        >
+          <Search
+            className="w-5 h-5 flex-shrink-0"
+            style={{ color: 'var(--accent-primary, #0284c7)' }}
+          />
           <input
             ref={inputRef}
             type="text"
-            placeholder="Ketik perintah... (CTRL + SHIFT + P)"
+            placeholder="Ketik perintah atau fitur... (Ctrl + K)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full bg-transparent outline-none text-sm font-medium placeholder-slate-400"
           />
-          <button 
+          <button
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+            className={`p-1 rounded-lg transition cursor-pointer ${
+              isDark
+                ? 'hover:bg-white/10 text-slate-400 hover:text-white'
+                : 'hover:bg-slate-100 text-slate-400 hover:text-slate-700'
+            }`}
           >
             <X className="w-4 h-4" />
           </button>
@@ -102,7 +123,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div className="max-h-80 overflow-y-auto p-2 space-y-1">
           {filteredCommands.length === 0 ? (
             <div className="p-4 text-center text-xs text-slate-400">
-              Tidak ada perintah ditemukan untuk "{query}"
+              Tidak ada perintah ditemukan untuk &ldquo;{query}&rdquo;
             </div>
           ) : (
             filteredCommands.map((cmd, index) => {
@@ -115,23 +136,50 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     onClose();
                   }}
                   onMouseEnter={() => setSelectedIndex(index)}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition text-xs select-none ${
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition text-xs select-none border ${
                     isSelected
-                      ? 'bg-purple-600/30 text-purple-200 border border-purple-500/40 font-semibold'
-                      : isDark ? 'hover:bg-white/5 text-slate-300' : 'hover:bg-slate-100 text-slate-700'
+                      ? 'font-semibold'
+                      : isDark
+                        ? 'border-transparent hover:bg-white/5 text-slate-300'
+                        : 'border-transparent hover:bg-slate-100 text-slate-700'
                   }`}
+                  style={
+                    isSelected
+                      ? {
+                          background: isDark
+                            ? 'rgba(var(--accent-rgb, 56, 189, 248), 0.16)'
+                            : 'var(--theme-pill-bg, #e0f2fe)',
+                          borderColor: isDark
+                            ? 'rgba(var(--accent-rgb, 56, 189, 248), 0.35)'
+                            : 'var(--theme-pill-border, #bae6fd)',
+                          color: isDark
+                            ? '#f8fafc'
+                            : 'var(--theme-pill-text, #075985)',
+                        }
+                      : undefined
+                  }
                 >
                   <div className="flex items-center gap-3">
-                    <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400">
+                    <div
+                      className="p-1.5 rounded-lg"
+                      style={{
+                        background: 'rgba(var(--accent-rgb, 14, 165, 233), 0.12)',
+                        color: 'var(--accent-primary, #0284c7)',
+                      }}
+                    >
                       {cmd.icon}
                     </div>
                     <div>
                       <div className="font-semibold">{cmd.title}</div>
-                      <div className="text-[10px] text-slate-400">{cmd.category}</div>
+                      <div className="text-[10px] opacity-70">{cmd.category}</div>
                     </div>
                   </div>
                   {cmd.shortcut && (
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-white/10 font-mono text-slate-400">
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded font-mono ${
+                        isDark ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
                       {cmd.shortcut}
                     </span>
                   )}

@@ -21,6 +21,7 @@ interface CodeEditorProps {
   onStopSimulator?: () => void;
   themeMode?: 'dark' | 'light';
   onSaveFile?: () => void;
+  fontSize?: number;
 }
 
 const getLanguage = (filename: string): string => {
@@ -45,6 +46,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   onStopSimulator,
   themeMode = 'dark',
   onSaveFile,
+  fontSize = 14,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -82,6 +84,14 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   useEffect(() => () => {
     if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current);
   }, []);
+
+  useEffect(() => {
+    if (editorRef.current && isEditorReady) {
+      try {
+        editorRef.current.updateOptions({ fontSize });
+      } catch (_) {}
+    }
+  }, [fontSize, isEditorReady]);
 
   // Dynamically import monaco-editor to avoid AMD loader issues
   useEffect(() => {
@@ -148,7 +158,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           theme: themeMode === 'light' ? 'premium-light' : 'premium-dark',
           readOnly: isSyncWithBlocks,
           fontFamily: "'Fira Code', 'Courier New', Courier, monospace",
-          fontSize: 14,
+          fontSize,
           minimap: { enabled: true },
           scrollbar: {
             vertical: 'visible',

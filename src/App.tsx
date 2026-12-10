@@ -16,7 +16,8 @@ import {
   File as FileIcon, FileText, Folder, Play, Square, RotateCcw, Code,
   FolderOpen, Check, Save, Upload, Terminal as TerminalIcon, Trash2,
   HelpCircle, Compass, ArrowRight, Loader2,
-  Info, MessageSquare, Package, Lock, Clock, Star
+  Info, MessageSquare, Package, Lock, Clock, Star,
+  Sun, Moon, Bell, AlertTriangle, RefreshCw
 } from 'lucide-react';
 import { TopMenuBar } from './components/layout/TopMenuBar';
 import { Sidebar } from './components/layout/Sidebar';
@@ -31,7 +32,6 @@ import { ArduinoLogo } from './components/icons/ArduinoLogo';
 import { MicroPythonLogo } from './components/icons/MicroPythonLogo';
 import { RoboLabMark, RoboLabStackedLogo } from './components/icons/RoboLabLogo';
 import { LearningPortal } from './components/learning/LearningPortal';
-import { CloudFooter, TwinklingStars, MascotRobot, RocketBanner } from './components/decorations/KidsThemeDecorations';
 import type { BlocklyEditor as BlocklyEditorType } from './components/BlocklyEditor';
 import type { CodeEditor as CodeEditorType } from './components/CodeEditor';
 import type { Simulator as SimulatorType } from './components/Simulator';
@@ -3568,7 +3568,20 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   const [showBoardManagerModal, setShowBoardManagerModal] = useState(false);
   const [showSimBoardModal, setShowSimBoardModal] = useState(false);
   const [showLibraryManagerModal, setShowLibraryManagerModal] = useState(false);
-  const [showExtensionsModal, setShowExtensionsModal] = useState(false);
+  const [editorFontSize, setEditorFontSize] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('robolab_editor_font_size'));
+    return [12, 14, 16, 18].includes(saved) ? saved : 14;
+  });
+  const [autoSaveEnabled, setAutoSaveEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem('robolab_auto_save');
+    return saved === null ? true : saved === 'true';
+  });
+  useEffect(() => {
+    try { localStorage.setItem('robolab_editor_font_size', String(editorFontSize)); } catch {}
+  }, [editorFontSize]);
+  useEffect(() => {
+    try { localStorage.setItem('robolab_auto_save', String(autoSaveEnabled)); } catch {}
+  }, [autoSaveEnabled]);
   const [libSearchQuery, setLibSearchQuery] = useState('');
   const [libCategoryFilter, setLibCategoryFilter] = useState<'Semua' | 'Sensor' | 'Display' | 'IoT' | 'Aktuator'>('Semua');
   const [libStatusFilter, setLibStatusFilter] = useState<'all' | 'installed'>('all');
@@ -10022,7 +10035,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         setShowFeedbackModal={setShowFeedbackModal}
         onOpenBoardManager={() => setShowBoardManagerModal(true)}
         onOpenLibraryManager={() => setShowLibraryManagerModal(true)}
-        onOpenExtensions={() => setShowExtensionsModal(true)}
         onOpenCommandPalette={() => setShowCommandPalette(true)}
         handleNativeOpenFile={handleNativeOpenFile}
         handleSaveFile={handleSaveFile}
@@ -10186,9 +10198,11 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                           damping: 24,
                         }}
                         onClick={() => {
-                          // Klik kartu mana saja akan langsung membuka template
+                          if (diff !== 0) {
+                            setActiveCardIndex(index);
+                            return;
+                          }
                           handleOpenTemplate(proj.name || "");
-                          setActiveCardIndex(index);
                         }}
                         className={`w-[min(82vw,${isCompactLaptop ? "265px" : (isMobile ? "250px" : "305px")})] ${isCompactLaptop ? "h-[315px] p-5" : (isMobile ? "h-[295px] p-4" : "h-[350px] p-6")} rounded-3xl cursor-pointer relative flex flex-col justify-between overflow-hidden group/card`}
                         style={{
@@ -10198,11 +10212,11 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                           background: themeMode === 'light'
                              ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(248,250,252,0.94) 100%)'
                              : 'linear-gradient(155deg, rgba(19,23,36,0.96) 0%, rgba(10,12,20,0.98) 100%)',
-                          border: `1.5px solid ${diff === 0 ? accentColor : themeMode === 'light' ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)'}`,
+                          border: `1.5px solid ${diff === 0 ? 'var(--accent-primary, #0284c7)' : themeMode === 'light' ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)'}`,
                           boxShadow: diff === 0 
                             ? themeMode === 'light'
-                              ? `0 22px 45px -10px ${bgGlow}, 0 0 0 1px ${accentColor}38, 0 12px 24px -10px rgba(15,23,42,0.1)`
-                              : `0 22px 48px -8px ${bgGlow}, 0 0 0 1px ${accentColor}40, 0 16px 32px -12px rgba(0,0,0,0.7)`
+                              ? '0 22px 45px -10px rgba(var(--accent-rgb, 14, 165, 233), 0.22), 0 0 0 1px rgba(var(--accent-rgb, 14, 165, 233), 0.28), 0 12px 24px -10px rgba(15,23,42,0.1)'
+                              : '0 22px 48px -8px rgba(var(--accent-rgb, 56, 189, 248), 0.24), 0 0 0 1px rgba(var(--accent-rgb, 56, 189, 248), 0.3), 0 16px 32px -12px rgba(0,0,0,0.7)'
                             : themeMode === 'light'
                               ? '0 10px 28px -10px rgba(15,23,42,0.07)'
                               : '0 10px 28px -10px rgba(0,0,0,0.5)',
@@ -10212,8 +10226,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                         <div
                           className="absolute top-0 inset-x-0 h-1.5 transition-opacity"
                           style={{
-                            background: `linear-gradient(90deg, ${accentColor}, var(--accent-primary))`,
-                            opacity: diff === 0 ? 1 : 0.45,
+                            background: 'var(--accent-gradient, #0284c7)',
+                            opacity: diff === 0 ? 1 : 0.35,
                           }}
                         />
 
@@ -10307,9 +10321,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                               <span 
                                 className="inline-flex items-center gap-1 text-[10px] font-extrabold px-3 py-1 rounded-full transition-transform group-hover/card:translate-x-0.5"
                                 style={{
-                                  color: diff === 0 ? '#ffffff' : accentColor,
-                                  background: diff === 0 ? `linear-gradient(135deg, ${accentColor}, var(--accent-primary))` : `${accentColor}15`,
-                                  boxShadow: diff === 0 ? `0 4px 12px ${accentColor}40` : 'none',
+                                  color: diff === 0 ? '#ffffff' : 'var(--accent-primary, #0284c7)',
+                                  background: diff === 0 ? 'var(--accent-gradient, #0284c7)' : 'rgba(var(--accent-rgb, 14, 165, 233), 0.12)',
+                                  boxShadow: diff === 0 ? '0 4px 12px rgba(var(--accent-rgb, 14, 165, 233), 0.35)' : 'none',
                                 }}
                               >
                                 <span>{t(language, 'home', 'openProject')}</span>
@@ -10911,6 +10925,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                             <CodeEditor 
                               files={files}
                               activeFile={activeFile}
+                              fontSize={editorFontSize}
                               onSaveFile={handleSaveFile}
                               isSyncWithBlocks={canSyncActiveSource && (syncStatuses[activeFile] ?? true)}
                               onSyncToggle={(sync) => {
@@ -11458,6 +11473,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                         <CodeEditor
                           files={simFiles}
                           activeFile={simActiveFile}
+                          fontSize={editorFontSize}
                           onSaveFile={() => {
                             handleSaveFile();
                           }}
@@ -12419,8 +12435,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <span>☀️</span>
-                      <span>Light</span>
+                      <Sun className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Terang</span>
                     </button>
                     <button
                       onClick={() => setThemeMode('dark')}
@@ -12430,8 +12446,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                           : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      <span>🌙</span>
-                      <span>Dark</span>
+                      <Moon className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+                      <span>Gelap</span>
                     </button>
                   </div>
                 </div>
@@ -12500,7 +12516,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                         ? 'bg-slate-50 text-slate-800 border-slate-200 hover:border-slate-300'
                         : 'bg-[#090c15] text-slate-100 border-slate-700/80 hover:border-slate-600'
                     }`}
-                    defaultValue="14"
+                    value={String(editorFontSize)}
+                    onChange={(e) => setEditorFontSize(Number(e.target.value))}
                   >
                     <option value="12">12 px (Kompak)</option>
                     <option value="14">14 px (Standar)</option>
@@ -12522,11 +12539,20 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     </span>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" className="sr-only peer" defaultChecked />
+                    <input
+                      type="checkbox"
+                      className="sr-only peer"
+                      checked={autoSaveEnabled}
+                      onChange={(e) => setAutoSaveEnabled(e.target.checked)}
+                    />
                     <div
-                      className="w-10 h-5.5 bg-slate-400/30 rounded-full peer peer-checked:after:translate-x-4.5 after:content-[''] after:absolute after:top-0.5 after:left-[3px] after:bg-white after:rounded-full after:h-4.5 after:w-4.5 after:transition-all after:shadow-xs"
+                      className="w-10 h-5.5 rounded-full transition-colors after:content-[''] after:absolute after:top-0.5 after:left-[3px] after:bg-white after:rounded-full after:h-4.5 after:w-4.5 after:transition-all after:shadow-xs peer-checked:after:translate-x-4.5"
                       style={{
-                        background: 'var(--accent-gradient)'
+                        background: autoSaveEnabled
+                          ? 'var(--accent-gradient)'
+                          : themeMode === 'light'
+                          ? '#cbd5e1'
+                          : '#334155',
                       }}
                     />
                   </label>
@@ -12860,7 +12886,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                   />
                   <div>
                     <p className="text-[11px] font-bold font-mono" style={{ color: 'var(--accent-primary)' }}>
-                      Versi 1.0.0
+                      Versi {appVersion}
                     </p>
                   </div>
                   <p className={`text-xs max-w-md leading-relaxed ${themeMode === 'light' ? 'text-slate-600' : 'text-slate-300'}`}>
@@ -12997,22 +13023,22 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
               {/* Status Messages */}
               {updateStatus.status === 'not-available' && (
-                <p className="text-emerald-500 text-[11px]">✓ Aplikasi sudah versi terbaru.</p>
+                <p className="text-emerald-500 text-[11px] flex items-center gap-1.5"><Check className="w-3.5 h-3.5" /> Aplikasi sudah versi terbaru.</p>
               )}
               {updateStatus.status === 'available' && (
-                <p className="text-blue-400 text-[11px]">🔄 Versi baru <strong>v{updateStatus.version}</strong> tersedia — mengunduh...</p>
+                <p className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--accent-primary)' }}><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Versi baru <strong>v{updateStatus.version}</strong> tersedia — mengunduh...</p>
               )}
               {updateStatus.status === 'downloading' && (
                 <div className="space-y-1.5">
-                  <p className="text-blue-400 text-[11px]">⬇ Mengunduh... {updateStatus.percent}%</p>
+                  <p className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--accent-primary)' }}><Download className="w-3.5 h-3.5" /> Mengunduh... {updateStatus.percent}%</p>
                   <div className={`w-full h-1.5 rounded-full ${themeMode === 'light' ? 'bg-slate-200' : 'bg-white/10'}`}>
-                    <div className="h-1.5 rounded-full bg-blue-500 transition-all duration-300" style={{ width: `${updateStatus.percent}%` }} />
+                    <div className="h-1.5 rounded-full transition-all duration-300" style={{ width: `${updateStatus.percent}%`, background: 'var(--accent-gradient)' }} />
                   </div>
                 </div>
               )}
               {updateStatus.status === 'downloaded' && (
                 <div className="flex items-center justify-between">
-                  <p className="text-emerald-400 text-[11px]">✓ v{updateStatus.version} siap dipasang.</p>
+                  <p className="text-emerald-400 text-[11px] flex items-center gap-1.5"><Check className="w-3.5 h-3.5" /> v{updateStatus.version} siap dipasang.</p>
                   <button
                     onClick={() => {
                       const req = (window as any).__electronRequire || (window as any).require;
@@ -13026,19 +13052,19 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                 <div className="space-y-1">
                   {updateStatus.hasUpdate ? (
                     <>
-                      <p className="text-amber-400 text-[11px]">🔔 Versi baru <strong>v{updateStatus.latestVersion}</strong> tersedia di GitHub!</p>
+                      <p className="text-amber-500 text-[11px] flex items-center gap-1.5"><Bell className="w-3.5 h-3.5" /> Versi baru <strong>v{updateStatus.latestVersion}</strong> tersedia di GitHub.</p>
                       {updateStatus.releaseUrl && (
                         <a href={updateStatus.releaseUrl} target="_blank" rel="noopener noreferrer"
-                          className="text-blue-400 text-[10px] underline cursor-pointer">Buka halaman rilis →</a>
+                          className="text-[10px] underline cursor-pointer" style={{ color: 'var(--accent-primary)' }}>Buka halaman rilis</a>
                       )}
                     </>
                   ) : (
-                    <p className="text-emerald-500 text-[11px]">✓ Sudah versi terbaru (v{updateStatus.currentVersion}).</p>
+                    <p className="text-emerald-500 text-[11px] flex items-center gap-1.5"><Check className="w-3.5 h-3.5" /> Sudah versi terbaru (v{updateStatus.currentVersion}).</p>
                   )}
                 </div>
               )}
               {updateStatus.status === 'error' && (
-                <p className="text-red-400 text-[11px]">⚠ {updateStatus.message}</p>
+                <p className="text-red-400 text-[11px] flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {updateStatus.message}</p>
               )}
               {updateStatus.status === 'dev-mode' && (
                 <p className="text-slate-500 text-[11px]">{updateStatus.message}</p>
@@ -13114,7 +13140,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     setShowUploadBridgePrompt(false);
                     setShowCompilerBridgeModal(true);
                   }}
-                  className="flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs transition cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-white font-semibold text-xs transition cursor-pointer hover:opacity-95 shadow-sm"
+                  style={{ background: 'var(--accent-gradient, #2563eb)' }}
                 >
                   <span>Pasang Compiler Bridge</span>
                 </button>
@@ -13318,8 +13345,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           style={themeMode === 'light' ? { background: '#ffffff', border: '1px solid rgba(0,0,0,0.08)' } : {background: 'var(--glass-bg)', border: '1px solid var(--glass-border)'}}>
             <div className="flex justify-between items-center pb-3 border-b flex-shrink-0" style={{ borderColor: themeMode === 'light' ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)' }}>
               <div className="flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-purple-400" />
-                <h3 className={`text-sm font-bold uppercase tracking-wider ${themeMode === 'light' ? 'text-slate-800' : 'text-white'}`}>Board Core Manager</h3>
+                <Cpu className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+                <h3 className={`text-sm font-bold uppercase tracking-wider ${themeMode === 'light' ? 'text-slate-800' : 'text-white'}`}>Pengelola Core Board</h3>
               </div>
               <button onClick={() => setShowBoardManagerModal(false)} className={`transition cursor-pointer p-1 rounded-lg ${themeMode === 'light' ? 'text-slate-400 hover:text-slate-650 hover:bg-slate-100' : 'text-slate-500 hover:text-slate-200 hover:bg-white/5'}`}>
                 <X className="w-4 h-4" />
@@ -13332,7 +13359,15 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
                       <h4 className={`text-xs font-bold ${themeMode === 'light' ? 'text-slate-900' : 'text-white'}`}>{b.name}</h4>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 font-mono">v{b.version}</span>
+                      <span
+                        className="text-[9.5px] px-1.5 py-0.5 rounded font-mono font-bold"
+                        style={{
+                          background: 'rgba(var(--accent-rgb, 14, 165, 233), 0.12)',
+                          color: 'var(--accent-primary, #0284c7)',
+                        }}
+                      >
+                        v{b.version}
+                      </span>
                     </div>
                     <p className="text-[10px] text-slate-400">{b.desc}</p>
                   </div>
@@ -13409,58 +13444,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         handleOpenTemplate={handleOpenTemplate}
       />
 
-      {/* 13. EXTENSIONS MODAL */}
-      {showExtensionsModal && (
-        <div className={`fixed inset-0 flex items-center justify-center z-[99999] select-none ${themeMode === 'light' ? 'bg-slate-900/25 backdrop-blur-md' : 'bg-black/60 backdrop-blur-sm'}`}>
-          <div className="glass-panel rounded-2xl p-6 w-[500px] max-h-[500px] flex flex-col shadow-2xl relative overflow-hidden"
-          style={themeMode === 'light' ? { background: '#ffffff', border: '1px solid rgba(0,0,0,0.08)' } : {background: 'var(--glass-bg)', border: '1px solid var(--glass-border)'}}>
-            <div className="flex justify-between items-center pb-3 border-b flex-shrink-0" style={{ borderColor: themeMode === 'light' ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)' }}>
-              <div className="flex items-center gap-2">
-                <Package className="w-4 h-4 text-emerald-400" />
-                <h3 className={`text-sm font-bold uppercase tracking-wider ${themeMode === 'light' ? 'text-slate-800' : 'text-white'}`}>RoboLab Extensions &amp; Plugins</h3>
-              </div>
-              <button onClick={() => setShowExtensionsModal(false)} className={`transition cursor-pointer p-1 rounded-lg ${themeMode === 'light' ? 'text-slate-400 hover:text-slate-650 hover:bg-slate-100' : 'text-slate-500 hover:text-slate-200 hover:bg-white/5'}`}>
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="flex-1 overflow-y-auto py-4 space-y-3">
-              {[
-                { name: 'AI Vision & Object Detection', desc: 'Google Teachable Machine & OpenCV Camera Vision', active: true },
-                { name: 'IoT Telemetry Cloud', desc: 'Real-time WebSocket & MQTT Telemetry Data Streamer', active: true },
-                { name: '3D Physics Simulator Engine', desc: 'Physics simulation for servo motors, sensors & LEDs', active: true },
-                { name: 'Block-to-Code Converter', desc: 'Bi-directional Blockly to Arduino C++ / MicroPython', active: true }
-              ].map((ext) => (
-                <div key={ext.name} className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${themeMode === 'light' ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'}`}>
-                  <div className="space-y-0.5">
-                    <h4 className={`text-xs font-bold ${themeMode === 'light' ? 'text-slate-900' : 'text-white'}`}>{ext.name}</h4>
-                    <p className="text-[10px] text-slate-400">{ext.desc}</p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                    Active
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex justify-end pt-3 border-t flex-shrink-0" style={{ borderColor: themeMode === 'light' ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)' }}>
-              <button onClick={() => setShowExtensionsModal(false)} className="text-[10px] font-bold text-white-force px-5 py-2 rounded-xl transition cursor-pointer shadow-md" style={{ background: 'var(--accent-gradient)' }}>
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Kids Friendly Theme Visual Decorations — only on Home & Learning so IDE & Simulator controls stay unobstructed */}
-      {themeMode === 'light' && (currentTab === 'home' || currentTab === 'learning') && (
-        <>
-          <CloudFooter />
-          <TwinklingStars />
-          <MascotRobot />
-          <RocketBanner />
-        </>
-      )}
 
     </div>
   );

@@ -95,7 +95,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   setShowFeedbackModal,
   onOpenBoardManager,
   onOpenLibraryManager,
-  onOpenExtensions,
+  onOpenExtensions: _onOpenExtensions,
   onOpenCommandPalette,
   themeMode,
   userEmail,
@@ -233,18 +233,20 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                       title="Verify / Compile Firmware"
                     >
                       <Check className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
-                      <span className="hidden 2xl:inline">{tb('verify')}</span>
+                      <span className="hidden xl:inline">{tb('verify')}</span>
                     </button>
 
                     <button
                       onClick={() => handleArduinoHardwareAction('upload')}
-                      className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-md ${
-                        isDark ? 'bg-purple-600/40 hover:bg-purple-600/60 text-purple-200 border border-purple-500/40' : 'bg-purple-600 hover:bg-purple-700 !text-white text-white-force shadow-purple-500/30 border border-purple-600'
-                      }`}
+                      className="flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-md text-white hover:opacity-95"
+                      style={{
+                        background: 'var(--accent-gradient, linear-gradient(135deg, #0ea5e9, #0284c7))',
+                        boxShadow: '0 4px 12px rgba(var(--accent-rgb, 14, 165, 233), 0.35)',
+                      }}
                       title="Upload to Hardware"
                     >
-                      <Upload className={`w-3.5 h-3.5 flex-shrink-0 ${isDark ? 'text-purple-200' : '!text-white text-white-force'}`} />
-                      <span className={`hidden 2xl:inline font-bold ${isDark ? 'text-purple-200' : '!text-white text-white-force'}`}>{tb('upload')}</span>
+                      <Upload className="w-3.5 h-3.5 flex-shrink-0 !text-white text-white-force" />
+                      <span className="hidden xl:inline font-bold !text-white text-white-force">{tb('upload')}</span>
                     </button>
 
                     {!isLocalBridgeOnline ? (
@@ -311,67 +313,60 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                     isDark ? 'bg-[#0f1118] border-white/15 text-slate-200 shadow-black/90' : 'bg-white border-slate-200 text-slate-800 shadow-slate-400/80'
                   }`}
                 >
-                  <div className="border-b border-white/10 pb-1 mb-1">
+                  <div className={`border-b pb-1 mb-1 ${isDark ? 'border-white/10' : 'border-slate-100'}`}>
                     <button
                       onClick={() => { setShowMoreMenu(false); if (isMicrobit) handleArduinoHardwareAction('upload'); else handleRunPython(); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-purple-600/20 hover:text-purple-300 transition cursor-pointer"
+                      className={`w-full flex items-center gap-2 px-3 py-2 text-left transition cursor-pointer ${isDark ? 'hover:bg-white/10 hover:text-white' : 'hover:bg-slate-100 hover:text-slate-950'}`}
                     >
                       {isMicrobit ? <><Upload className="w-3.5 h-3.5" /> Upload</> : <><PythonLogo className="w-3.5 h-3.5" /> {tb('runPython')}</>}
                     </button>
                     <button
                       onClick={() => { setShowMoreMenu(false); handleInstallCores(); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-purple-600/20 hover:text-purple-300 transition cursor-pointer"
+                      className={`w-full flex items-center gap-2 px-3 py-2 text-left transition cursor-pointer ${isDark ? 'hover:bg-white/10 hover:text-white' : 'hover:bg-slate-100 hover:text-slate-950'}`}
                     >
-                      <Package className="w-3.5 h-3.5 text-cyan-400" /> {tb('installCore')}
+                      <Package className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} /> {tb('installCore')}
                     </button>
                   </div>
                   <button
                     onClick={() => { setShowMoreMenu(false); onOpenBoardManager?.(); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-purple-600/20 hover:text-purple-300 transition cursor-pointer"
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-left transition cursor-pointer ${isDark ? 'hover:bg-white/10 hover:text-white' : 'hover:bg-slate-100 hover:text-slate-950'}`}
                   >
-                    <Cpu className="w-3.5 h-3.5 text-purple-400" /> {tb('boardManager')}
+                    <Cpu className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} /> {tb('boardManager')}
                   </button>
 
                   <button
                     onClick={() => { setShowMoreMenu(false); onOpenLibraryManager?.(); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-purple-600/20 hover:text-purple-300 transition cursor-pointer"
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-left transition cursor-pointer ${isDark ? 'hover:bg-white/10 hover:text-white' : 'hover:bg-slate-100 hover:text-slate-950'}`}
                   >
-                    <Sliders className="w-3.5 h-3.5 text-cyan-400" /> {tb('libraryManager')}
+                    <Sliders className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} /> {tb('libraryManager')}
                   </button>
 
-                  <button
-                    onClick={() => { setShowMoreMenu(false); onOpenExtensions?.(); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-purple-600/20 hover:text-purple-300 transition cursor-pointer"
-                  >
-                    <Package className="w-3.5 h-3.5 text-emerald-400" /> {tb('extensions')}
-                  </button>
-
-                  <div className="h-px bg-white/10 my-1" />
+                  <div className={`h-px my-1 ${isDark ? 'bg-white/10' : 'bg-slate-100'}`} />
 
                   <button
                     onClick={() => { setShowMoreMenu(false); setShowSettingsModal(true); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-purple-600/20 hover:text-purple-300 transition cursor-pointer"
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-left transition cursor-pointer ${isDark ? 'hover:bg-white/10 hover:text-white' : 'hover:bg-slate-100 hover:text-slate-950'}`}
                   >
                     <Settings className="w-3.5 h-3.5 text-slate-400" /> {tb('settings')}
                   </button>
 
                   <button
                     onClick={() => { setShowMoreMenu(false); setShowHelpModal(true); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-purple-600/20 hover:text-purple-300 transition cursor-pointer"
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-left transition cursor-pointer ${isDark ? 'hover:bg-white/10 hover:text-white' : 'hover:bg-slate-100 hover:text-slate-950'}`}
                   >
-                    <HelpCircle className="w-3.5 h-3.5 text-blue-400" /> {tb('documentation')}
+                    <HelpCircle className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} /> {tb('documentation')}
                   </button>
 
                   <button
                     onClick={() => { setShowMoreMenu(false); setShowAboutModal?.(true); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-purple-600/20 hover:text-purple-300 transition cursor-pointer"
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-left transition cursor-pointer ${isDark ? 'hover:bg-white/10 hover:text-white' : 'hover:bg-slate-100 hover:text-slate-950'}`}
                   >
                     <Info className="w-3.5 h-3.5 text-amber-400" /> {tb('about')}
                   </button>
 
                   <button
                     onClick={() => { setShowMoreMenu(false); setShowFeedbackModal?.(true); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-purple-600/20 hover:text-purple-300 transition cursor-pointer"
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-left transition cursor-pointer ${isDark ? 'hover:bg-white/10 hover:text-white' : 'hover:bg-slate-100 hover:text-slate-950'}`}
                   >
                     <MessageSquare className="w-3.5 h-3.5 text-rose-400" /> {tb('feedback')}
                   </button>
@@ -387,48 +382,53 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         <div id="studio-tools" data-open={toolsOpen} className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0">
           {isIdeTab && (
             <>
-              {/* Mode Switcher: Student Mode 🎓 vs Professional Mode ⚡ */}
-              <div className={`flex items-center p-0.5 rounded-xl border flex-shrink-0 ${
-                isDark ? 'bg-black/40 border-purple-500/20' : 'bg-slate-100 border-slate-200'
-              }`}>
+              {/* Mode Switcher: Student Mode vs Professional Mode */}
+              <div
+                className={`flex items-center p-0.5 rounded-xl border flex-shrink-0 ${
+                  isDark ? 'bg-black/40 border-white/10' : 'bg-slate-100 border-slate-200'
+                }`}
+              >
                 <button
                   onClick={() => setUiMode('student')}
-                  className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  className={`flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                     uiMode === 'student'
-                      ? (isDark ? 'bg-purple-600 text-white shadow-sm' : 'bg-purple-600 !text-white text-white-force shadow-sm')
+                      ? '!text-white text-white-force shadow-sm'
                       : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
                   }`}
-                  title="Student Mode: Tampilan sederhana untuk pemula"
+                  style={uiMode === 'student' ? { background: 'var(--accent-gradient)' } : undefined}
+                  title="Mode Siswa: Tampilan fokus untuk pemula"
                 >
-
-                  <span >{tb('student')}</span>
+                  <span>{tb('student')}</span>
                 </button>
                 <button
                   onClick={() => setUiMode('pro')}
-                  className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  className={`flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                     uiMode === 'pro'
-                      ? (isDark ? 'bg-purple-600 text-white shadow-sm' : 'bg-purple-600 !text-white text-white-force shadow-sm')
+                      ? '!text-white text-white-force shadow-sm'
                       : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
                   }`}
-                  title="Professional Mode: Tampilan lengkap dengan Explorer & Multi-editor"
+                  style={uiMode === 'pro' ? { background: 'var(--accent-gradient)' } : undefined}
+                  title="Mode Pro: Tampilan lengkap dengan Explorer & Multi-editor"
                 >
-
-                  <span >{tb('pro')}</span>
+                  <span>{tb('pro')}</span>
                 </button>
               </div>
 
               {/* If in Student Mode, show Sub-toggle: Block vs Code */}
               {uiMode === 'student' && (
-                <div className={`flex items-center p-0.5 rounded-xl border flex-shrink-0 ${
-                  isDark ? 'bg-black/40 border-cyan-500/20' : 'bg-slate-100 border-slate-200'
-                }`}>
+                <div
+                  className={`flex items-center p-0.5 rounded-xl border flex-shrink-0 ${
+                    isDark ? 'bg-black/40 border-white/10' : 'bg-slate-100 border-slate-200'
+                  }`}
+                >
                   <button
                     onClick={() => setStudentSubMode('block')}
-                    className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    className={`flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                       studentSubMode === 'block'
-                        ? (isDark ? 'bg-cyan-600 text-white shadow-sm' : 'bg-cyan-600 !text-white text-white-force shadow-sm')
+                        ? '!text-white text-white-force shadow-sm'
                         : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
                     }`}
+                    style={studentSubMode === 'block' ? { background: 'var(--accent-primary)' } : undefined}
                     title="Tampilan Visual Block"
                   >
                     <Sliders className="w-3 h-3 flex-shrink-0" />
@@ -436,11 +436,12 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                   </button>
                   <button
                     onClick={() => setStudentSubMode('code')}
-                    className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    className={`flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                       studentSubMode === 'code'
-                        ? (isDark ? 'bg-cyan-600 text-white shadow-sm' : 'bg-cyan-600 !text-white text-white-force shadow-sm')
+                        ? '!text-white text-white-force shadow-sm'
                         : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
                     }`}
+                    style={studentSubMode === 'code' ? { background: 'var(--accent-primary)' } : undefined}
                     title="Tampilan Kode Program"
                   >
                     <Code className="w-3 h-3 flex-shrink-0" />
@@ -473,7 +474,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
               <div className={`flex items-center gap-1.5 rounded-full px-2 sm:px-2.5 py-1 border flex-shrink-0 shadow-sm ${
                 isDark ? 'bg-white/5 border-white/10' : 'bg-[var(--theme-pill-bg,#e0f2fe)] hover:opacity-90 border-[var(--theme-pill-border,#bae6fd)] text-[var(--theme-pill-text,#075985)]'
               }`}>
-                <span className="text-[10px] font-bold uppercase tracking-wide text-cyan-400 hidden 2xl:inline">{tb('portLabel')}</span>
+                <span className="text-[10px] font-bold uppercase tracking-wide hidden 2xl:inline" style={{ color: 'var(--accent-primary)' }}>{tb('portLabel')}</span>
                 <select 
                   value={port} 
                   onChange={(e) => {
@@ -491,8 +492,8 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                     </option>
                   ))}
                   {onRequestWebPort && (
-                    <option value="__request_web_serial__" className={isDark ? 'bg-[#0e0f16] text-cyan-400 font-bold' : 'bg-white text-cyan-700 font-bold'}>
-                      ➕ Pilih USB (Web Serial)...
+                    <option value="__request_web_serial__" className={isDark ? 'bg-[#0e0f16] text-sky-400 font-bold' : 'bg-white text-sky-700 font-bold'}>
+                      + Pilih USB (Web Serial)...
                     </option>
                   )}
                   <option value="none" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>None</option>
@@ -507,8 +508,8 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                       }
                     }}
                     title={onRequestWebPort ? 'Pilih / Hubungkan Port USB (CH340 / CP2102)' : 'Refresh Port USB'}
-                    className={`p-0.5 rounded transition-colors hover:text-cyan-400 cursor-pointer ${
-                      isDark ? 'text-slate-400 hover:bg-white/10' : 'text-slate-500 hover:bg-slate-200'
+                    className={`p-0.5 rounded transition-colors cursor-pointer ${
+                      isDark ? 'text-slate-400 hover:bg-white/10 hover:text-white' : 'text-slate-500 hover:bg-slate-200 hover:text-slate-900'
                     }`}
                     style={{ lineHeight: 0 }}
                   >
@@ -523,14 +524,14 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                   isDark ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400' : 'bg-emerald-100 border-emerald-200 text-emerald-700'
                 }`} title={`Connected to ${connectedPort}`}>
                   <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse flex-shrink-0" />
-                  <span className="text-[11px] uppercase tracking-wide hidden 2xl:inline">{tb('connected')}</span>
+                  <span className="text-[11px] uppercase tracking-wide hidden xl:inline">{tb('connected')}</span>
                 </div>
               ) : (
                 <div className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 border flex-shrink-0 shadow-sm font-extrabold ${
                   isDark ? 'bg-rose-500/15 border-rose-500/30 text-rose-400' : 'bg-rose-100 border-rose-200 text-rose-700'
                 }`} title="Disconnected">
                   <span className="w-2 h-2 bg-rose-500 rounded-full flex-shrink-0" />
-                  <span className="text-[11px] uppercase tracking-wide hidden 2xl:inline">{tb('disconnected')}</span>
+                  <span className="text-[11px] uppercase tracking-wide hidden xl:inline">{tb('disconnected')}</span>
                 </div>
               )}
             </>
@@ -540,12 +541,21 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           <button
             onClick={onOpenCommandPalette}
             className={`px-2.5 py-1 rounded-full border transition cursor-pointer flex-shrink-0 flex items-center gap-1.5 shadow-sm ${
-              isDark ? 'bg-purple-500/15 border-purple-500/30 text-purple-300 hover:bg-purple-500/25' : 'bg-[var(--theme-pill-bg,#e0f2fe)] border-[var(--theme-pill-border,#bae6fd)] text-[var(--theme-pill-text,#075985)] hover:opacity-90'
+              isDark ? 'hover:opacity-90' : 'bg-[var(--theme-pill-bg,#e0f2fe)] border-[var(--theme-pill-border,#bae6fd)] text-[var(--theme-pill-text,#075985)] hover:opacity-90'
             }`}
-            title="Pencarian & Command Palette (Ctrl + Shift + P)"
+            style={
+              isDark
+                ? {
+                    background: 'rgba(var(--accent-rgb, 56, 189, 248), 0.14)',
+                    borderColor: 'rgba(var(--accent-rgb, 56, 189, 248), 0.3)',
+                    color: 'var(--accent-primary, #38bdf8)',
+                  }
+                : undefined
+            }
+            title="Pencarian & Command Palette (Ctrl + K)"
           >
-            <Search className="w-4 h-4 text-purple-400 flex-shrink-0" />
-            <span className="text-xs font-bold hidden 2xl:inline">{tb('search')}</span>
+            <Search className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--accent-primary)' }} />
+            <span className="text-xs font-bold hidden xl:inline">{tb('search')}</span>
           </button>
 
           {/* ── Language Switcher ── */}
@@ -596,13 +606,19 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                     onClick={() => { onLanguageChange(lang.code); setShowLangMenu(false); }}
                     className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition cursor-pointer ${
                       language === lang.code
-                        ? isDark
-                          ? 'bg-cyan-500/15 text-cyan-400'
-                          : 'bg-cyan-50 text-cyan-700'
+                        ? 'font-bold'
                         : isDark
                           ? 'hover:bg-white/5 text-slate-300'
                           : 'hover:bg-slate-50 text-slate-700'
                     }`}
+                    style={
+                      language === lang.code
+                        ? {
+                            background: 'rgba(var(--accent-rgb, 14, 165, 233), 0.14)',
+                            color: 'var(--accent-primary, #0284c7)',
+                          }
+                        : undefined
+                    }
                   >
                     <span className="text-base leading-none">{lang.flag}</span>
                     <div className="flex flex-col">
@@ -610,7 +626,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                       <span className={`text-[9px] uppercase tracking-wide ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{lang.code.toUpperCase()}</span>
                     </div>
                     {language === lang.code && (
-                      <span className="ml-auto text-[10px] font-bold text-cyan-400">✓</span>
+                      <Check className="ml-auto w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
                     )}
                   </button>
                 ))}
@@ -624,12 +640,15 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
             const initial = ((userName || userEmail || 'U').trim().charAt(0) || 'U').toUpperCase();
             const displayName = userName || userEmail || 'User';
             return (
-              <div className="flex items-center gap-1.5 flex-shrink-0 pl-1 border-l border-white/10">
+              <div className={`flex items-center gap-1.5 flex-shrink-0 pl-1 border-l ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
                 <div className="flex items-center gap-1.5" title={`${displayName} (${userEmail})`}>
-                  <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-cyan-600 via-indigo-600 to-purple-600 border border-cyan-300/40 flex items-center justify-center flex-shrink-0 shadow-md shadow-cyan-500/20 font-bold text-white text-[11px] select-none tracking-tight">
+                  <div
+                    className="w-6 h-6 rounded-full border border-white/30 flex items-center justify-center flex-shrink-0 shadow-sm font-bold text-white text-[11px] select-none tracking-tight"
+                    style={{ background: 'var(--accent-gradient, linear-gradient(135deg, #0ea5e9, #0284c7))' }}
+                  >
                     {initial}
                   </div>
-                  <span className="text-[10px] text-slate-300 font-medium hidden 2xl:inline max-w-[110px] truncate">
+                  <span className={`text-[11px] font-semibold hidden 2xl:inline max-w-[115px] truncate ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                     {displayName}
                   </span>
                 </div>

@@ -231,15 +231,28 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
           key={`file:${filename}`}
           onClick={() => !isRenaming && onSelectFile(filename)}
           onDoubleClick={() => beginRename(filename)}
-          style={{ paddingLeft: `${12 + depth * 12}px` }}
-          className={`group/file flex items-center gap-2 pr-2 py-1.5 rounded-lg text-xs font-mono cursor-pointer transition relative ${
+          style={{
+            paddingLeft: `${12 + depth * 12}px`,
+            ...(isActive
+              ? {
+                  background: isDark
+                    ? 'rgba(var(--accent-rgb, 56, 189, 248), 0.16)'
+                    : 'var(--theme-pill-bg, #e0f2fe)',
+                  color: isDark
+                    ? 'var(--accent-primary, #38bdf8)'
+                    : 'var(--theme-pill-text, #075985)',
+                  borderColor: isDark
+                    ? 'rgba(var(--accent-rgb, 56, 189, 248), 0.34)'
+                    : 'var(--theme-pill-border, #bae6fd)',
+                }
+              : {}),
+          }}
+          className={`group/file flex items-center gap-2 pr-2 py-1.5 rounded-lg text-xs font-mono cursor-pointer transition relative border ${
             isActive
-              ? isDark
-                ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30 font-semibold'
-                : 'bg-sky-50 text-sky-800 border border-sky-200 font-semibold'
+              ? 'font-semibold'
               : isDark
-              ? 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent'
-              : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 border border-transparent'
+              ? 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-transparent'
+              : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 border-transparent'
           }`}
           title={filename}
         >

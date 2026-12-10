@@ -1,6 +1,6 @@
 import { WokwiPart, type WokwiPin, wokwiPartHeight, wokwiPartName, wokwiPartPinId, wokwiParts, wokwiPartWidth } from './simulator/WokwiPart';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Cpu, RotateCcw, Zap, Trash2, Edit3, Move, Wifi, Palette, Check, Bot, Plus, ChevronDown, Sparkles, Grid, Layers } from 'lucide-react';
+import { Cpu, RotateCcw, Zap, Trash2, Edit3, Move, Wifi, Palette, Check, Bot, Plus, ChevronDown, Grid, Layers, SlidersHorizontal, X } from 'lucide-react';
 import { RobotArena3D } from './RobotArena3D';
 import {
   type RobotHardwareConfig,
@@ -2650,26 +2650,33 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 ? isLight
                   ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                   : 'bg-[#141824] hover:bg-slate-800 border-slate-700/80 text-slate-100'
-                : isLight
-                ? 'bg-sky-600 hover:bg-sky-700 text-white border-sky-600 shadow-sm'
-                : 'bg-sky-600 hover:bg-sky-500 text-white border-sky-500 shadow-sm'
+                : 'text-white border-transparent shadow-sm'
             }`}
+            style={!isCircuitMenuOpen ? { background: 'var(--accent-gradient, #0284c7)' } : undefined}
             title={isCircuitMenuOpen ? 'Sembunyikan Menu Rangkaian' : 'Tampilkan Menu Rangkaian'}
           >
-            <span>{isCircuitMenuOpen ? '✕ Sembunyikan Menu' : '⚙️ Tampilkan Menu'}</span>
+            {isCircuitMenuOpen ? <X className="w-3.5 h-3.5" /> : <SlidersHorizontal className="w-3.5 h-3.5" />}
+            <span>{isCircuitMenuOpen ? 'Sembunyikan Menu' : 'Tampilkan Menu'}</span>
           </button>
           <button
             type="button"
             onClick={() => setShowRoutingDots(prev => !prev)}
             className={`px-2.5 h-7 rounded-lg border font-bold text-[10px] flex items-center gap-1 shadow-md transition hover:scale-105 cursor-pointer ${
               showRoutingDots
-                ? isLight
-                  ? 'bg-sky-50 border-sky-300 text-sky-700'
-                  : 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                ? ''
                 : isLight
                 ? 'bg-white border-slate-200 text-slate-500'
                 : 'bg-[#141824] border-slate-700/80 text-slate-400'
             }`}
+            style={
+              showRoutingDots
+                ? {
+                    background: isLight ? 'var(--theme-pill-bg, #e0f2fe)' : 'rgba(var(--accent-rgb, 56, 189, 248), 0.16)',
+                    borderColor: isLight ? 'var(--theme-pill-border, #bae6fd)' : 'rgba(var(--accent-rgb, 56, 189, 248), 0.42)',
+                    color: isLight ? 'var(--theme-pill-text, #075985)' : 'var(--accent-primary, #38bdf8)',
+                  }
+                : undefined
+            }
             title="Tampilkan/Sembunyikan Titik-Titik Transparan Jalur Routing Kabel"
           >
             <Grid className="w-3 h-3" />
@@ -3997,7 +4004,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                     strokeWidth="0.9"
                   />
                   <text x="55" y="78.5" fontSize="6.5" fill="#ffffff" textAnchor="middle" fontWeight="bold">
-                    {sensorData.rfidCardPresent ? '✓ KARTU MENEMPEL' : '🏷️ TEMPEL KARTU'}
+                    {sensorData.rfidCardPresent ? 'Kartu Menempel' : 'Tempel Kartu RFID'}
                   </text>
                 </g>
 
@@ -4537,7 +4544,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                       }}
                       className={`flex-1 py-1.5 text-[9px] font-bold rounded-lg transition shadow cursor-pointer ${sensorData.rfidCardPresent ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-cyan-600 hover:bg-cyan-500 text-white'}`}
                     >
-                      {sensorData.rfidCardPresent ? '✕ Lepas Kartu' : '🏷️ Tempel Kartu'}
+                      {sensorData.rfidCardPresent ? 'Lepas Kartu' : 'Tempel Kartu'}
                     </button>
                     <button
                       onClick={() => {
@@ -4954,12 +4961,16 @@ export const Simulator: React.FC<SimulatorProps> = ({
             })()}
           </div>
 
-          <div className={`flex items-start gap-2 p-2.5 rounded-xl border text-[9.5px] leading-relaxed ${
-            isLight
-              ? 'bg-sky-50/70 border-sky-200/80 text-slate-600'
-              : 'bg-sky-950/20 border-sky-900/40 text-slate-400'
-          }`}>
-            <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
+          <div
+            className={`flex items-start gap-2 p-2.5 rounded-xl border text-[10px] leading-relaxed ${
+              isLight ? 'text-slate-600' : 'text-slate-300'
+            }`}
+            style={{
+              background: isLight ? 'var(--theme-pill-bg, rgba(224,242,254,0.6))' : 'rgba(var(--accent-rgb, 56, 189, 248), 0.1)',
+              borderColor: isLight ? 'var(--theme-pill-border, #bae6fd)' : 'rgba(var(--accent-rgb, 56, 189, 248), 0.25)',
+            }}
+          >
+            <Zap className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--accent-primary, #0284c7)' }} />
             <span>
               <b>Auto Wire (PCB Route)</b> menyusun jalur kabel otomatis melewati kanal luar tanpa memotong board/komponen. Klik <b>titik-titik transparan</b> pada kanvas untuk merouting belokan kabel secara rapi.
             </span>

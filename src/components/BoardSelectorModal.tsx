@@ -10,7 +10,7 @@ import {
   Layers,
   Search,
   Settings2,
-  Sparkles,
+  Star,
   Wifi,
   X,
   Zap,
@@ -216,17 +216,22 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
                         : 'Pilih Board Mikrokontroler'}
                     </h2>
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border"
+                      style={
                         mode === 'simulator'
-                          ? isDark
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                            : 'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                          : isDark
-                          ? 'bg-sky-500/20 text-sky-300 border border-sky-400/30'
-                          : 'bg-sky-100 text-sky-700 border border-sky-200'
-                      }`}
+                          ? {
+                              background: isDark ? 'rgba(16, 185, 129, 0.18)' : '#ecfdf5',
+                              color: isDark ? '#6ee7b7' : '#047857',
+                              borderColor: isDark ? 'rgba(52, 211, 153, 0.3)' : '#a7f3d0',
+                            }
+                          : {
+                              background: isDark ? 'rgba(var(--accent-rgb, 56, 189, 248), 0.18)' : 'var(--theme-pill-bg, #e0f2fe)',
+                              color: isDark ? 'var(--accent-primary, #38bdf8)' : 'var(--theme-pill-text, #075985)',
+                              borderColor: isDark ? 'rgba(var(--accent-rgb, 56, 189, 248), 0.32)' : 'var(--theme-pill-border, #bae6fd)',
+                            }
+                      }
                     >
-                      {mode === 'simulator' ? 'Hardware Simulator' : 'IDE & Upload'}
+                      {mode === 'simulator' ? 'Simulator Rangkaian' : 'IDE & Upload'}
                     </span>
                   </div>
                   <p
@@ -235,8 +240,8 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
                     }`}
                   >
                     {isEnglish
-                      ? 'Choose your target hardware board with real visual reference and pin specifications.'
-                      : 'Pilih target perangkat keras yang sesuai dengan proyek Anda lengkap dengan gambar asli & spesifikasi.'}
+                      ? 'Choose the target microcontroller board for your project.'
+                      : 'Pilih board mikrokontroler yang digunakan pada proyek Anda.'}
                   </p>
                 </div>
               </div>
@@ -402,7 +407,7 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
                                 color: '#0f172a',
                               }}
                             >
-                              <Sparkles className="w-3 h-3 text-amber-500" />
+                              <Star className="w-3 h-3 text-amber-500 fill-amber-400" />
                               {isEnglish ? 'Popular' : 'Populer'}
                             </span>
                           ) : null}
@@ -420,9 +425,8 @@ export const BoardSelectorModal: React.FC<BoardSelectorModalProps> = ({
                                 {item.name}
                               </h3>
                               <p
-                                className={`text-[11px] font-semibold mt-0.5 truncate ${
-                                  isDark ? 'text-sky-300/90' : 'text-blue-600'
-                                }`}
+                                className="text-[11px] font-semibold mt-0.5 truncate"
+                                style={{ color: 'var(--accent-primary, #0284c7)' }}
                               >
                                 {item.chip} · {item.vendor}
                               </p>
@@ -638,7 +642,7 @@ export const BoardTriggerButton: React.FC<BoardTriggerButtonProps> = ({
           />
         </span>
       ) : (
-        <Cpu className="w-3.5 h-3.5 text-sky-500 flex-shrink-0" />
+        <Cpu className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--accent-primary, #0284c7)' }} />
       )}
       <span
         className={`font-bold truncate ${
@@ -650,9 +654,8 @@ export const BoardTriggerButton: React.FC<BoardTriggerButtonProps> = ({
         {board}
       </span>
       <ChevronDown
-        className={`w-3.5 h-3.5 flex-shrink-0 opacity-70 ${
-          isDark ? 'text-sky-300' : 'text-blue-600'
-        }`}
+        className="w-3.5 h-3.5 flex-shrink-0 opacity-80"
+        style={{ color: 'var(--accent-primary, #0284c7)' }}
       />
     </button>
   );

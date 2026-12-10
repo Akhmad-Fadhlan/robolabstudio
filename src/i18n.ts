@@ -20,6 +20,11 @@ export const LANGUAGES: LangMeta[] = [
 export interface Translations {
   // ── Sidebar ──────────────────────────────────────────────────────────────
   sidebar: {
+    navHome:             string;
+    navLibrary:          string;
+    navProject:          string;
+    navArena:            string;
+    navTutorial:         string;
     dashboardHome:       string;
     fileExplorer:        string;
     workspace:           string;
@@ -96,12 +101,17 @@ const translations: Record<LangCode, Translations> = {
   // ══════════════════════════════════════════════════════════════════════════
   en: {
     sidebar: {
+      navHome:           'Home',
+      navLibrary:        'Library',
+      navProject:        'Project',
+      navArena:          'Arena',
+      navTutorial:       'Learn',
       dashboardHome:     'Dashboard Home',
       fileExplorer:      'File Explorer',
       workspace:         'Workspace',
       hardwareSimulator: 'Hardware Simulator',
       learningPortal:    'Learning Portal',
-      packageManager:    'Package Manager',
+      packageManager:    'Library & Packages',
       robomakerLevel:    'RoboMaker Level',
       levelMaster:       'Level {level} Master',
     },
@@ -122,7 +132,7 @@ const translations: Record<LangCode, Translations> = {
       pro:            'Pro',
       block:          'Block',
       code:           'Code',
-      boardManager:   'Board Manager',
+      boardManager:   'Board Core Manager',
       libraryManager: 'Library Manager',
       extensions:     'Extensions',
       settings:       'Settings',
@@ -132,8 +142,8 @@ const translations: Record<LangCode, Translations> = {
       changeLanguage: 'Change Language',
     },
     home: {
-      carouselTitle:     'RoboLab Studio Project Suite',
-      carouselSubtitle:  'Choose from 20 interactive project templates. Click a card to load it into the IDE workspace.',
+      carouselTitle:     'RoboLab Project Catalog',
+      carouselSubtitle:  'Pick a starter template to code, simulate circuits, or upload directly to your board.',
       allProjects:       'All Projects',
       searchPlaceholder: 'Search projects...',
       allBoards:         'All Boards',
@@ -147,11 +157,11 @@ const translations: Record<LangCode, Translations> = {
     },
     learning: {
       title:        'RoboLab Learning Lab',
-      subtitle:     'Master Python programming from basic syntax to MicroPython implementation on IoT and robotics devices interactively.',
+      subtitle:     'Learn Python, MicroPython, and Arduino hardware step by step with live code examples.',
       pythonBasic:  'Python Basic',
       microPython:  'MicroPython',
       moduleDetail: 'Module Detail',
-      loadToEditor: 'Load Code to Editor ↗',
+      loadToEditor: 'Load Code to Editor',
       codeExample:  'Code Example:',
       copy:         'Copy',
       copied:       'Copied!',
@@ -163,44 +173,49 @@ const translations: Record<LangCode, Translations> = {
   // ══════════════════════════════════════════════════════════════════════════
   id: {
     sidebar: {
-      dashboardHome:     'Dashboard Home',
-      fileExplorer:      'File Explorer',
-      workspace:         'Workspace',
-      hardwareSimulator: 'Hardware Simulator',
+      navHome:           'Beranda',
+      navLibrary:        'Library',
+      navProject:        'Proyek',
+      navArena:          'Arena',
+      navTutorial:       'Belajar',
+      dashboardHome:     'Beranda & Katalog Proyek',
+      fileExplorer:      'Ruang Kerja & Berkas',
+      workspace:         'Ruang Kerja',
+      hardwareSimulator: 'Simulator Rangkaian & Arena 3D',
       learningPortal:    'Portal Pembelajaran',
-      packageManager:    'Package Manager',
-      robomakerLevel:    'RoboMaker Level',
-      levelMaster:       'Level {level} Master',
+      packageManager:    'Pusat Library & Komponen',
+      robomakerLevel:    'Level RoboMaker',
+      levelMaster:       'Level {level}',
     },
     topBar: {
-      open:           'Open',
-      save:           'Save',
-      verify:         'Verify',
-      upload:         'Upload',
-      installCore:    'Install Core',
-      runPython:      'Run Python',
-      more:           'More',
-      search:         'Search',
+      open:           'Buka',
+      save:           'Simpan',
+      verify:         'Verifikasi',
+      upload:         'Unggah',
+      installCore:    'Pasang Core Board',
+      runPython:      'Jalankan Python',
+      more:           'Lainnya',
+      search:         'Cari',
       boardLabel:     'Board:',
       portLabel:      'Port:',
-      connected:      'Connected',
-      disconnected:   'Disconnected',
-      student:        'Student',
+      connected:      'Terhubung',
+      disconnected:   'Terputus',
+      student:        'Siswa',
       pro:            'Pro',
-      block:          'Block',
-      code:           'Code',
-      boardManager:   'Board Manager',
-      libraryManager: 'Library Manager',
-      extensions:     'Extensions',
+      block:          'Blok',
+      code:           'Kode',
+      boardManager:   'Pengelola Core Board',
+      libraryManager: 'Pengelola Library',
+      extensions:     'Ekstensi',
       settings:       'Pengaturan',
-      documentation:  'Dokumentasi',
-      about:          'Tentang',
+      documentation:  'Panduan & Bantuan',
+      about:          'Tentang Aplikasi',
       feedback:       'Masukan',
       changeLanguage: 'Ganti Bahasa',
     },
     home: {
-      carouselTitle:     'RoboLab Studio Project Suite',
-      carouselSubtitle:  'Pilih dari 20 template proyek interaktif kami. Klik kartu untuk memuat ke ruang kerja IDE.',
+      carouselTitle:     'Katalog Proyek RoboLab',
+      carouselSubtitle:  'Pilih template proyek siap pakai untuk belajar, uji rangkaian di simulator, atau unggah langsung ke board.',
       allProjects:       'Semua Proyek',
       searchPlaceholder: 'Cari proyek...',
       allBoards:         'Semua Board',
@@ -208,20 +223,20 @@ const translations: Record<LangCode, Translations> = {
       noResults:         'Tidak ada proyek yang cocok dengan pencarian Anda.',
     },
     simulator: {
-      title:           'Virtual Hardware Simulator',
-      description:     'Simulasikan sirkuit, mikrokontroler ({board}), dan komponen IoT secara real-time interaktif.',
-      backToWorkspace: '← Kembali ke Workspace',
+      title:           'Simulator Rangkaian Virtual',
+      description:     'Rakit dan uji rangkaian mikrokontroler ({board}) serta komponen IoT secara langsung.',
+      backToWorkspace: '← Kembali ke Editor',
     },
     learning: {
-      title:        'Lab Belajar RoboLab',
-      subtitle:     'Kuasai pemrograman Python dari dasar sintaksis hingga implementasi MicroPython pada perangkat IoT dan robotika secara interaktif.',
+      title:        'Portal Belajar RoboLab',
+      subtitle:     'Pelajari Python, MicroPython, dan elektronika Arduino secara bertahap dengan contoh kode siap uji.',
       pythonBasic:  'Python Dasar',
       microPython:  'MicroPython',
       moduleDetail: 'Detail Modul',
-      loadToEditor: 'Muat Kode ke Editor ↗',
-      codeExample:  'Contoh Kode Program:',
-      copy:         'Copy',
-      copied:       'Copied!',
+      loadToEditor: 'Muat ke Editor',
+      codeExample:  'Contoh Kode:',
+      copy:         'Salin',
+      copied:       'Tersalin!',
     },
   },
 
@@ -230,6 +245,11 @@ const translations: Record<LangCode, Translations> = {
   // ══════════════════════════════════════════════════════════════════════════
   ms: {
     sidebar: {
+      navHome:           'Utama',
+      navLibrary:        'Pustaka',
+      navProject:        'Projek',
+      navArena:          'Arena',
+      navTutorial:       'Belajar',
       dashboardHome:     'Papan Pemuka',
       fileExplorer:      'Penjelajah Fail',
       workspace:         'Ruang Kerja',
@@ -297,6 +317,11 @@ const translations: Record<LangCode, Translations> = {
   // ══════════════════════════════════════════════════════════════════════════
   ar: {
     sidebar: {
+      navHome:           'الرئيسية',
+      navLibrary:        'المكتبة',
+      navProject:        'المشروع',
+      navArena:          'المحاكي',
+      navTutorial:       'تعلم',
       dashboardHome:     'لوحة التحكم',
       fileExplorer:      'مستعرض الملفات',
       workspace:         'مساحة العمل',

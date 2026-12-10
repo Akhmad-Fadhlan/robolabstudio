@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Home, BookOpen, Monitor, FolderOpen, PlayCircle, Settings, HelpCircle } from 'lucide-react';
 import type { LangCode } from '../../i18n';
 import { t } from '../../i18n';
-import { RoboLabMark } from '../icons/RoboLabLogo';
 
 interface SidebarProps {
   currentTab: string;
@@ -19,39 +18,6 @@ interface SidebarProps {
   themeColor?: 'red' | 'sky' | 'cyan' | 'emerald' | 'pink' | 'purple' | 'amber';
 }
 
-/**
- * Lightweight, crisp brand emblem for the Sidebar Header (no continuous WebGL GPU overhead)
- */
-function SidebarThreeEmblem({
-  themeColor: _themeColor = 'sky',
-  isDark = false,
-  activeIndex: _activeIndex = 0,
-}: {
-  themeColor: NonNullable<SidebarProps['themeColor']>;
-  isDark: boolean;
-  activeIndex: number;
-}) {
-  return (
-    <div
-      className="relative w-11 h-11 2xl:w-12 2xl:h-12 rounded-2xl flex items-center justify-center overflow-hidden transition-transform duration-200 hover:scale-105 cursor-pointer"
-      style={{
-        background: isDark
-          ? 'linear-gradient(145deg, #11264f, #071124)'
-          : 'linear-gradient(145deg, #ffffff, #eaf2ff)',
-        border: isDark
-          ? '1px solid rgba(245, 178, 27, 0.32)'
-          : '1px solid rgba(147, 197, 253, 0.75)',
-        boxShadow: isDark
-          ? '0 6px 14px -3px rgba(0, 0, 0, 0.55)'
-          : '0 4px 12px -2px rgba(15, 46, 112, 0.12)',
-      }}
-      title="RoboLab Studio"
-    >
-      <RoboLabMark theme={isDark ? 'dark' : 'light'} className="w-7 h-7 2xl:w-8 2xl:h-8" />
-    </div>
-  );
-}
-
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
   setCurrentTab,
@@ -64,7 +30,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
   onOpenHelp,
   themeMode = 'light',
-  themeColor = 'sky',
+  themeColor: _themeColor = 'sky',
 }) => {
   const isDark = themeMode === 'dark';
   const sb = (key: string) => t(language, 'sidebar', key);
@@ -80,7 +46,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }> = [
     {
       id: 'home',
-      label: 'Home',
+      label: sb('navHome'),
       title: sb('dashboardHome'),
       isActive: currentTab === 'home',
       icon: <Home className="w-[19px] h-[19px]" />,
@@ -88,7 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'packages',
-      label: 'Library',
+      label: sb('navLibrary'),
       title: sb('packageManager'),
       isActive: currentTab === 'packages',
       icon: <BookOpen className="w-[19px] h-[19px]" />,
@@ -96,7 +62,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'ide',
-      label: 'Project',
+      label: sb('navProject'),
       title: sb('fileExplorer'),
       isActive: currentTab === 'ide' && showExplorer,
       icon: <FolderOpen className="w-[19px] h-[19px]" />,
@@ -111,7 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'simulator',
-      label: 'Arena',
+      label: sb('navArena'),
       title: sb('hardwareSimulator'),
       isActive: currentTab === 'simulator',
       icon: <Monitor className="w-[19px] h-[19px]" />,
@@ -119,18 +85,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'learning',
-      label: 'Tutorial',
+      label: sb('navTutorial'),
       title: sb('learningPortal'),
       isActive: currentTab === 'learning',
       icon: <PlayCircle className="w-[19px] h-[19px]" />,
       onClick: () => setCurrentTab('learning'),
     },
   ];
-
-  const activeNavIndex = Math.max(
-    0,
-    navItems.findIndex((item) => item.isActive)
-  );
 
   return (
     <aside
@@ -148,7 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           : '0 14px 34px -10px rgba(var(--accent-rgb), 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
       }}
     >
-      {/* Ambient Theme-Synced 3D Top & Bottom Light Halos */}
+      {/* Ambient Theme-Synced Light Halos */}
       <div
         className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-28 h-28 rounded-full blur-2xl opacity-45 hidden md:block"
         style={{ background: 'var(--accent-primary)' }}
@@ -158,21 +119,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         style={{ background: 'var(--accent-primary)' }}
       />
 
-      {/* ── Top Navigation Links + Live Three.js 3D Emblem ── */}
+      {/* Top Navigation Links */}
       <div className="lab-nav-links relative z-10 flex w-full items-center gap-1 overflow-x-auto md:flex-col md:gap-2 md:overflow-visible">
-        {/* Live Interactive Three.js 3D Core Emblem */}
-        <div
-          onClick={() => setCurrentTab('home')}
-          className="mb-1 hidden md:flex flex-col items-center"
-        >
-          <SidebarThreeEmblem
-            themeColor={themeColor}
-            isDark={isDark}
-            activeIndex={activeNavIndex}
-          />
-        </div>
-
-        {/* Main 5 Navigation Buttons with 3D Tactile Depth & Glowing Active Pill */}
+        {/* Main 5 Navigation Buttons */}
         {navItems.map((item) => {
           const isHovered = hoveredId === item.id;
           const isActive = item.isActive;

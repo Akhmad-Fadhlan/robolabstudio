@@ -829,7 +829,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       const newId = `pdf_${Date.now()}`;
       const newTrack: TrackPreset = {
         id: newId,
-        name: `📄 ${file.name.replace(/\.pdf$/i, '')}`,
+        name: file.name.replace(/\.pdf$/i, ''),
         type: 'custom_pdf',
         customCanvas: offCanvas,
       };
@@ -1157,7 +1157,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 setExecStatus({
                   stepIndex: step.index,
                   stage: 'WAIT_TRIGGER',
-                  message: `🔍 Index #${step.index} [MEMBACA SENSOR: ${step.sensorPattern}] · Menunggu Terdeteksi`,
+                  message: `Index #${step.index} [SENSOR: ${step.sensorPattern}] · Menunggu Terdeteksi`,
                   stoppedByInterrupt: false,
                 });
               }
@@ -1170,7 +1170,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             setExecStatus({
               stepIndex: step.index,
               stage: 'ACTION',
-              message: `▶ Index #${step.index} [AKSI: ${step.action} ${trigVal} ${step.triggerUnit.toUpperCase()}] · Speed L:${step.speedL} R:${step.speedR}`,
+              message: `Index #${step.index} [AKSI: ${step.action} ${trigVal} ${step.triggerUnit.toUpperCase()}] · Speed L:${step.speedL} R:${step.speedR}`,
               stoppedByInterrupt: false,
             });
 
@@ -1202,7 +1202,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             setExecStatus({
               stepIndex: step.index,
               stage: 'BRAKE',
-              message: `🛑 Index #${step.index} [PENGEREMAN: ${brakeMs}ms]`,
+              message: `Index #${step.index} [PENGEREMAN: ${brakeMs}ms]`,
               stoppedByInterrupt: false,
             });
 
@@ -1213,7 +1213,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 setExecStatus({
                   stepIndex: step.index,
                   stage: 'STOPPED (ACTION)',
-                  message: `🛑 Diinterupsi pada Index #${step.index} (Tahap Action)`,
+                  message: `Diinterupsi pada Index #${step.index} (Tahap Action)`,
                   stoppedByInterrupt: true,
                 });
                 onHighlightChange?.({
@@ -1237,7 +1237,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             setExecStatus({
               stepIndex: step.index,
               stage: 'SPEED_A',
-              message: `⚡ Index #${step.index} [SPEED A: ${step.speedA}] · Mengikuti Garis · Timer ${step.timerValue} ${step.timerUnit.toUpperCase()}`,
+              message: `Index #${step.index} [SPEED A: ${step.speedA}] · Mengikuti Garis · Timer ${step.timerValue} ${step.timerUnit.toUpperCase()}`,
               stoppedByInterrupt: false,
             });
 
@@ -1255,7 +1255,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 setExecStatus({
                   stepIndex: step.index,
                   stage: 'STOPPED (SPEED A)',
-                  message: `🛑 Diinterupsi pada Index #${step.index} (Tahap Speed A)`,
+                  message: `Diinterupsi pada Index #${step.index} (Tahap Speed A)`,
                   stoppedByInterrupt: true,
                 });
                 onHighlightChange?.({
