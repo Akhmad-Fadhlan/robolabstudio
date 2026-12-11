@@ -1,20 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Blocks, BookOpen, FolderOpen, LoaderCircle, Pause, Play, Terminal, Zap } from 'lucide-react';
+import { LoaderCircle, Power } from 'lucide-react';
 import { RoboLabMark } from './icons/RoboLabLogo';
-import circuitImage from '../assets/showcase-circuit.png';
-import blocksImage from '../assets/showcase-blocks.png';
-import projectsImage from '../assets/showcase-projects.webp';
-import learningImage from '../assets/showcase-learning.webp';
-import workspaceImage from '../assets/showcase-workspace.webp';
 import './LoginPage.css';
-
-const previews = [
-  { image: learningImage, label: 'Belajar', title: 'Materi interaktif', description: 'Pelajari Python dan MicroPython dengan contoh yang bisa langsung dicoba.', alt: 'Portal pembelajaran Python dan MicroPython', icon: BookOpen },
-  { image: projectsImage, label: 'Proyek', title: 'Katalog proyek', description: 'Buka proyek siap pakai, dari kontrol LED hingga pemindai rintangan.', alt: 'Katalog proyek di RoboLab Studio', icon: FolderOpen },
-  { image: blocksImage, label: 'Blockly', title: 'Editor blok dan kode', description: 'Susun blok dan lihat kode yang dihasilkan di panel editor.', alt: 'Editor Blockly dan panel kode di RoboLab Studio', icon: Blocks },
-  { image: circuitImage, label: 'Simulator', title: 'Simulasi rangkaian', description: 'Rakit dan uji rangkaian ESP32 secara virtual sebelum mencoba perangkat fisik.', alt: 'Simulator rangkaian dan board ESP32 di RoboLab Studio', icon: Zap },
-  { image: workspaceImage, label: 'Workspace', title: 'Workspace proyek', description: 'Buat berkas atau lanjutkan proyek dari editor.', alt: 'Workspace untuk membuat atau membuka proyek', icon: Terminal },
-] as const;
 
 interface LoginPageProps {
   onSignIn: () => Promise<void>;
@@ -51,112 +38,51 @@ const GoogleIcon: React.FC<{ size?: number }> = ({ size = 24 }) => (
 );
 
 export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
-  const scene = useRef<HTMLDivElement>(null);
-  const showcase = useRef<ReturnType<typeof import('./loginShowcaseScene').mountLoginShowcase> | null>(null);
-  const [selected, setSelected] = useState(0);
-  const motionPaused = useRef(false);
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const current = previews[selected];
-  useEffect(() => {
-    motionPaused.current = paused;
-    showcase.current?.setPaused(paused);
-  }, [paused]);
-  const selectedImage = useRef(current.image);
+  const host = useRef<HTMLDivElement>(null);
+  const model = useRef<ReturnType<typeof import('./loginShowcaseScene').mountLoginShowcase> | null>(null);
+  const [lit, setLit] = useState(false);
   const [ready, setReady] = useState(false);
-
+  const latest = useRef(false);
   useEffect(() => {
-    if (paused) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden && !document.querySelector('.rl-login__tabs:focus-within')) {
-        setSelected(index => (index + 1) % previews.length);
-      }
-    }, 7200);
-    return () => window.clearInterval(timer);
-  }, [paused, selected]);
-
+    latest.current = lit;
+    model.current?.setLed(lit);
+  }, [lit]);
   useEffect(() => {
-    selectedImage.current = current.image;
-    void showcase.current?.show(current.image);
-  }, [current.image]);
-
-  useEffect(() => {
-    const host = scene.current;
-    if (!host) return;
     let active = true;
-
     void import('./loginShowcaseScene').then(({ mountLoginShowcase }) => {
-      if (!active) return;
-      showcase.current = mountLoginShowcase(host, setReady);
-      showcase.current.setPaused(motionPaused.current);
-      void showcase.current.show(selectedImage.current);
-    }).catch(() => {
-      if (active) setReady(false);
-    });
-
-    return () => {
-      active = false;
-      showcase.current?.dispose();
-      showcase.current = null;
-    };
+      if (!active || !host.current) return;
+      model.current = mountLoginShowcase(host.current, setReady);
+      model.current.setLed(latest.current);
+    }).catch(() => { if (active) setReady(false); });
+    return () => { active = false; model.current?.dispose(); model.current = null; };
   }, []);
-
   return (
     <main className="rl-login">
       <div className="rl-login__layout">
-        <section className="rl-login__auth" aria-labelledby="rl-login-title">
-          <header className="rl-login__brand">
-            <RoboLabMark badge theme="light" className="rl-login__brand-mark" />
-            <div>
-              <strong>RoboLab <span className="rl-login__brand-studio">Studio</span></strong>
-              <span className="rl-login__brand-sub">PyMasterclass Indonesia</span>
-            </div>
-          </header>
-
-          <div className="rl-login__content">
-            <h1 id="rl-login-title">Ruang kerja<br />{' '}untuk <em>robotika.</em></h1>
-            <p>Tulis kode, susun blok, dan uji rangkaian di satu tempat.</p>
-            <button id="btn-google-signin" className="rl-login__signin" type="button"
-              disabled={loading} aria-busy={!!loading} onClick={() => void onSignIn()}>
-              {loading ? <LoaderCircle className="rl-login__spinner" size={21} aria-hidden="true" /> : <GoogleIcon size={21} />}
-              <span>{loading ? 'Menghubungkan ke Google…' : 'Lanjutkan dengan Google'}</span>
-              {!loading && <ArrowRight size={18} aria-hidden="true" />}
-            </button>
-            {error && <p className="rl-login__error" role="alert">{error}</p>}
-            <p className="rl-login__account">Masuk dengan akun belajar.id atau Google pribadi.</p>
+        <header className="rl-login__brand">
+          <RoboLabMark badge theme="light" className="rl-login__mark" />
+          <strong>RoboLab <span>Studio</span></strong>
+        </header>
+        <section className="rl-login__demo" aria-label="Coba LED pada papan ESP32">
+          <div className="rl-login__stage" role="img" aria-label={`Robot memegang ESP32. LED ${lit ? 'menyala' : 'padam'}.`}>
+            {!ready && <img src={`${import.meta.env.BASE_URL}login/robot-${lit ? 'on' : 'off'}.webp`} alt="" />}
+            <div className="rl-login__scene" ref={host} />
           </div>
+          <button className="rl-login__power" type="button" aria-label="Nyalakan LED" aria-pressed={lit}
+            onClick={() => setLit(value => !value)}><Power size={17} />{lit ? 'Matikan LED' : 'Coba nyalakan'}</button>
         </section>
-
-        <section className="rl-login__lab" aria-labelledby="rl-login-preview-title">
-          <div className="rl-login__showcase">
-            <div className="rl-login__chapter">
-              <h2 id="rl-login-preview-title">{current.title}</h2>
-              <p>{current.description}</p>
-            </div>
-            <div className="rl-login__stage">
-              <img className={ready ? 'rl-login__preview-image is-textured' : 'rl-login__preview-image'}
-                src={current.image} alt={current.alt} width="1024" height="489" />
-              <div className="rl-login__scene" ref={scene} aria-hidden="true" data-ready={ready} />
-            </div>
-            <div className="rl-login__controls">
-              <nav className="rl-login__tabs" aria-label="Pratinjau fitur">
-                {previews.map((item, i) => {
-                  const Icon = item.icon;
-                  return <button key={item.label} type="button" aria-pressed={i === selected}
-                    onClick={() => { setPaused(true); setSelected(i); }}>
-                    <Icon size={15} aria-hidden="true" /><span>{item.label}</span>
-                  </button>;
-                })}
-              </nav>
-              <button type="button" className="rl-login__motion" aria-label={paused ? 'Putar pratinjau otomatis' : 'Jeda pratinjau otomatis'}
-                onClick={() => setPaused(value => !value)}>
-                {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-              </button>
-            </div>
-          </div>
+        <section className="rl-login__card" aria-labelledby="rl-login-title">
+          <h1 id="rl-login-title">Selamat datang!</h1>
+          <p>Masuk untuk mulai berkarya.</p>
+          <button id="btn-google-signin" className="rl-login__signin" type="button"
+            disabled={loading} aria-busy={!!loading} onClick={() => void onSignIn()}>
+            {loading ? <LoaderCircle className="rl-login__spinner" size={22} /> : <GoogleIcon size={22} />}
+            {loading ? 'Menghubungkan ke Google…' : 'Masuk dengan Google'}
+          </button>
+          {error && <p className="rl-login__error" role="alert">{error}</p>}
         </section>
       </div>
     </main>
   );
 }
-
 export default LoginPage;

@@ -1,270 +1,120 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-export function mountLoginShowcase(host: HTMLElement, onReadyChange: (ready: boolean) => void) {
+export function mountLoginShowcase(host: HTMLElement, onReady: (value: boolean) => void) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(36, 1, 0.1, 60);
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.17;
-  scene.add(new T.HemisphereLight(0xe1efff, 0x263753, 2.5));
-  const key = new T.DirectionalLight(0xffffff, 2.6);
-  key.position.set(-4, 7, 6);
-  const rim = new T.DirectionalLight(0x74aeff, 3.0);
-  rim.position.set(5, 4, -5);
-  scene.add(key, rim);
-
-  const rig = new T.Group();
-  scene.add(rig);
-  const chassis = new T.MeshStandardMaterial({ color: 0xc9dcef, metalness: .32, roughness: .29 });
-  const graphite = new T.MeshStandardMaterial({ color: 0x142339, metalness: .36, roughness: .35 });
-  const cobalt = new T.MeshStandardMaterial({ color: 0x276ac3, metalness: .23, roughness: .31 });
-  const optic = new T.MeshStandardMaterial({ color: 0x71dbff, emissive: 0x4fbcff, emissiveIntensity: .95 });
-  const indicator = new T.MeshStandardMaterial({ color: 0xfcbd65, emissive: 0xe09124, emissiveIntensity: .55 });
-
-  function shell(parent: T.Group, width: number, height: number, depth: number, radius: number, material: T.Material) {
-    const part = new T.Mesh(new RoundedBoxGeometry(width, height, depth, 3, radius), material);
-    parent.add(part);
-    return part;
-  }
-
-  const console = new T.Group();
-  console.position.set(-1.05, 1.6, .38);
-  console.rotation.y = .19;
-  console.rotation.x = -.055;
-  rig.add(console);
-  shell(console, 5.90, 2.99, .25, .14, chassis);
-  shell(console, 5.75, 2.83, .14, .08, graphite).position.z = .13;
-  const screen = new T.Mesh(
-    new T.PlaneGeometry(5.59, 5.59 * 489 / 1024),
-    new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
-  );
-  screen.position.z = .21;
-  console.add(screen);
-
+  const camera = new T.OrthographicCamera(-2, 2, 2, -2, .1, 32);
+  camera.position.set(.75, 1.35, 8);
+  camera.lookAt(0, .37, 0);
+  scene.add(new T.HemisphereLight(0xfffbef, 0x8aa9c3, 2));
+  const key = new T.DirectionalLight(0xfffcf5, 2.4);
+  key.position.set(-3, 5, 5);
+  scene.add(key);
+  const material = (color: number) => new T.MeshStandardMaterial({ color, roughness: .35 });
+  const ivory = material(0xfff6e6), blue = material(0x278ed2), glass = material(0x101e32);
+  const cyan = new T.MeshBasicMaterial({ color: 0x65efff });
+  const pcb = material(0x122e43), metal = material(0xaab8bf), gold = material(0xe6b451);
+  const resin = material(0x9c6440);
   const robot = new T.Group();
-  robot.position.set(2.85, 1.0, -.02);
-  rig.add(robot);
-  shell(robot, 1.66, 1.29, 1.08, .26, graphite).position.y = -.25;
-  shell(robot, 1.38, 1.18, 1.13, .29, chassis).position.y = -.13;
-  shell(robot, .68, .32, .14, .08, graphite).position.set(0, -.11, .56);
-  shell(robot, .41, .056, .12, .025, optic).position.set(0, -.11, .65);
-  for (const side of [-1, 1]) {
-    shell(robot, .31, .72, .49, .13, cobalt).position.set(side * .85, -.16, .03);
-    shell(robot, .53, .29, .77, .12, graphite).position.set(side * .42, -.86, .11);
+  scene.add(robot);
+  function box(parent: T.Group, mat: T.Material, x:number,y:number,z:number,w:number,h:number,d:number,r:number) {
+    const mesh = new T.Mesh(new RoundedBoxGeometry(w,h,d,4,r), mat);
+    mesh.position.set(x,y,z);
+    parent.add(mesh);
+    return mesh;
   }
-
+  function oval(parent:T.Group, mat:T.Material,x:number,y:number,z:number,w:number,h:number,d:number) {
+    const mesh = new T.Mesh(new T.SphereGeometry(1,32,24),mat);
+    mesh.position.set(x,y,z); mesh.scale.set(w,h,d); parent.add(mesh);
+    return mesh;
+  }
+  function arc(parent:T.Group, points:T.Vector3[], radius:number, mat:T.Material) {
+    parent.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),20,radius,10,false),mat));
+  }
   const head = new T.Group();
-  head.position.set(0, 1.23, .11);
-  robot.add(head);
-  shell(head, 2.00, 1.20, .99, .30, chassis);
-  shell(head, 1.69, .79, .24, .21, graphite).position.set(0, -.02, .44);
-  for (const side of [-1, 1]) {
-    shell(head, .22, .59, .50, .10, cobalt).position.set(side * .97, -.03, -.01);
-    shell(head, .28, .18, .09, .064, optic).position.set(side * .37, .06, .57);
+  head.position.set(.16,1.08,0); head.rotation.z = -.055; robot.add(head);
+  box(head,ivory,0,0,0,1.94,1.45,1.18,.46);
+  box(head,glass,0,0,.48,1.64,1.13,.45,.32);
+  for (const side of [-1,1]) {
+    oval(head,blue,side*.94,-.01,0,.135,.29,.29);
+    const x = side*.42;
+    arc(head,[new T.Vector3(x-.16,.04,.719),new T.Vector3(x,.19,.723),new T.Vector3(x+.16,.04,.719)],.045,cyan);
   }
-  shell(head, .40, .045, .08, .02, optic).position.set(0, -.19, .57);
-  shell(head, .083, .29, .08, .03, graphite).position.set(.56, .66, -.03);
-  shell(head, .20, .12, .18, .065, indicator).position.set(.56, .83, -.03);
+  arc(head,[new T.Vector3(-.18,-.16,.716),new T.Vector3(0,-.25,.72),new T.Vector3(.18,-.16,.716)],.038,cyan);
+  box(head,blue,.46,.77,0,.07,.32,.07,.03);
+  oval(head,blue,.46,.96,0,.13,.13,.13);
+  oval(robot,ivory,.12,-.27,0,.78,.82,.52);
+  box(robot,blue,.12,-.02,.5,.35,.16,.07,.06);
+  const arm = new T.Group();
+  arm.position.set(-.53,-.24,0); robot.add(arm);
+  oval(arm,blue,-.19,.09,0,.23,.20,.22);
+  oval(arm,ivory,-.39,.28,0,.22,.34,.23).rotation.z=.7;
+  oval(arm,blue,-.61,.47,.03,.18,.16,.18);
+  oval(arm,ivory,-.69,.66,.06,.23,.23,.13);
+  for (let i=0;i<4;i++) oval(arm,ivory,-.88+i*.105,.85+.07*Math.sin(i),.06,.061,.16,.07).rotation.z=.25-i*.1;
+  oval(robot,blue,.86,-.22,.07,.23,.25,.24);
+  oval(robot,ivory,.94,-.47,.26,.23,.30,.26);
+  box(robot,ivory,0,-1.18,.26,2.85,.21,1.12,.10);
+  const board = new T.Group();
+  board.position.set(.2,-.72,.58); board.rotation.z=-.055; robot.add(board);
+  box(board,pcb,0,0,0,1.53,.64,.10,.06);
+  box(board,metal,.22,.01,.066,.52,.40,.06,.025);
+  box(board,metal,-.76,0,.04,.18,.26,.16,.03);
+  for (let i=0;i<13;i++) for (const y of [-.25,.25]) {
+    const x=-.66+i*.11;
+    oval(board,gold,x,y,.055,.037,.037,.012);
+    oval(board,glass,x,y,.065,.018,.018,.008);
+  }
+  for (let i=0;i<5;i++) box(board,metal,-.55+i*.055,.10,.07,.032,.07,.03,.007);
+  const label = document.createElement('canvas'); label.width=256; label.height=100;
+  const ctx=label.getContext('2d')!;
+  ctx.fillStyle='#152939'; ctx.font='bold 48px sans-serif'; ctx.textAlign='center'; ctx.fillText('ESP32',128,70);
+  const texture=new T.CanvasTexture(label);
+  const badge=new T.Mesh(new T.PlaneGeometry(.45,.18),new T.MeshBasicMaterial({map:texture,transparent:true}));
+  badge.position.set(.22,.015,.1); board.add(badge);
+  oval(robot,ivory,.99,-.63,.61,.17,.22,.16);
+  for(const x of [-1.05,-.95]) box(robot,metal,x,-.91,.60,.025,.35,.025,.008);
+  oval(robot,resin,-1,-.68,.60,.135,.18,.135);
+  box(robot,resin,-1,-.79,.60,.29,.06,.26,.028);
 
-  const base = new T.Mesh(new T.CylinderGeometry(1.24, 1.32, .11, 48), graphite);
-  base.position.set(3.25, -.05, .05);
-  rig.add(base);
-  const ring = new T.Mesh(new T.TorusGeometry(1.16, .016, 6, 72), optic);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(3.25, .01, .05);
-  rig.add(ring);
-
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const loader = new T.TextureLoader();
-  const textures = new Map<string, T.Texture>();
-  let request = 0;
-  let disposed = false;
-  let visible = true;
-  let lost = false;
-  let ready = false;
-  let paused = false;
-  let pointerX = 0;
-  let pointerY = 0;
-  let enteredAt = -Infinity;
-  let consoleRestingY = 1.48;
-  let isStackedLayout = false;
-
-  const render = (now: number) => {
-    if (disposed || lost) return;
-    const animated = !motion.matches && !paused;
-    const elapsed = Math.max(0, now - enteredAt);
-    const entrance = animated ? (1 - Math.min(1, elapsed / 520)) ** 3 : 0;
-    rig.rotation.set(animated ? pointerY * .028 : 0, animated ? pointerX * .08 : 0, 0);
-    console.position.y = consoleRestingY + (animated ? .045 * Math.sin(now / 1800) : 0) - entrance * .16;
-    const baseHeadY = isStackedLayout ? 0 : -.20;
-    head.rotation.y = animated ? baseHeadY + pointerX * .22 + .12 * Math.sin(now / 2100) : baseHeadY;
-    head.rotation.z = animated ? .03 * Math.sin(now / 1300) : 0;
-    renderer.render(scene, camera);
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  let lost=false, frame=0;
+  const start=performance.now();
+  const draw=() => { if(!lost) renderer.render(scene,camera); };
+  const animate=(now:number) => {
+    const t=Math.min(1,(now-start)/1700);
+    arm.rotation.z=motion.matches ? 0 : Math.sin(t*Math.PI*4)*Math.sin(t*Math.PI)*.24;
+    draw();
+    if(t<1 && !motion.matches && !lost) frame=requestAnimationFrame(animate);
   };
-  const resize = () => {
-    const { clientWidth: width, clientHeight: height } = host;
-    if (!width || !height || lost) return;
-    camera.aspect = width / height;
-    const stacked = camera.aspect < 1.22 || width < 480;
-    isStackedLayout = stacked;
-
-    const tanHalfFov = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-
-    if (stacked) {
-      // Portrait / mobile stage: place the monitor cleanly above the robot with clear breathing space.
-      consoleRestingY = 2.75;
-      console.scale.setScalar(1);
-      console.position.set(0, consoleRestingY, 0);
-      console.rotation.set(-.03, 0, 0);
-
-      const rScale = .76;
-      robot.scale.setScalar(rScale);
-      robot.position.set(0, -.58, 0);
-      robot.rotation.set(0, 0, 0);
-
-      base.scale.setScalar(rScale);
-      ring.scale.setScalar(rScale);
-      base.position.set(0, robot.position.y - 1.08 * rScale, 0);
-      ring.position.set(0, base.position.y + .055, 0);
-
-      const centerY = 1.42;
-      const distH = (6.3 / 2) / tanHalfFov;
-      const distW = (6.6 / 2) / (tanHalfFov * camera.aspect);
-      const distance = Math.max(distH, distW);
-      camera.position.set(0, centerY + .18 + distance * .05, distance);
-      camera.lookAt(0, centerY, 0);
-    } else {
-      // Landscape / desktop stage: keep monitor and robot cleanly side-by-side with zero overlap.
-      consoleRestingY = 1.48;
-      console.scale.setScalar(1);
-      console.position.set(-1.35, consoleRestingY, .12);
-      console.rotation.set(-.045, .12, 0);
-
-      const rScale = .95;
-      robot.scale.setScalar(rScale);
-      robot.position.set(3.25, .98, .05);
-      robot.rotation.set(0, -.16, 0);
-
-      base.scale.setScalar(rScale);
-      ring.scale.setScalar(rScale);
-      base.position.set(robot.position.x, robot.position.y - 1.08 * rScale, robot.position.z);
-      ring.position.set(robot.position.x, base.position.y + .06, robot.position.z);
-
-      const centerX = .12;
-      const centerY = 1.50;
-      const distH = (4.15 / 2) / tanHalfFov;
-      const distW = (9.65 / 2) / (tanHalfFov * camera.aspect);
-      const distance = Math.max(distH, distW);
-      camera.position.set(centerX, centerY + .22 + distance * .06, distance);
-      camera.lookAt(centerX, centerY, 0);
-    }
-
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
-    render(performance.now());
+  const resize=() => {
+    const w=host.clientWidth, h=host.clientHeight;
+    if(!w || !h || lost) return;
+    const half=Math.max(1.89,1.76*h/w);
+    camera.top=half; camera.bottom=-half; camera.right=half*w/h; camera.left=-camera.right;
+    camera.updateProjectionMatrix(); renderer.setSize(w,h,false); draw();
   };
-  const sync = () => {
-    renderer.setAnimationLoop(ready && !lost && visible && !document.hidden && !motion.matches && !paused ? render : null);
-  };
-  const pointer = (event: PointerEvent) => {
-    const rect = host.getBoundingClientRect();
-    pointerX = (event.clientX - rect.left) / rect.width * 2 - 1;
-    pointerY = (event.clientY - rect.top) / rect.height * 2 - 1;
-  };
-  const resetPointer = () => { pointerX = pointerY = 0; };
-  const resizeObserver = new ResizeObserver(resize);
-  const visibilityObserver = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    sync();
-  });
-  const contextLost = (event: Event) => {
-    event.preventDefault();
-    lost = true;
-    sync();
-    onReadyChange(false);
-  };
-  const contextRestored = () => {
-    lost = false;
-    resize();
-    sync();
-    onReadyChange(ready);
-  };
-  const changeMotion = () => { render(performance.now()); sync(); };
-  renderer.domElement.addEventListener('webglcontextlost', contextLost);
-  renderer.domElement.addEventListener('webglcontextrestored', contextRestored);
-  host.append(renderer.domElement);
-  host.addEventListener('pointermove', pointer);
-  host.addEventListener('pointerleave', resetPointer);
-  resizeObserver.observe(host);
-  visibilityObserver.observe(host);
-  motion.addEventListener('change', changeMotion);
-  document.addEventListener('visibilitychange', sync);
-  resize();
-
+  const lose=(e:Event)=>{e.preventDefault();lost=true;cancelAnimationFrame(frame);onReady(false);};
+  const restore=()=>{lost=false;resize();onReady(true);};
+  const canvas=renderer.domElement;
+  canvas.addEventListener('webglcontextlost',lose); canvas.addEventListener('webglcontextrestored',restore);
+  host.append(canvas);
+  const observer=new ResizeObserver(resize); observer.observe(host);
+  resize(); frame=requestAnimationFrame(animate); onReady(true);
   return {
-    async show(url: string) {
-      const id = ++request;
-      if (!ready) onReadyChange(false);
-      try {
-        let texture = textures.get(url);
-        if (!texture) {
-          texture = await loader.loadAsync(url);
-          if (disposed || request !== id) {
-            texture.dispose();
-            return;
-          }
-          texture.colorSpace = T.SRGBColorSpace;
-          texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-          textures.set(url, texture);
-        }
-        const image = texture.image;
-        if (!(image instanceof HTMLImageElement) || image.height === 0) return;
-        const aspect = image.width / image.height;
-        const width = Math.min(5.59, 2.67 * aspect);
-        screen.scale.set(width / 5.59, (width / aspect) / (5.59 * 489 / 1024), 1);
-        screen.material.map = texture;
-        screen.material.needsUpdate = true;
-        ready = true;
-        enteredAt = performance.now();
-        render(enteredAt);
-        sync();
-        onReadyChange(!lost);
-      } catch {
-        if (!disposed && id === request) {
-          ready = false;
-          sync();
-          onReadyChange(false);
-        }
-      }
-    },
-    setPaused(next: boolean) {
-      paused = next;
-      render(performance.now());
-      sync();
+    setLed(on:boolean) {
+      resin.color.setHex(on?0xffc32e:0x9c6440); resin.emissive.setHex(on?0xffaf14:0);
+      resin.emissiveIntensity=on?1.2:0; head.rotation.z=on ? .065 : -.055;
+      draw();
     },
     dispose() {
-      disposed = true;
-      resizeObserver.disconnect();
-      visibilityObserver.disconnect();
-      motion.removeEventListener('change', changeMotion);
-      document.removeEventListener('visibilitychange', sync);
-      host.removeEventListener('pointermove', pointer);
-      host.removeEventListener('pointerleave', resetPointer);
-      renderer.domElement.removeEventListener('webglcontextlost', contextLost);
-      renderer.domElement.removeEventListener('webglcontextrestored', contextRestored);
-      renderer.setAnimationLoop(null);
-      scene.traverse(object => {
-        if (object instanceof T.Mesh) {
-          object.geometry.dispose();
-        }
-      });
-      for (const material of [chassis, graphite, cobalt, optic, indicator, screen.material]) material.dispose();
-      for (const texture of textures.values()) texture.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-      renderer.domElement.remove();
+      cancelAnimationFrame(frame); observer.disconnect();
+      canvas.removeEventListener('webglcontextlost',lose); canvas.removeEventListener('webglcontextrestored',restore);
+      const materials=new Set<T.Material>();
+      scene.traverse(obj=>{if(obj instanceof T.Mesh){obj.geometry.dispose();materials.add(obj.material);}});
+      materials.forEach(mat=>mat.dispose()); texture.dispose(); renderer.dispose(); canvas.remove();
     },
   };
 }
