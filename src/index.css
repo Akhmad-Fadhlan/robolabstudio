@@ -6,6 +6,21 @@
 /* ============================================================
    CSS CUSTOM PROPERTIES — Glass & 3D Design System
    ============================================================ */
+/* Simulator utilities resolve the selected accent at the point of use. */
+@theme inline {
+  --color-sim-50: color-mix(in srgb, var(--accent-primary) 7%, white);
+  --color-sim-100: color-mix(in srgb, var(--accent-primary) 13%, white);
+  --color-sim-200: color-mix(in srgb, var(--accent-primary) 30%, white);
+  --color-sim-300: color-mix(in srgb, var(--accent-primary) 48%, white);
+  --color-sim-400: color-mix(in srgb, var(--accent-primary) 62%, white);
+  --color-sim-500: color-mix(in srgb, var(--accent-primary) 80%, black);
+  --color-sim-600: color-mix(in srgb, var(--accent-primary) 72%, black);
+  --color-sim-700: color-mix(in srgb, var(--accent-primary) 60%, black);
+  --color-sim-850: color-mix(in srgb, var(--accent-primary) 50%, black);
+  --color-sim-900: color-mix(in srgb, var(--accent-primary) 40%, black);
+  --color-sim-950: color-mix(in srgb, var(--accent-primary) 26%, black);
+}
+
 @layer base {
   :root {
     /* Standard RoboLab Palette */
@@ -2556,3 +2571,17 @@ nav[aria-label="Jalur belajar"] button:focus-visible {
 .rl-block-more button {width:100%;justify-content:flex-start;margin:2px 0;}
 .blocklyToolbox .codekit-toolbox-header {display:grid;gap:6px;padding:8px;position:sticky;top:0;z-index:2;background:var(--lab-surface)!important;color:var(--lab-ink);}
 .codekit-toolbox-header button {font:inherit;text-align:left;border:1px solid var(--lab-stroke);border-radius:8px;padding:5px 8px;cursor:pointer;}
+
+.sim-workbench {
+  --lab-selected: color-mix(in srgb, var(--accent-primary) 20%, var(--lab-surface));
+  accent-color: var(--accent-primary);
+  --lab-stroke: color-mix(in srgb, var(--accent-primary) 30%, var(--lab-surface));
+}
+.sim-workbench :is(button,select,input):focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+.sim-workbench button.lab-control:hover:not(:disabled) {
+  border-color: var(--accent-primary);
+  background: var(--lab-selected);
+}

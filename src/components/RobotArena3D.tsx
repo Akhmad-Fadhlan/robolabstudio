@@ -1680,8 +1680,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             className={`${barBtn} ${
               showTrail
                 ? isLight
-                  ? '!bg-sky-50 !border-sky-300 !text-sky-700'
-                  : '!bg-sky-500/15 !border-sky-500/40 !text-sky-300'
+                  ? '!bg-sim-50 !border-sim-300 !text-sim-700'
+                  : '!bg-sim-500/15 !border-sim-500/40 !text-sim-300'
                 : ''
             }`}
             title="Tampilkan atau sembunyikan jejak lintasan robot"
@@ -1799,7 +1799,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                           handleSelectTrack(sample.id);
                           setShowPdfModal(false);
                         }}
-                        className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer text-left truncate"
+                        className="text-xs font-semibold text-sim-600 dark:text-sim-400 hover:underline cursor-pointer text-left truncate"
                       >
                         {sample.label}
                       </button>
@@ -1925,8 +1925,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                   className={`px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold cursor-pointer transition ${
                     chaseFollowHeading
                       ? isLight
-                        ? 'bg-sky-100 text-sky-700'
-                        : 'bg-sky-500/20 text-sky-300'
+                        ? 'bg-sim-100 text-sim-700'
+                        : 'bg-sim-500/20 text-sim-300'
                       : isLight
                       ? 'hover:bg-slate-100 text-slate-600'
                       : 'hover:bg-slate-800 text-slate-400'
@@ -1966,7 +1966,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 <button
                   type="button"
                   onClick={() => setPlacementTool('none')}
-                  className="px-2.5 py-0.5 rounded-full bg-sky-500 text-slate-950 font-bold text-[11px] cursor-pointer"
+                  className="px-2.5 py-0.5 rounded-full bg-sim-500 text-white font-bold text-[11px] cursor-pointer"
                 >
                   Selesai
                 </button>
@@ -2081,7 +2081,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                   className={`inline-flex items-center gap-1.5 h-8 px-4 rounded-lg text-xs font-semibold text-white transition cursor-pointer disabled:opacity-45 ${
                     isRunning
                       ? 'bg-rose-600 hover:bg-rose-500'
-                      : 'bg-sky-600 hover:bg-sky-500'
+                      : 'bg-sim-600 hover:bg-sim-500'
                   }`}
                 >
                   {isRunning ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
@@ -2121,8 +2121,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 className={`${barBtn} ${
                   resetStartOnStop
                     ? isLight
-                      ? '!bg-sky-50 !border-sky-300 !text-sky-700'
-                      : '!bg-sky-500/15 !border-sky-500/40 !text-sky-300'
+                      ? '!bg-sim-50 !border-sim-300 !text-sim-700'
+                      : '!bg-sim-500/15 !border-sim-500/40 !text-sim-300'
                     : ''
                 }`}
                 title="Jika ON, robot otomatis kembali ke posisi Start/CP saat berhenti"

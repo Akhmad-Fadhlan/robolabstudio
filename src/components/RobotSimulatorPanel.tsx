@@ -168,8 +168,8 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
 
   const inputCls = `w-full h-8 rounded-lg border px-2 text-xs font-medium outline-none transition ${
     isLight
-      ? 'bg-white border-slate-200 text-slate-800 focus:border-sky-500'
-      : 'bg-[#090d16] border-slate-800 text-slate-100 focus:border-sky-500'
+      ? 'bg-white border-slate-200 text-slate-800 focus:border-sim-500'
+      : 'bg-[#090d16] border-slate-800 text-slate-100 focus:border-sim-500'
   }`;
 
   const cardCls = `rounded-xl border p-3 ${
@@ -290,7 +290,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   <BatteryCharging className="w-3.5 h-3.5" />
                   <span>100%</span>
                 </div>
-                <span className="text-sky-400 font-bold tracking-wide">
+                <span className="text-sim-400 font-bold tracking-wide">
                   {isRunning ? (isPaused ? 'PAUSED' : 'RUNNING PLAN') : oledMenuPage.toUpperCase()}
                 </span>
                 <span className="text-slate-400">
@@ -305,7 +305,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                     <div className="grid grid-cols-2 gap-1.5 text-[10px]">
                       <div className="rounded-md bg-slate-900/90 border border-slate-800 px-2 py-1.5">
                         <span className="text-slate-500 block text-[9px]">MEMORY / PLAN</span>
-                        <span className="text-sky-300 font-bold text-xs">
+                        <span className="text-sim-300 font-bold text-xs">
                           M{String(currentPlan?.planId ?? 1).padStart(2, '0')} · P
                           {String(activeStepObj?.index ?? 0).padStart(3, '0')}
                         </span>
@@ -330,7 +330,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                         </span>
                         <span className="text-emerald-400 font-bold">{simElapsedSec.toFixed(2)}s</span>
                       </div>
-                      <div className="text-[10px] text-sky-300 truncate">{execStatus.message}</div>
+                      <div className="text-[10px] text-sim-300 truncate">{execStatus.message}</div>
                     </div>
 
                     {/* Real-Time Optical Sensor Array Bar (Black/White segments) */}
@@ -347,7 +347,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                             key={idx}
                             title={`S${idx + 1}: ${active ? 'Garis (0)' : 'Luar (X)'} · ADC ${sensorAnalog[idx] ?? 0}`}
                             className={`flex-1 h-full rounded-[2px] transition-colors ${
-                              active ? 'bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.65)]' : 'bg-slate-800'
+                              active ? 'bg-sim-400 shadow-[0_0_6px_rgba(var(--accent-rgb),0.65)]' : 'bg-slate-800'
                             }`}
                           />
                         ))}
@@ -359,7 +359,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                 {oledMenuPage === 'calibrate' && (
                   <>
                     <div className="flex items-center justify-between text-[10px]">
-                      <span className="text-sky-300 font-bold">CALIBRATE · CAL:{calSlot}</span>
+                      <span className="text-sim-300 font-bold">CALIBRATE · CAL:{calSlot}</span>
                       <span className="text-slate-400">CAL.MANUAL</span>
                     </div>
 
@@ -381,7 +381,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                           >
                             <div
                               className={`w-full rounded-t-[2px] transition-all duration-75 ${
-                                triggered ? 'bg-sky-400' : 'bg-slate-700'
+                                triggered ? 'bg-sim-400' : 'bg-slate-700'
                               }`}
                               style={{ height: `${pct}%` }}
                             />
@@ -394,7 +394,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                     <div className="grid grid-cols-3 gap-1 text-center text-[10px] bg-slate-900/90 border border-slate-800 rounded-md py-1">
                       <div>
                         <span className="text-slate-500 block text-[8.5px]">SENSI</span>
-                        <strong className="text-sky-300">{sensorSensitivity}%</strong>
+                        <strong className="text-sim-300">{sensorSensitivity}%</strong>
                       </div>
                       <div>
                         <span className="text-slate-500 block text-[8.5px]">READ</span>
@@ -415,7 +415,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                         step={1}
                         value={sensorSensitivity}
                         onChange={(e) => setSensorSensitivity(Number(e.target.value))}
-                        className="flex-1 accent-sky-500 h-1 cursor-pointer"
+                        className="flex-1 accent-sim-500 h-1 cursor-pointer"
                         aria-label="Sensitivitas Kalibrasi Sensor"
                       />
                       <div className="flex gap-1">
@@ -430,7 +430,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                             }}
                             className={`px-1.5 py-0.5 rounded text-[9px] font-bold cursor-pointer ${
                               calSlot === slot
-                                ? 'bg-sky-500 text-slate-950'
+                                ? 'bg-sim-500 text-white'
                                 : 'bg-slate-800 text-slate-400 hover:text-white'
                             }`}
                           >
@@ -444,7 +444,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
 
                 {oledMenuPage === 'plan' && (
                   <div className="my-auto space-y-2">
-                    <div className="text-[10px] text-sky-400 font-bold">MEMORY &amp; PLAN SELECT</div>
+                    <div className="text-[10px] text-sim-400 font-bold">MEMORY &amp; PLAN SELECT</div>
                     <div className="rounded-md bg-slate-900 border border-slate-800 p-2.5 space-y-1 text-[11px]">
                       <div className="flex justify-between">
                         <span className="text-slate-400">Active Plan:</span>
@@ -452,7 +452,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-400">Total Step:</span>
-                        <strong className="text-sky-300">{steps.length} langkah</strong>
+                        <strong className="text-sim-300">{steps.length} langkah</strong>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-400">Start Index:</span>
@@ -481,7 +481,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
 
                 {oledMenuPage === 'pid' && (
                   <div className="my-auto space-y-2">
-                    <div className="text-[10px] text-sky-400 font-bold">
+                    <div className="text-[10px] text-sim-400 font-bold">
                       PID PROFILE {oledCursor % 5 + 1} · {hardwareConfig.pids[oledCursor % 5]?.label}
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 text-center bg-slate-900 border border-slate-800 p-2 rounded-md text-[11px]">
@@ -510,7 +510,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                 <span>[BCK] MENU</span>
                 <span>[FR] CAL</span>
                 <span>[PL] PLAN</span>
-                <span className="text-sky-400">[ENT] {oledMenuPage === 'home' ? (isRunning ? 'STOP' : 'RUN') : 'OK'}</span>
+                <span className="text-sim-400">[ENT] {oledMenuPage === 'home' ? (isRunning ? 'STOP' : 'RUN') : 'OK'}</span>
               </div>
             </div>
 
@@ -539,14 +539,14 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                     onClick={() => handleKeypad(btn.key)}
                     className={`py-2 px-2 rounded-lg border text-center transition active:scale-[0.97] cursor-pointer ${
                       btn.key === 'ENT'
-                        ? 'bg-sky-600 hover:bg-sky-500 text-white border-sky-600'
+                        ? 'bg-sim-600 hover:bg-sim-500 text-white border-sim-600'
                         : isLight
                         ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
                         : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
                     }`}
                   >
                     <div className="text-[11px] font-mono font-bold leading-none">{btn.key}</div>
-                    <div className={`text-[9px] mt-0.5 ${btn.key === 'ENT' ? 'text-sky-100' : 'opacity-60'}`}>
+                    <div className={`text-[9px] mt-0.5 ${btn.key === 'ENT' ? 'text-sim-100' : 'opacity-60'}`}>
                       {btn.sub}
                     </div>
                   </button>
@@ -572,7 +572,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   onClick={() => setIsGelengActive((v) => !v)}
                   className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 ${
                     isGelengActive
-                      ? 'bg-sky-600 text-white border-sky-600'
+                      ? 'bg-sim-600 text-white border-sim-600'
                       : isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -588,7 +588,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   onClick={() => setFreeMoveMode((v) => !v)}
                   className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 ${
                     freeMoveMode
-                      ? 'bg-sky-600 text-white border-sky-600'
+                      ? 'bg-sim-600 text-white border-sim-600'
                       : isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -604,7 +604,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   onClick={() => setPlacementTool(placementTool === 'start' ? 'none' : 'start')}
                   className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 ${
                     placementTool === 'start'
-                      ? 'bg-sky-600 text-white border-sky-600'
+                      ? 'bg-sim-600 text-white border-sim-600'
                       : isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -620,7 +620,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   onClick={() => setPlacementTool(placementTool === 'finish' ? 'none' : 'finish')}
                   className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 ${
                     placementTool === 'finish'
-                      ? 'bg-sky-600 text-white border-sky-600'
+                      ? 'bg-sim-600 text-white border-sim-600'
                       : isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -680,7 +680,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                 type="button"
                 onClick={addStep}
                 disabled={!currentPlan || isRunning || newStepIndex === undefined}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sim-600 hover:bg-sim-500 text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah</span>
@@ -782,7 +782,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                       key={item.blockId ?? position}
                       className={`rounded-xl border transition overflow-hidden ${
                         active
-                          ? 'border-sky-500 bg-sky-500/10'
+                          ? 'border-sim-500 bg-sim-500/10'
                           : isLight
                           ? 'border-slate-200 bg-white'
                           : 'border-slate-800 bg-[#0a0f1a]'
@@ -1204,7 +1204,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   onClick={onStartDrawTrack}
                   className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                     placementTool === 'draw_line'
-                      ? 'bg-sky-600 text-white border-sky-600'
+                      ? 'bg-sim-600 text-white border-sim-600'
                       : isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -1282,7 +1282,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
           className={`w-full py-2 px-3 rounded-lg border text-xs font-semibold transition cursor-pointer inline-flex items-center justify-center gap-1.5 ${
             isLight
               ? 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900'
-              : 'bg-sky-600 hover:bg-sky-500 text-white border-sky-600'
+              : 'bg-sim-600 hover:bg-sim-500 text-white border-sim-600'
           }`}
         >
           <Cpu className="w-3.5 h-3.5" />
