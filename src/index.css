@@ -2544,3 +2544,15 @@ nav[aria-label="Jalur belajar"] button:focus-visible {
 @media (max-width: 767px) {
   .lab-nav-links > button { flex: 1 0 44px; padding-block: 4px; border-radius: 8px; }
 }
+
+.rl-block-guide,.rl-block-more > div {
+  color:var(--lab-ink); background:var(--lab-surface); border:1px solid var(--theme-border,var(--lab-stroke));
+}
+.rl-block-guide input {color:inherit;background:var(--lab-surface);}
+.rl-block-more {position:relative;}
+.rl-block-more summary {cursor:pointer;list-style:none;padding:5px 9px;border-radius:8px;}
+.rl-block-more summary::-webkit-details-marker {display:none;}
+.rl-block-more > div {position:absolute;right:0;top:100%;min-width:165px;border-radius:10px;padding:6px;box-shadow:0 5px 14px #14243522;}
+.rl-block-more button {width:100%;justify-content:flex-start;margin:2px 0;}
+.blocklyToolbox .codekit-toolbox-header {display:grid;gap:6px;padding:8px;position:sticky;top:0;z-index:2;background:var(--lab-surface)!important;color:var(--lab-ink);}
+.codekit-toolbox-header button {font:inherit;text-align:left;border:1px solid var(--lab-stroke);border-radius:8px;padding:5px 8px;cursor:pointer;}

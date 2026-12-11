@@ -43,3 +43,28 @@
   .rl-login__signin { margin-top:12px; }
 }
 @media(prefers-reduced-motion:reduce) { .rl-login__spinner { animation:none; } }
+.rl-login__desk {display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.rl-login__monitor {background:#effaff;border:2px solid #fff;border-radius:16px;padding:6px;box-shadow:0 4px 12px #32677f28;}
+.rl-login__modes {display:flex;justify-content:space-around;gap:2px}
+.rl-login .rl-login__modes button {box-shadow:none;border:0;border-radius:8px;background:transparent;font-size:13px;padding:6px 10px;}
+.rl-login .rl-login__modes button[aria-pressed=true] {background:#c5eaf8;color:#103e63}
+.rl-login__readout {display:grid;place-items:center;width:195px;height:34px;font-size:12px;color:#193850;}
+.rl-login__readout img {max-width:100%;max-height:30px}
+.rl-login__stage {height:clamp(150px,57svh,620px)}
+@media(max-width:700px) and (orientation:portrait){
+ .rl-login__stage {height:clamp(80px,calc(100svh - 345px),52svh)}
+ .rl-login__desk {gap:5px;}
+ .rl-login__power {padding-inline:9px;font-size:13px!important;}
+ .rl-login__readout {width:165px}
+}
+@media(max-height:490px) and (orientation:landscape){.rl-login__stage{height:calc(100svh - 155px)}}
+@media(max-width:700px) and (orientation:portrait) {
+  .rl-login__layout {height:100%;grid-template-rows:auto minmax(0,1fr) auto}
+  .rl-login__demo {height:100%;min-height:0;align-self:stretch;grid-template-rows:minmax(0,1fr) auto}
+  .rl-login__stage {height:100%;min-height:0}
+}
+@media(max-height:490px) and (orientation:landscape) {
+  .rl-login__layout {height:100%;grid-template-rows:auto minmax(0,1fr)}
+  .rl-login__demo {height:100%;min-height:0;grid-template-rows:minmax(0,1fr) auto}
+  .rl-login__stage {height:100%;min-height:0}
+}

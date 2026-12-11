@@ -2807,9 +2807,12 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
 
   const [guideOpen,setGuideOpen] = React.useState(false);
   const [guideFilter,setGuideFilter] = React.useState('');
-  const [guideEntries,setGuideEntries] = React.useState<{xml:string;label:string;category:string;help:string}[]>([]);
+  const [guideEntries,setGuideEntries] = React.useState<{type:string;xml:string;label:string;category:string;help:string}[]>([]);
   const [blockHelp,setBlockHelp] = React.useState('');
-  const [searchQuery, setSearchQuery] = React.useState("");
+  const [guideLimit,setGuideLimit] = React.useState(10);
+  const guideTrigger = useRef<HTMLElement | null>(null);
+  const showGuide = useRef(() => {});
+  showGuide.current = openBlockGuide;
 
   // Inject CSS for Live Glowing Block Animation when Robot Simulator runs
   useEffect(() => {
@@ -2932,11 +2935,11 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     'cat-mb-music':   { color: '#e286f2', rgb: '226, 134, 242', section: 'MICRO:BIT', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 10l12-3M9 19a3 3 0 11-6 0 3 3 0 016 0zm12-3a3 3 0 11-6 0 3 3 0 016 0z"/></svg>` },
     'cat-mb-radio':   { color: '#74c0fc', rgb: '116, 192, 252', section: 'MICRO:BIT', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M19 8a9 9 0 010 8M16 10a5 5 0 010 4M12 12a1 1 0 100-2 1 1 0 000 2z"/></svg>` },
     'cat-mb-pins':    { color: '#6366f1', rgb: '99, 102, 241', section: 'MICRO:BIT', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5v4a4 4 0 008 0V5M12 13v8M10 21h4"/></svg>` },
-    'cat-dht':        { color: '#06b6d4', rgb: '6, 182, 212', section: 'EXTENSIONS', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v10m0 0c-1.333 0-4 .8-4 4s2.667 4 4 4 4-.8 4-4-2.667-4-4-4z"/></svg>` },
+    'cat-dht':        { color: '#06b6d4', rgb: '6, 182, 212', section: 'EXTENSIONS', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><path d="M5 14V5a2 2 0 014 0v9a4 4 0 11-4 0zM7 9v8M17 5s-4 5-4 8a4 4 0 008 0c0-3-4-8-4-8z"/></svg>` },
     'cat-mpu':        { color: '#8b5cf6', rgb: '139, 92, 246', section: 'EXTENSIONS', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M3 12h18m-3-3l3 3-3 3M6 9l-3 3 3 3"/></svg>` },
     'cat-neopixel':   { color: '#ec4899', rgb: '236, 72, 153', section: 'EXTENSIONS', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>` },
     'cat-ir':         { color: '#f97316', rgb: '249, 115, 22', section: 'EXTENSIONS', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>` },
-    'cat-ultrasonic': { color: '#a855f7', rgb: '168, 85, 247', section: 'EXTENSIONS', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 10l12-3M9 19a3 3 0 11-6 0 3 3 0 016 0z"/></svg>` },
+    'cat-ultrasonic': { color: '#a855f7', rgb: '168, 85, 247', section: 'EXTENSIONS', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/></svg>` },
     'cat-rfid':       { color: '#06b6d4', rgb: '6, 182, 212', section: 'EXTENSIONS', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><rect x="3" y="5" width="18" height="14" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h2m4 0h2"/></svg>` },
     'cat-sdcard':     { color: '#10b981', rgb: '16, 185, 129', section: 'EXTENSIONS', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v11a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zm2 3v3m3-3v3m3-3v3"/></svg>` },
     'cat-pressure':   { color: '#8b5cf6', rgb: '139, 92, 246', section: 'EXTENSIONS', svg: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.3" style="width:16px;height:16px;"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 12l3.5-3.5M12 7v1m5 4h-1M7 12h1"/></svg>` },
@@ -2955,7 +2958,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     if (t.includes('variable')) return 'cat-variables';
     if (t.includes('func') || t.includes('fung')) return 'cat-functions';
     if (t.includes('keypad') || t.includes('keyboard')) return 'cat-keypad';
-    if (t.includes('input') || t.includes('io') || t.includes('i/o')) return 'cat-io';
+    if (t.includes('input') || t === 'io' || t.includes('i/o')) return 'cat-io';
     if (t.includes('time') || t.includes('waktu')) return 'cat-time';
     if (t.includes('arduino')) return 'cat-arduino';
     if (t.includes('esp')) return 'cat-esp32';
@@ -2984,7 +2987,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     const rootEl = blocklyDivRef.current;
     if (!rootEl) return;
     const isLight = isLightModeRef.current;
-    const tbWidth = boardRef.current === 'BBC micro:bit' ? 'clamp(110px, 36vw, 215px)' : '215px';
+    const tbWidth = 'clamp(112px, 32vw, 205px)';
 
     // Inject permanent global CSS to kill native Blockly tree icons & 8px border-left bars
     if (!document.getElementById('codekit-toolbox-kill-icons')) {
@@ -3009,7 +3012,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     }
 
     try {
-      const toolboxDiv = rootEl.querySelector('.blocklyToolboxDiv') as HTMLElement | null;
+      const toolboxDiv = rootEl.querySelector('.blocklyToolbox, .blocklyToolboxDiv') as HTMLElement | null;
       if (toolboxDiv) {
         toolboxDiv.style.setProperty('width', tbWidth, 'important');
         toolboxDiv.style.setProperty('min-width', tbWidth, 'important');
@@ -3017,9 +3020,9 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
         toolboxDiv.style.setProperty('box-sizing', 'border-box', 'important');
         toolboxDiv.style.setProperty('padding-top', '0px', 'important');
         toolboxDiv.style.setProperty('padding-bottom', '32px', 'important');
-        toolboxDiv.style.setProperty('background-color', isLight ? '#f8fafc' : '#0b1120', 'important');
-        toolboxDiv.style.setProperty('border-right', isLight ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.08)', 'important');
-        toolboxDiv.style.setProperty('box-shadow', 'none', 'important');
+        toolboxDiv.style.setProperty('background-color', 'var(--lab-surface)', 'important');
+        toolboxDiv.style.setProperty('border-right', '1px solid var(--lab-stroke)', 'important');
+        toolboxDiv.style.setProperty('box-shadow', '2px 0 8px rgba(16,42,68,.08)', 'important');
         toolboxDiv.style.setProperty('overflow-x', 'hidden', 'important');
         toolboxDiv.style.setProperty('overflow-y', 'auto', 'important');
 
@@ -3028,38 +3031,18 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
         if (!headerEl) {
           headerEl = document.createElement('div');
           headerEl.className = 'codekit-toolbox-header';
-          headerEl.innerHTML = `
-            <div class="codekit-header-title">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="w-3.5 h-3.5">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-              </svg>
-              <span>BLOCKS MENU</span>
-            </div>
-            <div class="codekit-search-input-wrapper">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="codekit-search-icon">
-                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-              </svg>
-              <input type="text" class="codekit-search-input" placeholder="Cari blok..." />
-            </div>
-          `;
-          toolboxDiv.insertBefore(headerEl, toolboxDiv.firstChild);
-
-          const searchInput = headerEl.querySelector('.codekit-search-input') as HTMLInputElement | null;
-          if (searchInput) {
-            searchInput.addEventListener('input', (e) => {
-              const val = (e.target as HTMLInputElement).value;
-              setSearchQuery(val);
-            });
-          }
-        }
-
-        const searchInput = toolboxDiv.querySelector('.codekit-search-input') as HTMLInputElement | null;
-        if (searchInput && searchInput.value !== searchQuery) {
-          searchInput.value = searchQuery;
+          const title = document.createElement('strong');
+          title.textContent = 'Blok';
+          const search = document.createElement('button');
+          search.type = 'button';
+          search.textContent = 'Cari blok…';
+          search.onclick = () => showGuide.current();
+          headerEl.append(title, search);
+          toolboxDiv.prepend(headerEl);
         }
       }
 
-      const contentsEl = rootEl.querySelector('.blocklyToolboxContents') as HTMLElement | null;
+      const contentsEl = rootEl.querySelector('[role=tree]') as HTMLElement | null;
       const effectiveRows = rootEl.querySelectorAll('[role="treeitem"]');
 
       const renderedSections = new Set<string>();
@@ -3129,11 +3112,6 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
           const palette = MICROBIT_CATEGORY_COLOURS[catKey] ?? '';
           const channels = /^#[0-9a-f]{6}$/i.test(palette) ? [1, 3, 5].map(index => parseInt(palette.slice(index, index + 2), 16)).join(', ') : '';
           const iconConf = channels ? { ...configuredIcon, color: palette, rgb: channels, section: 'MICRO:BIT' } : configuredIcon;
-          const luminance = channels.split(', ').reduce((light, channel, index) => {
-            const srgb = Number(channel) / 255;
-            return light + (srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4) * [.2126, .7152, .0722][index];
-          }, 0);
-
           // Section header insertion
           const sectionName = iconConf.section;
           if (contentsEl && !renderedSections.has(sectionName) && sectionName && treeItem.parentNode === contentsEl) {
@@ -3150,17 +3128,9 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
             }
           }
 
-          const matches = !searchQuery || treeItem.textContent?.toLowerCase().includes(searchQuery.toLowerCase());
-          if (searchQuery) {
-            treeItem.style.setProperty('display', matches ? 'flex' : 'none', 'important');
-          } else {
-            treeItem.style.removeProperty('display');
-          }
-
-          if (searchQuery && !matches) return;
-
           const isSelected =
             row.classList.contains('blocklyTreeSelected') ||
+            row.classList.contains('blocklyToolboxSelected') ||
             row.classList.contains('blocklyToolboxCategorySelected') ||
             row.getAttribute('aria-selected') === 'true' ||
             !!row.querySelector('.blocklyTreeSelected, .blocklyToolboxCategorySelected');
@@ -3182,19 +3152,10 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
           row.style.setProperty('position', 'relative', 'important');
           row.style.setProperty('transition', 'all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1)', 'important');
 
-          if (isSelected) {
-            row.style.setProperty('background', `linear-gradient(135deg, ${iconConf.color} 0%, rgba(${iconConf.rgb}, 0.86) 100%)`, 'important');
-            row.style.setProperty('border', '1.5px solid rgba(255, 255, 255, 0.55)', 'important');
-            row.style.setProperty('box-shadow', `0 5px 14px rgba(${iconConf.rgb}, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.35)`, 'important');
-            row.style.setProperty('transform', 'translateX(2px) scale(1.01)', 'important');
-          } else {
-            row.style.setProperty('background', isLight
-              ? `linear-gradient(135deg, rgba(${iconConf.rgb}, 0.14) 0%, rgba(${iconConf.rgb}, 0.06) 100%)`
-              : `linear-gradient(135deg, rgba(${iconConf.rgb}, 0.18) 0%, rgba(${iconConf.rgb}, 0.08) 100%)`, 'important');
-            row.style.setProperty('border', `1.5px solid rgba(${iconConf.rgb}, ${isLight ? 0.32 : 0.36})`, 'important');
-            row.style.setProperty('box-shadow', `0 2px 0 rgba(${iconConf.rgb}, ${isLight ? 0.18 : 0.24}), 0 2px 6px rgba(0, 0, 0, ${isLight ? 0.04 : 0.2})`, 'important');
-            row.style.setProperty('transform', 'none', 'important');
-          }
+          row.style.setProperty('background', isSelected ? `rgba(${iconConf.rgb},0.16)` : 'transparent', 'important');
+          row.style.setProperty('border', '0', 'important');
+          row.style.setProperty('box-shadow', isSelected ? `inset 3px 0 ${iconConf.color}` : 'none', 'important');
+          row.style.setProperty('transform', 'none', 'important');
 
           // Hide legacy activeBar since the whole card now lights up playfully
           const activeBar = row.querySelector('.cat-active-bar') as HTMLElement | null;
@@ -3207,7 +3168,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
             labelEl.style.setProperty('font-size', '13.5px', 'important');
             labelEl.style.setProperty('font-weight', isSelected ? '700' : '600', 'important');
             labelEl.style.setProperty('letter-spacing', '0.01em', 'important');
-            labelEl.style.setProperty('color', isSelected ? (luminance > .179 ? '#080f1b' : '#ffffff') : (isLight ? '#1e293b' : '#f1f5f9'), 'important');
+            labelEl.style.setProperty('color', isLight ? '#1e293b' : '#f1f5f9', 'important');
             labelEl.style.setProperty('padding-left', '0', 'important');
             labelEl.style.setProperty('flex', '1', 'important');
             labelEl.style.setProperty('background', 'transparent', 'important');
@@ -3248,36 +3209,16 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
           iconBox.style.setProperty('align-items', 'center', 'important');
           iconBox.style.setProperty('justify-content', 'center', 'important');
           iconBox.style.setProperty('flex-shrink', '0', 'important');
-          iconBox.style.setProperty('background-color', isSelected ? 'rgba(255,255,255,0.24)' : iconConf.color, 'important');
-          iconBox.style.setProperty('box-shadow', isSelected
-            ? 'inset 0 1px 0 rgba(255,255,255,0.45)'
-            : `inset 0 2px 0 rgba(255,255,255,0.35), 0 2px 5px rgba(${iconConf.rgb}, 0.35)`, 'important');
-          iconBox.innerHTML = iconConf.svg;
+          iconBox.style.setProperty('background-color', iconConf.color, 'important');
+          iconBox.style.setProperty('box-shadow', 'none', 'important');
+          if (iconBox.dataset.category !== catKey) {
+            iconBox.innerHTML = iconConf.svg;
+            iconBox.dataset.category = catKey;
+          }
         } catch (innerErr) {
           // ignore
         }
       });
-
-      if (contentsEl) {
-        contentsEl.querySelectorAll('.cat-section-header').forEach((secEl) => {
-          const sec = secEl as HTMLElement;
-          const secName = sec.getAttribute('data-section');
-          if (searchQuery && secName) {
-            let hasVisibleChild = false;
-            let current = sec.nextElementSibling;
-            while (current && !current.classList.contains('cat-section-header')) {
-              if ((current as HTMLElement).style.display !== 'none') {
-                hasVisibleChild = true;
-                break;
-              }
-              current = current.nextElementSibling;
-            }
-            sec.style.display = hasVisibleChild ? 'block' : 'none';
-          } else {
-            sec.style.display = 'block';
-          }
-        });
-      }
 
       const flyout = (workspaceRef.current as any)?.getFlyout?.();
       if (flyout && !flyout.isVisible() && rootEl) {
@@ -3293,7 +3234,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     } catch (outerErr) {
       // ignore
     }
-  }, [searchQuery]);
+  }, []);
 
   // Stable ref
   const updateToolboxUIRef = React.useRef(updateToolboxUI);
@@ -3307,7 +3248,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
 
   useEffect(() => {
     updateToolboxUIRef.current();
-  }, [searchQuery]);
+  }, [themeMode, board]);
 
   useEffect(() => {
     if (!blocklyDivRef.current) return;
@@ -3326,7 +3267,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       }, 200);
     });
 
-    observer.observe(blocklyDivRef.current, { childList: true, subtree: true });
+    observer.observe(blocklyDivRef.current, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
 
     return () => {
       clearTimeout(t1);
@@ -4987,7 +4928,27 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     return xml;
   };
 
+  function closeGuide() {
+    setGuideOpen(false);
+    requestAnimationFrame(() => guideTrigger.current?.focus());
+  }
+
+  function insertGuideBlock(xml: string) {
+    const workspace = workspaceRef.current;
+    const node = Blockly.utils.xml.textToDom(xml).firstElementChild;
+    if (!workspace || !node) return;
+    const block = Blockly.Xml.domToBlock(node, workspace) as Blockly.BlockSvg;
+    const occupied = workspace.getTopBlocks(false).filter(item => item !== block);
+    const bottom = Math.max(0, ...occupied.map(item => item.getRelativeToSurfaceXY().y + item.getHeightWidth().height));
+    block.moveBy(32, bottom + 28);
+    workspace.centerOnBlock(block.id);
+    block.select();
+    closeGuide();
+  }
+
   function openBlockGuide() {
+    guideTrigger.current = document.activeElement as HTMLElement;
+    setGuideLimit(10);
     const xml = Blockly.utils.xml.textToDom(getToolboxXml(installedLibraries, board));
     const scratch = new Blockly.Workspace();
     const entries: typeof guideEntries = [];
@@ -5000,7 +4961,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
           const label = item.toString(100);
           const inputs = item.inputList.filter(input=>input.connection).map(input=>input.name).filter(Boolean);
           const hint = item.outputConnection ? 'Sisipkan ke isian nilai.' : item.previousConnection ? 'Sambungkan ke urutan perintah.' : 'Gunakan sebagai awal susunan.';
-          entries.push({xml: `<xml>${Blockly.Xml.domToText(node)}</xml>`,label,category:category.getAttribute('name') || '',help:[item.getTooltip(),hint,inputs.length ? 'Isian: '+inputs.join(', ') : ''].filter(Boolean).join(' ')});
+          entries.push({type,xml: `<xml>${Blockly.Xml.domToText(node)}</xml>`,label,category:category.getAttribute('name') || '',help:[item.getTooltip(),hint,inputs.length ? 'Isian: '+inputs.join(', ') : ''].filter(Boolean).join(' ')});
           item.dispose(false);
         }
       }
@@ -7280,20 +7241,24 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     return code;
   };
 
+  const guideWords = guideFilter.trim().toLowerCase().split(/\s+/);
+  const guideMatches = guideEntries.filter(entry => {
+    const aliases = entry.type === 'pin_digital_write' ? 'LED lampu nyalakan matikan' : '';
+    const terms = [entry.type, entry.label, entry.category, entry.help, aliases].join(' ').toLowerCase();
+    return guideWords.every(word => terms.includes(word));
+  });
   const isLight = themeMode === 'light';
 
   return (
     <div className={`w-full h-full relative overflow-hidden flex flex-col ${isLight ? 'bg-white' : 'bg-[#08090d]'} ${compact ? 'compact-blockly' : ''} ${board === 'BBC micro:bit' ? 'microbit-blockly' : ''}`}>
-      {/* ✨ Kids-Friendly Card Header */}
-      <div className={`flex items-center justify-between backdrop-blur-md border-b ${isLight ? 'bg-white/95 border-[var(--theme-border,rgba(186,230,253,0.9))]' : 'bg-[#0b0d14]/95 border-slate-800/80'} ${compact ? 'px-3 py-1.5' : 'px-4 py-2.5'} z-20 shadow-sm relative`}>
+      <div className={`flex flex-wrap gap-1 items-center justify-between backdrop-blur-md border-b ${isLight ? 'bg-white/95 border-[var(--theme-border,rgba(186,230,253,0.9))]' : 'bg-[#0b0d14]/95 border-slate-800/80'} ${compact ? 'px-3 py-1.5' : 'px-4 py-2.5'} z-20 shadow-sm relative`}>
         <div className="flex items-center gap-2">
           <span className={`${compact ? 'text-[11px]' : 'text-xs'} font-extrabold ${isLight ? 'text-slate-800' : 'text-indigo-400'} uppercase tracking-wider flex items-center gap-1.5`}>
-            <span>🧩</span>
-            <span>VISUAL BLOCK</span>
+            <span>Editor blok</span>
           </span>
         </div>
         
-        <div className="flex gap-1.5 items-center">
+        <div className="flex flex-wrap gap-1.5 items-center">
           {board === 'BBC micro:bit' && (
             <button type="button" onClick={() => setExtensionsOpen(true)} className="rounded-lg border border-sky-500/50 px-2 py-1 text-xs font-semibold">
               + Ekstensi
@@ -7328,52 +7293,56 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
               <button 
                 onClick={onStopSimulator}
                 className={`text-xs border ${isLight ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-rose-500/15 text-rose-400 border-rose-500/30 hover:bg-rose-500/25'} ${compact ? 'px-2.5 py-1' : 'px-3.5 py-1'} rounded-full transition flex items-center gap-1.5 font-extrabold cursor-pointer shadow-sm`}
-                title="Stop simulation"
+                title="Hentikan simulasi"
               >
-                <Square className="w-3 h-3 fill-current" /> Stop Sim
+                <Square className="w-3 h-3 fill-current" /> Hentikan simulasi
               </button>
             ) : (
               <button 
                 onClick={() => onRunSimulator?.(latestCodeRef.current)}
-                className={`text-xs border ${isLight ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25'} ${compact ? 'px-2.5 py-1' : 'px-3.5 py-1'} rounded-full transition flex items-center gap-1.5 font-extrabold cursor-pointer shadow-sm`}
-                title="Run simulation"
+                className={`text-xs border border-emerald-800 bg-emerald-800 text-white hover:bg-emerald-900 ${compact ? 'px-2.5 py-1' : 'px-3.5 py-1'} rounded-full transition flex items-center gap-1.5 font-extrabold cursor-pointer shadow-sm`}
+                title="Jalankan simulasi"
               >
-                <Play className="w-3 h-3 fill-current" /> Run Sim
+                <Play className="w-3 h-3 fill-current" /> Jalankan simulasi
               </button>
             )
           )}
           
-          <div className={`h-3.5 w-px ${isLight ? 'bg-slate-200' : 'bg-slate-700/80'} mx-0.5`}></div>
+          <details className="rl-block-more" onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node)) event.currentTarget.open = false;
+          }}>
+            <summary aria-label="Opsi kanvas">•••</summary>
+            <div onClick={event => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; }}>
+              <button
+                onClick={() => {
+                  if (workspaceRef.current) {
+                    workspaceRef.current.setScale(compact ? 0.72 : 0.85);
+                    workspaceRef.current.scrollCenter();
+                  }
+                }}
+                className={`flex items-center gap-1 text-xs font-bold border ${isLight ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100' : 'bg-[#151824] text-slate-200 border-slate-700/80 hover:bg-slate-800 hover:text-white'} ${compact ? 'px-2 py-1' : 'px-2.5 py-1'} rounded-full transition cursor-pointer shadow-sm`}
+                title="Reset Posisi dan Zoom"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Pusatkan tampilan</span>
+              </button>
 
-
-          <button 
-            onClick={() => {
-              if (workspaceRef.current) {
-                workspaceRef.current.setScale(compact ? 0.72 : 0.85);
-                workspaceRef.current.scrollCenter();
-              }
-            }}
-            className={`flex items-center gap-1 text-xs font-bold border ${isLight ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100' : 'bg-[#151824] text-slate-200 border-slate-700/80 hover:bg-slate-800 hover:text-white'} ${compact ? 'px-2 py-1' : 'px-2.5 py-1'} rounded-full transition cursor-pointer shadow-sm`}
-            title="Reset Posisi dan Zoom"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span className="hidden sm:inline">Reset View</span>
-          </button>
-
-          <button 
-            onClick={() => {
-              if (window.confirm("Clear all blocks?")) {
-                if (workspaceRef.current) {
-                  workspaceRef.current.clear();
-                }
-              }
-            }}
-            className={`flex items-center gap-1 text-xs font-bold border ${isLight ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-[#151824] text-rose-400 border-slate-700/80 hover:bg-rose-500/15 hover:border-rose-500/40'} ${compact ? 'px-2 py-1' : 'px-2.5 py-1'} rounded-full transition cursor-pointer shadow-sm`}
-            title="Bersihkan Semua Blok"
-          >
-            <Trash2 className="w-3 h-3" />
-            <span className="hidden sm:inline">Clear</span>
-          </button>
+              <button
+                onClick={() => {
+                  if (window.confirm("Hapus semua blok dari kanvas?")) {
+                    if (workspaceRef.current) {
+                      workspaceRef.current.clear();
+                    }
+                  }
+                }}
+                className={`flex items-center gap-1 text-xs font-bold border ${isLight ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-[#151824] text-rose-400 border-slate-700/80 hover:bg-rose-500/15 hover:border-rose-500/40'} ${compact ? 'px-2 py-1' : 'px-2.5 py-1'} rounded-full transition cursor-pointer shadow-sm`}
+                title="Bersihkan Semua Blok"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>Hapus semua blok</span>
+              </button>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -7385,11 +7354,17 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
             onOpenPxt(dependency);
           } : undefined} modules={microbitModules} onUpdateModule={onUpdateMicrobitModule} />
       )}
-      {guideOpen && <section aria-label="Kamus toolbox" className="absolute inset-2 z-30 flex min-h-0 flex-col overflow-hidden rounded-xl bg-white text-slate-800 shadow-lg">
-        <div className="shrink-0 border-b border-slate-200 p-4"><header className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">Kamus blok · {board}</h2><button onClick={()=>setGuideOpen(false)} className="rounded-lg border px-3 py-1">Tutup</button></header>
-        <input autoFocus placeholder="Cari label, fungsi, atau kategori" aria-label="Cari di kamus blok" value={guideFilter} onChange={e=>setGuideFilter(e.target.value)} className="w-full mt-3 border rounded-lg p-2"/></div>
+      {guideOpen && <section onKeyDown={event => {if (event.key === 'Escape') closeGuide();}} aria-label="Kamus toolbox" className="absolute inset-2 z-30 flex min-h-0 flex-col overflow-hidden rounded-xl rl-block-guide shadow-lg">
+        <div className="shrink-0 border-b border-slate-200 p-4"><header className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">Kamus blok · {board}</h2><button onClick={closeGuide} className="rounded-lg border px-3 py-1">Tutup</button></header>
+        <input autoFocus placeholder="Cari label, fungsi, atau kategori" aria-label="Cari di kamus blok" value={guideFilter} onChange={e=>{setGuideFilter(e.target.value);setGuideLimit(10);}} className="w-full mt-3 border rounded-lg p-2"/></div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4" aria-label="Daftar blok">
-        {guideEntries.filter(e=>[e.label,e.category,e.help].join(' ').toLowerCase().includes(guideFilter.toLowerCase())).map((e,i)=><article className="border-t py-2 text-sm" key={i}><small className="text-sky-700">{e.category}</small><BlocklyPreview xml={e.xml} /><h3 className="font-bold">{e.label}</h3><p>{e.help}</p></article>)}
+        {!guideMatches.length && <p className="py-4">Blok tidak ditemukan untuk board ini.</p>}
+        {guideMatches.slice(0,guideLimit).map((e,i)=><article className="border-t py-3 text-sm" key={e.xml+i}>
+          <small>{e.category}</small><BlocklyPreview xml={e.xml} themeMode={themeMode} minHeight={80} maxHeight={180} />
+          <h3 className="font-bold">{e.label}</h3><p>{e.help}</p>
+          <button className="rounded-lg border px-3 py-1 my-1" onClick={()=>insertGuideBlock(e.xml)}>Tambahkan ke kanvas</button>
+        </article>)}
+        {guideMatches.length > guideLimit && <button className="rounded-lg border px-3 py-2" onClick={()=>setGuideLimit(n=>n+10)}>Tampilkan lainnya</button>}
       </div>
       </section>}
       {blockHelp && <p role="status" className="px-4 py-2 bg-sky-50 text-sky-950 text-xs leading-relaxed">{blockHelp}</p>}

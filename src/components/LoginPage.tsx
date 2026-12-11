@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle, Power } from 'lucide-react';
 import { RoboLabMark } from './icons/RoboLabLogo';
+import lowBlock from '../assets/login/write-LOW.png';
+import highBlock from '../assets/login/write-HIGH.png';
 import './LoginPage.css';
 
 interface LoginPageProps {
@@ -41,6 +43,11 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
   const host = useRef<HTMLDivElement>(null);
   const model = useRef<ReturnType<typeof import('./loginShowcaseScene').mountLoginShowcase> | null>(null);
   const [lit, setLit] = useState(false);
+  const [view, setView] = useState<'Blok' | 'Kode' | 'Simulasi'>('Blok');
+  const toggleLed = () => {
+    setLit(value => !value);
+    setView('Kode');
+  };
   const [ready, setReady] = useState(false);
   const latest = useRef(false);
   useEffect(() => {
@@ -51,7 +58,7 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
     let active = true;
     void import('./loginShowcaseScene').then(({ mountLoginShowcase }) => {
       if (!active || !host.current) return;
-      model.current = mountLoginShowcase(host.current, setReady, () => setLit(value => !value));
+      model.current = mountLoginShowcase(host.current, setReady, toggleLed);
       model.current.setLed(latest.current);
     }).catch(() => { if (active) setReady(false); });
     return () => { active = false; model.current?.dispose(); model.current = null; };
@@ -68,12 +75,25 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
             {!ready && <img src={`${import.meta.env.BASE_URL}login/robot-${lit ? 'on' : 'off'}.webp`} alt="" />}
             <div className="rl-login__scene" ref={host} />
           </div>
+          <div className="rl-login__desk">
+            <div className="rl-login__monitor">
+              <div className="rl-login__modes" role="group" aria-label="Tampilan meja praktik">
+                {(['Blok', 'Kode', 'Simulasi'] as const).map(mode =>
+                  <button key={mode} aria-pressed={view === mode} onClick={() => setView(mode)}>{mode}</button>)}
+              </div>
+              <div className="rl-login__readout" aria-live="polite">
+                {view === 'Blok' && <img src={lit ? highBlock : lowBlock} alt={`digitalWrite pin 23 ke ${lit ? 'HIGH' : 'LOW'}`} />}
+                {view === 'Kode' && <code>digitalWrite(23, {lit ? 'HIGH' : 'LOW'});</code>}
+                {view === 'Simulasi' && <span>GPIO 23 · LED {lit ? 'menyala' : 'padam'}</span>}
+              </div>
+            </div>
           <button className="rl-login__power" type="button" aria-label="Nyalakan LED" aria-pressed={lit}
-            onClick={() => setLit(value => !value)}><Power size={17} />{lit ? 'Matikan LED' : 'Coba nyalakan'}</button>
+            onClick={toggleLed}><Power size={17} />{lit ? 'Matikan LED' : 'Coba nyalakan'}</button>
+          </div>
         </section>
         <section className="rl-login__card" aria-labelledby="rl-login-title">
           <h1 id="rl-login-title">Selamat datang!</h1>
-          <p>Masuk untuk mulai berkarya.</p>
+          <p>Susun blok, lihat kode, coba rangkaian.</p>
           <button id="btn-google-signin" className="rl-login__signin" type="button"
             disabled={loading} aria-busy={!!loading} onClick={() => void onSignIn()}>
             {loading ? <LoaderCircle className="rl-login__spinner" size={22} /> : <GoogleIcon size={22} />}
