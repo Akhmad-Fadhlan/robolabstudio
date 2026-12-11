@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle, Power } from 'lucide-react';
 import { RoboLabMark } from './icons/RoboLabLogo';
+import mascot from '../assets/login/mascot.webp';
 import lowBlock from '../assets/login/write-LOW.png';
 import highBlock from '../assets/login/write-HIGH.png';
 import './LoginPage.css';
@@ -71,11 +72,20 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
           <strong>RoboLab <span>Studio</span></strong>
         </header>
         <section className="rl-login__demo" aria-label="Coba LED pada papan ESP32">
+          <div className="rl-login__tableau">
+          <div className="rl-login__mascot" aria-hidden="true">
+            <img src={mascot} alt="" fetchPriority="high" />
+            <RoboLabMark theme="light" className="rl-login__crest" />
+          </div>
+          <svg className="rl-login__jumpers" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M 79.3 48 C 79 59 72 66 78.5 79" stroke="#a62c28" />
+            <path d="M 79.0 49.7 C 78 62 75 65 81 79" stroke="#222e39" />
+          </svg>
           <div className="rl-login__stage" role="img" aria-label={`Robot melambaikan tangan sambil memegang ESP32 yang terhubung ke tombol dan LED. LED ${lit ? 'menyala' : 'padam'}.`}>
             {!ready && <img src={`${import.meta.env.BASE_URL}login/robot-${lit ? 'on' : 'off'}.webp`} alt="" />}
             <div className="rl-login__scene" ref={host} />
           </div>
-          <div className="rl-login__desk">
+
             <div className="rl-login__monitor">
               <div className="rl-login__modes" role="group" aria-label="Tampilan meja praktik">
                 {(['Blok', 'Kode', 'Simulasi'] as const).map(mode =>
@@ -87,7 +97,7 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
                 {view === 'Simulasi' && <span>GPIO 23 · LED {lit ? 'menyala' : 'padam'}</span>}
               </div>
             </div>
-          <button className="rl-login__power" type="button" aria-label="Nyalakan LED" aria-pressed={lit}
+          <button className="rl-login__power" type="button" aria-label="Daya LED" aria-pressed={lit}
             onClick={toggleLed}><Power size={17} />{lit ? 'Matikan LED' : 'Coba nyalakan'}</button>
           </div>
         </section>

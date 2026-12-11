@@ -1,70 +1,57 @@
 .rl-login {
-  box-sizing: border-box; width: 100%; min-height: 100svh; height: 100dvh; overflow: auto;
-  font-family: ui-rounded, "Trebuchet MS", system-ui, sans-serif; color: #102d51;
-  background: radial-gradient(ellipse at 75% 38%, #edfcff, transparent 57%), linear-gradient(135deg,#dcf7ff,#a6e1f8 71%,#d7f3ff);
+  width:100%; height:100dvh; overflow:auto; color:#081d45;
+  font-family:Outfit,ui-rounded,system-ui,sans-serif;
+  background:radial-gradient(ellipse at 13% 40%,#d5fafb 0%,transparent 55%),radial-gradient(ellipse at 80% 86%,#8dd2df,transparent 52%),linear-gradient(135deg,#a9e6ed,#bceff2 60%,#a5e0e9);
 }
-.rl-login * { box-sizing: border-box; }
-.rl-login__layout {
-  max-width: 1480px; min-height: 100%; margin: auto; padding: clamp(16px,4vw,66px);
-  display: grid; grid-template-columns: minmax(0,.87fr) minmax(0,1.13fr);
-  grid-template-rows: auto 1fr; grid-template-areas: "brand brand" "card demo"; align-items: center;
+.rl-login * {box-sizing:border-box}
+.rl-login__layout {position:relative;isolation:isolate;max-width:1800px;margin:auto;min-height:100%;display:grid;grid-template-columns:39% 61%;align-items:center;padding:0 3vw}
+.rl-login__brand {position:absolute;top:6%;left:4%;display:flex;align-items:center;gap:10px;font-size:clamp(20px,2.5vw,40px);font-weight:800;letter-spacing:-.04em;line-height:.98}
+.rl-login__brand span {display:block}
+.rl-login__mark {width:1.9em;height:1.9em}
+.rl-login__card {grid-column:1;grid-row:1;position:relative;z-index:2}
+.rl-login h1 {margin:0;letter-spacing:-.055em;font-size:clamp(32px,4.55vw,80px);line-height:1.08;color:#091b40}
+.rl-login__card p {margin:.55em 0 0;max-width:19ch;font-size:clamp(19px,2.5vw,42px);line-height:1.19}
+.rl-login button {font:inherit;cursor:pointer;color:inherit}
+.rl-login button:focus-visible {outline:3px solid #0056a1;outline-offset:2px}
+.rl-login__signin {display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:48px;padding:.7em 1.35em;margin-top:1.2em;border:1px solid #fff;border-radius:3em;background:white;color:#10203b;font-size:clamp(16px,1.6vw,27px)!important;font-weight:700!important;box-shadow:0 7px 16px #27687832}
+.rl-login__signin:disabled {cursor:wait;opacity:.75}
+.rl-login__card .rl-login__error {color:#862837;font-size:14px;max-width:40ch}
+.rl-login__demo {grid-column:2;grid-row:1;display:grid;place-items:center;min-width:0;min-height:0}
+.rl-login__tableau {position:relative;width:min(100%,96svh);aspect-ratio:1;container-type:inline-size;isolation:isolate}
+.rl-login__tableau::before {content:"";position:absolute;inset:86% 4% 3% 7%;border-radius:50%;background:#36798844;filter:blur(2.5cqw)}
+.rl-login__mascot {position:absolute;inset:2% 0 auto auto;width:78%;transform-origin:50% 90%;animation:rl-greet 1.2s ease-out both}
+.rl-login__mascot>img {display:block;width:100%}
+.rl-login__crest {position:absolute;left:48%;top:63%;width:11%;height:auto}
+.rl-login__stage {position:absolute;left:18%;bottom:1%;width:82%;height:36%;z-index:2;pointer-events:none}
+.rl-login__scene,.rl-login__scene canvas,.rl-login__stage>img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.rl-login__scene {pointer-events:auto}
+.rl-login__monitor {position:absolute;left:1%;top:53%;width:41%;padding:1.4% 1.3% 2%;border-radius:3.4cqw;background:linear-gradient(145deg,#fffef7,#e1d6c3);box-shadow:inset 1px 2px 3px white,inset -2px -3px 4px #ad9c8766,0 6px 10px #39738122;transform:rotate(-2deg);z-index:3}
+.rl-login__monitor::after {content:"";position:absolute;left:20%;top:98%;width:48%;height:4cqw;border-bottom:1cqw solid #e3dac9;border-radius:0 0 .8cqw .8cqw;background:linear-gradient(90deg,transparent 20%,#cdbfa7 20%,#efe6d5 80%,transparent 80%);z-index:-1}
+.rl-login__modes {display:flex;background:#f5f5f1;border-radius:1.6cqw 1.6cqw 0 0;padding:.45cqw;gap:.1cqw}
+.rl-login__modes button {flex:1;border:0;background:transparent;padding:.65cqw 0;font-weight:700;font-size:clamp(10px,2cqw,17px);border-radius:.9cqw}
+.rl-login__modes button[aria-pressed=true] {background:#84e6ec;box-shadow:inset 0 1px 1px white}
+.rl-login__readout {height:8cqw;display:grid;place-items:center;background:#fcfcfa;border-radius:0 0 1.2cqw 1.2cqw;font-size:clamp(9px,1.85cqw,16px)}
+.rl-login__readout img {max-width:95%;max-height:90%}
+.rl-login__power {position:absolute;bottom:5.1%;left:44%;width:36%;height:7%;border-radius:1.8cqw;border:1px solid #34adc1;background:linear-gradient(#96f3f4,#4dc8da);box-shadow:inset 1px 2px 3px #dcffff,0 3px 5px #405c6266;font-size:clamp(13px,2.8cqw,24px)!important;font-weight:750!important;z-index:4}
+.rl-login__power svg {display:none}
+.rl-login__spinner {animation:rl-spin 1s linear infinite}
+@keyframes rl-spin {to{transform:rotate(360deg)}}
+@keyframes rl-greet {0%{transform:rotate(-3deg) translateY(1%)}65%{transform:rotate(1deg)}100%{transform:none}}
+@media (orientation:portrait) and (max-width:900px) {
+  .rl-login__layout {height:100%;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;padding:max(14px,env(safe-area-inset-top)) 3% max(20px,env(safe-area-inset-bottom));gap:9px}
+  .rl-login__brand {position:static;grid-row:1;margin-left:4%}
+  .rl-login__demo {grid-column:1;grid-row:2;height:100%;container-type:size}
+  .rl-login__tableau {width:min(100cqw,100cqh)}
+  .rl-login__card {grid-row:3;text-align:center;padding:0 3%}
+  .rl-login h1 {font-size:clamp(29px,8vw,50px)}
+  .rl-login__card p {margin:.35em auto 0;max-width:27ch;font-size:clamp(16px,4vw,22px)}
+  .rl-login__signin {width:min(100%,400px);margin-top:.9em}
 }
-.rl-login__brand { grid-area: brand; display:flex; gap:10px; align-items:center; font-size:clamp(20px,2.2vw,32px); letter-spacing:-.045em; }
-.rl-login__brand span { color:#0076b2; }
-.rl-login__mark { width:40px; height:40px; }
-.rl-login__card { grid-area:card; width:fit-content; max-width:100%; padding:clamp(22px,3.4vw,58px); border:1px solid #fff9; border-radius:34px;
-  background:linear-gradient(145deg,#effcffdb,#c4eafbdb); box-shadow:inset 2px 3px 6px #fffc, 0 16px 35px #397b9b26; }
-.rl-login h1 { margin:0; color:#10294d; font-size:clamp(30px,4.2vw,66px); line-height:1.08; letter-spacing:-.055em; }
-.rl-login__card p { margin:12px 0 0; font-size:clamp(15px,1.45vw,21px); color:#355572; }
-.rl-login button { cursor:pointer; font:inherit; font-weight:700; color:#163452; border:1px solid #fff; background:#fcfeff; box-shadow:0 5px 12px #32677f24,inset 0 -2px 2px #cddfea72; }
-.rl-login button:focus-visible { outline:3px solid #075bb1; outline-offset:4px; }
-.rl-login__signin,.rl-login__power { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:44px; }
-.rl-login__signin { width:100%; border-radius:16px; padding:13px 16px; margin-top:26px; }
-.rl-login button:disabled { opacity:.7; cursor:wait; }
-.rl-login__card .rl-login__error { color:#8d2331; overflow-wrap:anywhere; font-size:14px; }
-.rl-login__demo { grid-area:demo; align-self:center; display:grid; justify-items:center; }
-.rl-login__stage { width:100%; height:clamp(180px,65svh,680px); position:relative; }
-.rl-login__scene,.rl-login__stage img,.rl-login__scene canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
-.rl-login__power { padding:8px 18px; border-radius:99px; }
-.rl-login__power[aria-pressed=true] { background:#fff1c4; }
-.rl-login__spinner { animation:rl-spin 1s linear infinite; }
-@keyframes rl-spin { to {transform:rotate(360deg)} }
-@media(max-width:700px) and (orientation:portrait) {
-  .rl-login__layout { padding:16px clamp(14px,5vw,30px) max(16px,env(safe-area-inset-bottom)); grid-template-columns:1fr; grid-template-rows:auto 1fr auto; grid-template-areas:"brand" "demo" "card"; gap:8px; }
-  .rl-login__mark { width:32px; height:32px; }
-  .rl-login__stage { height:clamp(110px,calc(100svh - 295px),55svh); }
-  .rl-login__card { width:100%; max-width:460px; justify-self:center; text-align:center; padding:18px; border-radius:24px; }
-  .rl-login__signin { margin-top:14px; }
-}
-@media(max-height:490px) and (orientation:landscape) {
-  .rl-login__layout { padding:8px 20px; }
-  .rl-login__card { padding:16px; }
-  .rl-login__stage {height:calc(100svh - 110px);}
-  .rl-login__signin { margin-top:12px; }
-}
-@media(prefers-reduced-motion:reduce) { .rl-login__spinner { animation:none; } }
-.rl-login__desk {display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
-.rl-login__monitor {background:#effaff;border:2px solid #fff;border-radius:16px;padding:6px;box-shadow:0 4px 12px #32677f28;}
-.rl-login__modes {display:flex;justify-content:space-around;gap:2px}
-.rl-login .rl-login__modes button {box-shadow:none;border:0;border-radius:8px;background:transparent;font-size:13px;padding:6px 10px;}
-.rl-login .rl-login__modes button[aria-pressed=true] {background:#c5eaf8;color:#103e63}
-.rl-login__readout {display:grid;place-items:center;width:195px;height:34px;font-size:12px;color:#193850;}
-.rl-login__readout img {max-width:100%;max-height:30px}
-.rl-login__stage {height:clamp(150px,57svh,620px)}
-@media(max-width:700px) and (orientation:portrait){
- .rl-login__stage {height:clamp(80px,calc(100svh - 345px),52svh)}
- .rl-login__desk {gap:5px;}
- .rl-login__power {padding-inline:9px;font-size:13px!important;}
- .rl-login__readout {width:165px}
-}
-@media(max-height:490px) and (orientation:landscape){.rl-login__stage{height:calc(100svh - 155px)}}
-@media(max-width:700px) and (orientation:portrait) {
-  .rl-login__layout {height:100%;grid-template-rows:auto minmax(0,1fr) auto}
-  .rl-login__demo {height:100%;min-height:0;align-self:stretch;grid-template-rows:minmax(0,1fr) auto}
-  .rl-login__stage {height:100%;min-height:0}
-}
-@media(max-height:490px) and (orientation:landscape) {
-  .rl-login__layout {height:100%;grid-template-rows:auto minmax(0,1fr)}
-  .rl-login__demo {height:100%;min-height:0;grid-template-rows:minmax(0,1fr) auto}
-  .rl-login__stage {height:100%;min-height:0}
+@media(prefers-reduced-motion:reduce){.rl-login__mascot,.rl-login__spinner{animation:none}}
+.rl-login h1 {font-weight:750}
+.rl-login__jumpers {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:.62;stroke-linecap:round;pointer-events:none}
+@media (orientation:portrait) and (max-width:900px) {
+  .rl-login__layout {grid-template-rows:auto auto auto;align-content:center;gap:clamp(8px,2svh,18px)}
+  .rl-login__demo {height:auto;container-type:normal}
+  .rl-login__tableau {width:min(100%,calc(100svh - 230px))}
 }
