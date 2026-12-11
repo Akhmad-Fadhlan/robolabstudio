@@ -51,20 +51,42 @@ export function mountLoginShowcase(host: HTMLElement, onReady: (value: boolean) 
     oval(robot,gold,x,-1.02,z,.026,.013,.026);
   }
   const point=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
-  const pin=(index:number)=>{
-    const x=.57+index*.07;
-    box(robot,glass,x,-1.19,.04,.07,.12,.07,.015);
-    return point(x,-1.13,.04);
-  };
+  const esp = new T.Group();
+  esp.position.set(.30,-1.02,.17);
+  esp.rotation.x = -Math.PI / 3;
+  robot.add(esp);
+  box(esp,material(0x142637),0,0,0,1.48,.69,.065,.045);
+  box(esp,metal,-.71,0,.06,.20,.27,.13,.024);
+  box(esp,glass,-.79,0,.09,.08,.18,.07,.012);
+  box(esp,metal,.19,0,.055,.51,.39,.047,.015);
+  const print=document.createElement('canvas');
+  print.width=256; print.height=96;
+  const ink=print.getContext('2d')!;
+  ink.font='bold 62px sans-serif'; ink.fillStyle='#152534';
+  ink.textAlign='center'; ink.fillText('ESP32',128,69);
+  const lettering=new T.CanvasTexture(print);
+  const nameplate=new T.Mesh(new T.PlaneGeometry(.48,.20),new T.MeshBasicMaterial({map:lettering,transparent:true}));
+  nameplate.position.set(.19,0,.081); esp.add(nameplate);
+  const pinX=(index:number)=>-.60+index*.10;
+  for(const y of [-.28,.28]) {
+    box(esp,glass,0,y,-.075,1.32,.08,.11,.02);
+    for(let i=0;i<13;i++) {
+      const x=pinX(i);
+      oval(esp,gold,x,y,.038,.031,.03,.008);
+      oval(esp,glass,x,y,.045,.014,.014,.006);
+    }
+  }
+  for(let i=0;i<4;i++) box(esp,metal,-.51+i*.071,.11,.046,.033,.072,.03,.006);
+  const pin=(index:number)=>esp.localToWorld(point(pinX(index),-.28,.052));
   const wire=(mat:T.Material, ...points:T.Vector3[])=>arc(robot,points,.026,mat);
   // Each jumper ends at a header hole or a component lead on the plinth.
   const a=point(-.95,-1.19,.60), k=point(-1.05,-1.19,.60);
-  wire(red,pin(2),point(.18,-.50,.10),point(-.49,-1.20,1.08),point(-.66,-1.20,1.08));
+  wire(red,pin(2),point(-.42,-.89,.63),point(-.49,-1.20,1.08),point(-.66,-1.20,1.08));
   box(robot,metal,-.76,-1.20,1.08,.23,.022,.022,.008);
   const resistor=box(robot,material(0xe0b577),-.76,-1.20,1.08,.17,.074,.074,.03);
   for(const offset of [-.048,-.018,.030]) box(robot,material(0x81392c),resistor.position.x+offset,-1.20,1.08,.012,.076,.076,.004);
   wire(red,point(-.87,-1.20,1.08),point(-.93,-1.20,1.02),a);
-  wire(black,pin(4),point(.32,-.60,.28),point(-.42,-1.20,1.29),point(-1.08,-1.20,1.24),k);
+  wire(black,pin(4),point(-.29,-.93,.84),point(-.42,-1.20,1.29),point(-1.08,-1.20,1.24),k);
   wire(amber,pin(9),point(.55,-1.13,.73),point(.68,-1.21,.92),point(.93,-1.21,.87));
   wire(black,pin(11),point(.88,-1.16,.64),point(1.27,-1.21,.70),point(1.27,-1.21,.87));
   const ray = new T.Raycaster();
@@ -110,7 +132,7 @@ export function mountLoginShowcase(host: HTMLElement, onReady: (value: boolean) 
       canvas.removeEventListener('webglcontextlost',lose); canvas.removeEventListener('webglcontextrestored',restore);
       const materials=new Set<T.Material>();
       scene.traverse(obj=>{if(obj instanceof T.Mesh){obj.geometry.dispose();materials.add(obj.material);}});
-      materials.forEach(mat=>mat.dispose()); renderer.dispose(); canvas.remove();
+      materials.forEach(mat=>mat.dispose()); lettering.dispose(); renderer.dispose(); canvas.remove();
     },
   };
 }

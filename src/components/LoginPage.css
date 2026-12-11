@@ -22,7 +22,7 @@
 .rl-login__mascot {position:absolute;inset:2% 0 auto auto;width:78%;transform-origin:50% 90%;animation:rl-greet 1.2s ease-out both}
 .rl-login__mascot>img {display:block;width:100%}
 .rl-login__crest {position:absolute;left:48%;top:63%;width:11%;height:auto}
-.rl-login__stage {position:absolute;left:18%;bottom:1%;width:82%;height:36%;z-index:2;pointer-events:none}
+.rl-login__stage {position:absolute;left:18%;bottom:3%;width:82%;height:36%;z-index:2;pointer-events:none}
 .rl-login__scene,.rl-login__scene canvas,.rl-login__stage>img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .rl-login__scene {pointer-events:auto}
 .rl-login__monitor {position:absolute;left:1%;top:53%;width:41%;padding:1.4% 1.3% 2%;border-radius:3.4cqw;background:linear-gradient(145deg,#fffef7,#e1d6c3);box-shadow:inset 1px 2px 3px white,inset -2px -3px 4px #ad9c8766,0 6px 10px #39738122;transform:rotate(-2deg);z-index:3}
@@ -32,7 +32,7 @@
 .rl-login__modes button[aria-pressed=true] {background:#84e6ec;box-shadow:inset 0 1px 1px white}
 .rl-login__readout {height:8cqw;display:grid;place-items:center;background:#fcfcfa;border-radius:0 0 1.2cqw 1.2cqw;font-size:clamp(9px,1.85cqw,16px)}
 .rl-login__readout img {max-width:95%;max-height:90%}
-.rl-login__power {position:absolute;bottom:5.1%;left:44%;width:36%;height:7%;border-radius:1.8cqw;border:1px solid #34adc1;background:linear-gradient(#96f3f4,#4dc8da);box-shadow:inset 1px 2px 3px #dcffff,0 3px 5px #405c6266;font-size:clamp(13px,2.8cqw,24px)!important;font-weight:750!important;z-index:4}
+.rl-login__power {position:absolute;bottom:7.1%;left:44%;width:36%;height:7%;border-radius:1.8cqw;border:1px solid #34adc1;background:linear-gradient(#96f3f4,#4dc8da);box-shadow:inset 1px 2px 3px #dcffff,0 3px 5px #405c6266;font-size:clamp(13px,2.8cqw,24px)!important;font-weight:750!important;z-index:4}
 .rl-login__power svg {display:none}
 .rl-login__spinner {animation:rl-spin 1s linear infinite}
 @keyframes rl-spin {to{transform:rotate(360deg)}}
@@ -49,9 +49,12 @@
 }
 @media(prefers-reduced-motion:reduce){.rl-login__mascot,.rl-login__spinner{animation:none}}
 .rl-login h1 {font-weight:750}
-.rl-login__jumpers {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:.62;stroke-linecap:round;pointer-events:none}
 @media (orientation:portrait) and (max-width:900px) {
   .rl-login__layout {grid-template-rows:auto auto auto;align-content:center;gap:clamp(8px,2svh,18px)}
   .rl-login__demo {height:auto;container-type:normal}
   .rl-login__tableau {width:min(100%,calc(100svh - 230px))}
 }
+
+/* Foreground fingertips overlap the breadboard lip, using the same pose and scale. */
+.rl-login__fingers {position:absolute;right:0;top:2%;width:78%;pointer-events:none;z-index:3;clip-path:polygon(82% 86%,91% 84%,98% 87%,99% 93%,96% 97%,86% 96%);transform-origin:50% 90%;animation:rl-greet 1.2s ease-out both}
+@media(prefers-reduced-motion:reduce){.rl-login__fingers{animation:none}}

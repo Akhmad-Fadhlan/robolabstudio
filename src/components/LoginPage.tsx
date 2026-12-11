@@ -77,15 +77,12 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
             <img src={mascot} alt="" fetchPriority="high" />
             <RoboLabMark theme="light" className="rl-login__crest" />
           </div>
-          <svg className="rl-login__jumpers" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M 79.3 48 C 79 59 72 66 78.5 79" stroke="#a62c28" />
-            <path d="M 79.0 49.7 C 78 62 75 65 81 79" stroke="#222e39" />
-          </svg>
-          <div className="rl-login__stage" role="img" aria-label={`Robot melambaikan tangan sambil memegang ESP32 yang terhubung ke tombol dan LED. LED ${lit ? 'menyala' : 'padam'}.`}>
+          <div className="rl-login__stage" role="img" aria-label={`Robot melambaikan tangan sambil memegang breadboard berisi ESP32, tombol, dan LED. LED ${lit ? 'menyala' : 'padam'}.`}>
             {!ready && <img src={`${import.meta.env.BASE_URL}login/robot-${lit ? 'on' : 'off'}.webp`} alt="" />}
             <div className="rl-login__scene" ref={host} />
           </div>
 
+            <img className="rl-login__fingers" src={mascot} alt="" />
             <div className="rl-login__monitor">
               <div className="rl-login__modes" role="group" aria-label="Tampilan meja praktik">
                 {(['Blok', 'Kode', 'Simulasi'] as const).map(mode =>
