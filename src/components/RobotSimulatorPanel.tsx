@@ -704,18 +704,18 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   const nextItem = currentPlan.items[position + 1];
                   const isOpen = expandedStep === position;
                   const numericFields = [
-                    ['index', 'Index', 0, 99],
+                    ['index', 'Langkah', 0, 99],
                     ['triggerValue', 'Durasi', 0, 20000],
                     ['speedL', 'PWM Kiri', -255, 255],
                     ['speedR', 'PWM Kanan', -255, 255],
                     ['brake', 'Rem (ms)', 0, 1000],
-                    ['speedA', 'Speed A', -255, 255],
-                    ['timerValue', 'Durasi A', 0, 10000],
+                    ['speedA', 'PWM jelajah', -255, 255],
+                    ['timerValue', 'Durasi jelajah', 0, 10000],
                   ] as const;
                   const unitOptions = [
                     ['ms', 'ms'],
-                    ['enc_l', 'Enc Kiri'],
-                    ['enc_r', 'Enc Kanan'],
+                    ['enc_l', 'Pulsa kiri'],
+                    ['enc_r', 'Pulsa kanan'],
                   ] as const;
                   const choices = [
                     [
@@ -724,8 +724,8 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                       [
                         ['MAJU', 'Maju'],
                         ['MUNDUR', 'Mundur'],
-                        ['LEFT', 'Belok Kiri'],
-                        ['RIGHT', 'Belok Kanan'],
+                        ['LEFT', 'Putar kiri'],
+                        ['RIGHT', 'Putar kanan'],
                         ['PAUSE', 'Jeda'],
                       ],
                     ],
@@ -751,10 +751,10 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                       'logicOp',
                       'Logika',
                       [
-                        ['EQUAL', 'EQUAL'],
-                        ['AND', 'AND'],
-                        ['OR', 'OR'],
-                        ['XOR', 'XOR'],
+                        ['EQUAL', 'Semua terpilih'],
+                        ['AND', 'Semua (AND)'],
+                        ['OR', 'Salah satu (OR)'],
+                        ['XOR', 'Jumlah ganjil (XOR)'],
                       ],
                     ],
                     ['triggerUnit', 'Satuan', unitOptions],
@@ -766,7 +766,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                         ...hardwareConfig.pids.map((p) => [String(p.id), `PID ${p.id} · ${p.label}`]),
                       ],
                     ],
-                    ['timerUnit', 'Satuan A', unitOptions],
+                    ['timerUnit', 'Satuan jelajah', unitOptions],
                     [
                       'lineColor',
                       'Garis',
@@ -804,7 +804,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                             )}
                           </div>
                           <div className="text-[10px] font-mono opacity-65 mt-0.5 truncate">
-                            {item.triggerMode === 'SENSOR' ? item.sensorPattern : 'Motion'} · PWM {item.speedL}/{item.speedR}
+                            {item.triggerMode === 'SENSOR' ? item.sensorPattern : 'Langsung'} · PWM {item.speedL}/{item.speedR}
                           </div>
                         </div>
                         {isOpen ? (
@@ -877,7 +877,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                             >
                               <option value="">Lanjut ke langkah berikutnya</option>
                               <option value="ACTION">Setelah gerakan &amp; rem</option>
-                              <option value="SPEED_A">Setelah Speed A</option>
+                              <option value="SPEED_A">Setelah jelajah</option>
                             </select>
                           </label>
 
@@ -1058,7 +1058,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                     }}
                     className={inputCls}
                   >
-                    {[2, 4, 5, 6, 8, 12, 14].map((n) => (
+                    {[2, 4, 5, 6, 8, 12, 14, 16].map((n) => (
                       <option key={n} value={n}>
                         {n} Sensor
                       </option>
@@ -1070,13 +1070,13 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   <span className="text-[10px] font-semibold uppercase tracking-wider opacity-65">Mode Baca</span>
                   <select
                     value={hardwareConfig.sensorMode}
-                    disabled={hardwareConfig.sensorCount === 2 || hardwareConfig.sensorCount === 4}
+                    disabled={hardwareConfig.sensorCount === 2 || hardwareConfig.sensorCount === 4 || hardwareConfig.sensorCount > 8}
                     onChange={(e) => updateHardware({ sensorMode: e.target.value as SensorReadMode }, true, false)}
                     className={inputCls}
                   >
-                    <option value="mux_4067">Mux 4067</option>
-                    <option value="mux_4051">Mux 4051</option>
-                    <option value="direct">Direct Pin</option>
+                    <option value="mux_4067">CD74HC4067 (16 kanal)</option>
+                    <option value="mux_4051">74HC4051 (8 kanal)</option>
+                    <option value="direct">Pin langsung</option>
                   </select>
                 </label>
               </div>
@@ -1114,7 +1114,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                     value={hardwareConfig.motorRpm}
                     onChange={(e) =>
                       updateHardware(
-                        { motorPreset: 'custom', motorRpm: Math.max(50, parseInt(e.target.value, 10) || 300) },
+                        { motorPreset: 'custom', motorRpm: Math.max(50, Math.min(3000, parseInt(e.target.value, 10) || 300)) },
                         false,
                         true
                       )
@@ -1131,7 +1131,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                     max={120}
                     value={hardwareConfig.wheelDiameterMm}
                     onChange={(e) =>
-                      updateHardware({ wheelDiameterMm: Math.max(20, parseInt(e.target.value, 10) || 34) })
+                      updateHardware({ wheelDiameterMm: Math.max(20, Math.min(120, parseInt(e.target.value, 10) || 34)) })
                     }
                     className={`${inputCls} font-mono`}
                   />
@@ -1164,6 +1164,17 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   </select>
                 </label>
               </div>
+              {hardwareConfig.hasEncoder && (
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-semibold tracking-wider">Pulsa encoder per putaran (PPR)</span>
+                  <input type="number" min={1} max={4000}
+                    value={hardwareConfig.encoderPpr}
+                    onChange={e => updateHardware({ encoderPpr: Math.max(1, Math.min(4000, Number(e.target.value) || 1)) })}
+                    className={`${inputCls} font-mono`} />
+                  <span className="text-[10px] opacity-70">Program contoh dikalibrasi untuk 360 PPR dan roda 40 mm.</span>
+                </label>
+              )}
+
             </div>
 
             {/* Chassis, Scale, Draw Track & Auto Finish */}

@@ -79,8 +79,8 @@ const registerRobotPlanBlocks = () => {
   const getDurationUnitOptions = (): [string, string][] => {
     return [
       ['ms', 'ms'],
-      ['Enc L', 'enc_l'],
-      ['Enc R', 'enc_r'],
+      ['pulsa kiri', 'enc_l'],
+      ['pulsa kanan', 'enc_r'],
     ];
   };
 
@@ -88,227 +88,137 @@ const registerRobotPlanBlocks = () => {
   Blockly.Blocks['robot_hw_setup'] = {
     init: function (this: Blockly.Block) {
       const pins = getBoardPinOptions(activeRobotHwConfig.mcu);
-      const pwmOpts: [string, string][] = pins.pwmPins.map((p) => [p, p]);
-      const adcOpts: [string, string][] = pins.analogPins.map((p) => [p, p]);
-      const intOpts: [string, string][] = pins.interruptPins.map((p) => [p, p]);
+      const pwmOpts: [string, string][] = pins.pwmPins.map(p => [p, p]);
+      const adcOpts: [string, string][] = pins.analogPins.map(p => [p, p]);
+      const intOpts: [string, string][] = pins.interruptPins.map(p => [p, p]);
+      const sensorOpts: [string, string][] = [2, 4, 5, 6, 8, 12, 14, 16].map(n => [String(n) + ' sensor', String(n)]);
 
-      this.appendDummyInput()
-        .appendField('Setup Robot')
-        .appendField('· PWM L')
-        .appendField(new Blockly.FieldDropdown(pwmOpts), 'PWM_L')
-        .appendField('R')
-        .appendField(new Blockly.FieldDropdown(pwmOpts), 'PWM_R')
-        .appendField('· RPM')
-        .appendField(new Blockly.FieldNumber(activeRobotHwConfig.motorRpm, 50, 3000, 10), 'MOTOR_RPM');
-      const sensorOpts: [string, string][] = [
-        ['2 Sensor', '2'],
-        ['4 Sensor', '4'],
-        ['5 Sensor', '5'],
-        ['6 Sensor', '6'],
-        ['8 Sensor', '8'],
-        ['12 Sensor', '12'],
-        ['14 Sensor (Pro)', '14'],
-      ];
-
-      this.appendDummyInput()
-        .appendField('Sensor')
-        .appendField(new Blockly.FieldDropdown(sensorOpts), 'SENSOR_COUNT')
-        .appendField('Mode')
-        .appendField(
-          new Blockly.FieldDropdown([
-            ['Direct Pin', 'direct'],
-            ['Mux 4067 (16-Ch)', 'mux_4067'],
-            ['Mux 4051 (8-Ch)', 'mux_4051'],
-          ]),
-          'SENSOR_MODE'
-        )
-        .appendField('SIG')
-        .appendField(new Blockly.FieldDropdown(adcOpts), 'MUX_SIG');
-
-      this.appendDummyInput()
-        .appendField('Encoder')
-        .appendField(
-          new Blockly.FieldDropdown([
-            ['Aktif (ms / Enc)', 'YES'],
-            ['Nonaktif (ms)', 'NO'],
-          ]),
-          'HAS_ENCODER'
-        )
-        .appendField('Pin L')
-        .appendField(new Blockly.FieldDropdown(intOpts), 'ENC_L')
-        .appendField('R')
-        .appendField(new Blockly.FieldDropdown(intOpts), 'ENC_R');
+      this.appendDummyInput().appendField('PERSIAPAN ROBOT');
+      this.appendDummyInput().appendField('Motor')
+        .appendField(new Blockly.FieldNumber(activeRobotHwConfig.motorRpm, 50, 3000, 10), 'MOTOR_RPM')
+        .appendField('RPM · PWM kiri').appendField(new Blockly.FieldDropdown(pwmOpts), 'PWM_L')
+        .appendField('kanan').appendField(new Blockly.FieldDropdown(pwmOpts), 'PWM_R');
+      this.appendDummyInput().appendField('Sensor garis')
+        .appendField(new Blockly.FieldDropdown(sensorOpts), 'SENSOR_COUNT');
+      this.appendDummyInput().appendField('Cara baca')
+        .appendField(new Blockly.FieldDropdown([
+          ['Pin langsung', 'direct'], ['Multiplexer 4067', 'mux_4067'], ['Multiplexer 4051', 'mux_4051'],
+        ]), 'SENSOR_MODE')
+        .appendField('Pin sinyal').appendField(new Blockly.FieldDropdown(adcOpts), 'MUX_SIG');
+      this.appendDummyInput().appendField('Encoder')
+        .appendField(new Blockly.FieldDropdown([['Aktif', 'YES'], ['Nonaktif', 'NO']]), 'HAS_ENCODER')
+        .appendField('kiri').appendField(new Blockly.FieldDropdown(intOpts), 'ENC_L')
+        .appendField('kanan').appendField(new Blockly.FieldDropdown(intOpts), 'ENC_R');
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
       this.setColour('#1d4ed8');
-      this.setTooltip(
-        'Otomatis mengatur pin PWM motor, sensor multiplexer / direct pin, interrupt encoder, dan RPM motor ke kode .ino & .py'
-      );
-
-      this.setOnChange(function (this: Blockly.Block, changeEvent: any) {
-        if (!changeEvent || changeEvent.blockId !== this.id) return;
-        if (changeEvent.type !== Blockly.Events.BLOCK_CHANGE) return;
-        if (changeEvent.name === 'SENSOR_COUNT') {
-          const sc = Number(this.getFieldValue('SENSOR_COUNT'));
-          if (sc === 2 || sc === 4) {
-            this.setFieldValue('direct', 'SENSOR_MODE');
-          } else if (sc === 12 || sc === 14) {
-            if (this.getFieldValue('SENSOR_MODE') === 'mux_4051') {
-              this.setFieldValue('mux_4067', 'SENSOR_MODE');
-            }
-          }
-        }
+      this.setTooltip('Atur kecepatan motor, jumlah sensor garis, multiplexer, dan pin encoder. Sensor 12, 14, dan 16 menggunakan multiplexer 4067.');
+      this.setOnChange(function (this: Blockly.Block, event: any) {
+        if (!event || event.blockId !== this.id || event.type !== Blockly.Events.BLOCK_CHANGE) return;
+        if (event.name !== 'SENSOR_COUNT' && event.name !== 'SENSOR_MODE') return;
+        const count = Number(this.getFieldValue('SENSOR_COUNT'));
+        const currentMode = this.getFieldValue('SENSOR_MODE');
+        const newMode = count === 2 || count === 4 ? 'direct' : count > 8 ? 'mux_4067' : currentMode;
+        if (newMode !== currentMode) this.setFieldValue(newMode, 'SENSOR_MODE');
       });
     },
   };
 
-  // 2. Block Container: Buat Plan 1 s/d 10
   Blockly.Blocks['robot_plan_container'] = {
     init: function (this: Blockly.Block) {
-      const planOpts: [string, string][] = Array.from({ length: 10 }, (_, i) => [
-        `Plan ${i + 1}`,
-        String(i + 1),
-      ]);
-      this.appendDummyInput()
-        .appendField('Program')
-        .appendField(new Blockly.FieldDropdown(planOpts), 'PLAN_ID')
-        .appendField('— Urutan Langkah');
-      this.appendStatementInput('STEPS').setCheck(null).appendField('Steps');
+      const planOpts: [string, string][] = Array.from({ length: 10 }, (_, i) => ['Program ' + (i + 1), String(i + 1)]);
+      this.appendDummyInput().appendField('URUTAN GERAK').appendField(new Blockly.FieldDropdown(planOpts), 'PLAN_ID');
+      this.appendStatementInput('STEPS').setCheck(null).appendField('Lakukan berurutan');
       this.setColour('#334155');
-      this.setTooltip('Wadah Plan 1 sampai 10 berisi urutan Index Step robot dan Stop Disini');
+      this.setTooltip('Susun langkah dari atas ke bawah. Setiap langkah dijalankan sesuai urutan.');
     },
   };
 
-  // 3. Block: Jalankan Plan 1 s/d 10
   Blockly.Blocks['robot_run_plan'] = {
     init: function (this: Blockly.Block) {
-      const planOpts: [string, string][] = Array.from({ length: 10 }, (_, i) => [
-        `Plan ${i + 1}`,
-        String(i + 1),
-      ]);
-      this.appendDummyInput()
-        .appendField('Jalankan')
-        .appendField(new Blockly.FieldDropdown(planOpts), 'PLAN_ID');
+      const planOpts: [string, string][] = Array.from({ length: 10 }, (_, i) => ['Program ' + (i + 1), String(i + 1)]);
+      this.appendDummyInput().appendField('Jalankan').appendField(new Blockly.FieldDropdown(planOpts), 'PLAN_ID');
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
       this.setColour('#0f766e');
-      this.setTooltip('Menjalankan Plan 1 s/d 10 yang sudah disusun');
+      this.setTooltip('Pilih program gerakan yang akan dijalankan robot dari start.');
     },
   };
 
-  // 4. Block: Step Index (Compact 3-row engineering layout: Trigger, Action/PWM, PID/Speed A)
   Blockly.Blocks['robot_plan_step'] = {
     init: function (this: Blockly.Block) {
       const presetDropdown = new Blockly.FieldDropdown(function (this: Blockly.FieldDropdown) {
-        const curCount = activeRobotHwConfig?.sensorCount || 6;
-        const opts = getSensorPresetOptions(curCount);
-        const list: [string, string][] = opts.map((opt) => [
-          `[${opt.pattern}]`,
-          opt.pattern,
-        ]);
+        const count = activeRobotHwConfig?.sensorCount || 6;
+        const opts = getSensorPresetOptions(count);
+        const labels: Record<string, string> = {
+          center: 'Tengah', center_left: 'Tengah kiri', center_right: 'Tengah kanan',
+          left: 'Kiri', right: 'Kanan', wings: 'Kedua sisi', all: 'Semua sensor',
+          none: 'Tanpa syarat', custom: 'Kustom',
+        };
+        const list: [string, string][] = opts.map(opt => {
+          const indices = [...opt.pattern].flatMap((ch, index) => ch === '0' ? [index] : []);
+          const sensors = indices.length === 0 ? '' : indices.length === 1 ? ' · S' + indices[0] :
+            indices.every((n, i) => n === indices[0] + i)
+              ? ' · S' + indices[0] + '–S' + indices[indices.length - 1]
+              : ' · ' + indices.length + ' sensor';
+          return [(labels[opt.category] || opt.label) + sensors, opt.pattern];
+        });
         const curVal = this?.getValue?.();
-        if (curVal && !opts.some((o) => o.pattern === curVal)) {
-          list.push([`[${curVal}]`, curVal]);
-        }
+        if (curVal && !opts.some(o => o.pattern === curVal)) list.push(['Kustom · ' + curVal, curVal]);
         return list;
       });
 
-      this.appendDummyInput()
-        .appendField('Step #')
+      this.appendDummyInput().appendField('LANGKAH')
         .appendField(new Blockly.FieldNumber(0, 0, 99, 1), 'INDEX')
-        .appendField('· Pemicu')
-        .appendField(
-          new Blockly.FieldDropdown([
-            ['Sensor', 'SENSOR'],
-            ['Gerak', 'MOTION'],
-          ]),
-          'TRIG_MODE'
-        )
+        .appendField(new Blockly.FieldDropdown([
+          ['Tunggu sensor', 'SENSOR'], ['Langsung bergerak', 'MOTION'],
+        ]), 'TRIG_MODE');
+      this.appendDummyInput().appendField('Sensor')
         .appendField(presetDropdown, 'SENSOR_PRESET')
-        .appendField(
-          new Blockly.FieldDropdown([
-            ['EQUAL', 'EQUAL'],
-            ['AND', 'AND'],
-            ['OR', 'OR'],
-            ['XOR', 'XOR'],
-          ]),
-          'LOGIC_OP'
-        );
-
-      this.appendDummyInput()
-        .appendField('Aksi')
-        .appendField(
-          new Blockly.FieldDropdown([
-            ['Maju', 'MAJU'],
-            ['Mundur', 'MUNDUR'],
-            ['Belok Kiri', 'LEFT'],
-            ['Belok Kanan', 'RIGHT'],
-            ['Jeda', 'PAUSE'],
-          ]),
-          'ACTION'
-        )
+        .appendField(new Blockly.FieldDropdown([
+          ['Semua terpilih', 'EQUAL'], ['Semua (AND)', 'AND'],
+          ['Salah satu (OR)', 'OR'], ['Jumlah ganjil (XOR)', 'XOR'],
+        ]), 'LOGIC_OP');
+      this.appendDummyInput().appendField('Gerak')
+        .appendField(new Blockly.FieldDropdown([
+          ['Maju', 'MAJU'], ['Mundur', 'MUNDUR'], ['Putar kiri', 'LEFT'],
+          ['Putar kanan', 'RIGHT'], ['Berhenti/jeda', 'PAUSE'],
+        ]), 'ACTION')
+        .appendField('selama')
         .appendField(new Blockly.FieldNumber(100, 0, 20000, 1), 'TRIG_VAL')
-        .appendField(new Blockly.FieldDropdown(getDurationUnitOptions), 'TRIG_UNIT')
-        .appendField('· Rem')
-        .appendField(new Blockly.FieldNumber(0, 0, 1000, 1), 'BRAKE')
-        .appendField('· PWM L')
+        .appendField(new Blockly.FieldDropdown(getDurationUnitOptions), 'TRIG_UNIT');
+      this.appendDummyInput().appendField('PWM kiri')
         .appendField(new Blockly.FieldNumber(160, -255, 255, 1), 'SPEED_L')
-        .appendField('R')
-        .appendField(new Blockly.FieldNumber(160, -255, 255, 1), 'SPEED_R');
-
-      this.appendDummyInput()
-        .appendField('Kontrol')
-        .appendField(
-          new Blockly.FieldDropdown([
-            ['PID 1 (Halus)', '1'],
-            ['PID 2 (Standar)', '2'],
-            ['PID 3 (Tikungan)', '3'],
-            ['PID 4 (Cepat)', '4'],
-            ['PID 5 (Presisi)', '5'],
-            ['Tanpa PID', '0'],
-          ]),
-          'PID_ID'
-        )
-        .appendField('· Lanjut A')
+        .appendField('kanan').appendField(new Blockly.FieldNumber(160, -255, 255, 1), 'SPEED_R')
+        .appendField('rem ms').appendField(new Blockly.FieldNumber(0, 0, 1000, 1), 'BRAKE');
+      this.appendDummyInput().appendField('Ikuti garis')
+        .appendField(new Blockly.FieldDropdown([['Hitam', 'HITAM'], ['Putih', 'PUTIH']]), 'LINE_COLOR')
+        .appendField('kontrol')
+        .appendField(new Blockly.FieldDropdown([
+          ['Tanpa PID', '0'], ['PID 1 · Halus', '1'], ['PID 2 · Standar', '2'],
+          ['PID 3 · Tikungan', '3'], ['PID 4 · Cepat', '4'], ['PID 5 · Presisi', '5'],
+        ]), 'PID_ID');
+      this.appendDummyInput().appendField('PWM jelajah')
         .appendField(new Blockly.FieldNumber(120, -255, 255, 1), 'SPEED_A')
-        .appendField(new Blockly.FieldNumber(120, 0, 10000, 1), 'TIMER_VAL')
-        .appendField(new Blockly.FieldDropdown(getDurationUnitOptions), 'TIMER_UNIT')
-        .appendField('· Garis')
-        .appendField(
-          new Blockly.FieldDropdown([
-            ['Hitam', 'HITAM'],
-            ['Putih', 'PUTIH'],
-          ]),
-          'LINE_COLOR'
-        );
-
+        .appendField('selama').appendField(new Blockly.FieldNumber(120, 0, 10000, 1), 'TIMER_VAL')
+        .appendField(new Blockly.FieldDropdown(getDurationUnitOptions), 'TIMER_UNIT');
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
       this.setColour('#2563eb');
-      this.setTooltip(
-        'Langkah Robot: Pemicu (Sensor/Gerak), Aksi & PWM kiri/kanan, lalu lanjut kecepatan A dengan profil PID.'
-      );
+      this.setTooltip('Pemicu menentukan kapan aksi dimulai. Sensor terpilih harus membaca warna garis sesuai logika. PWM 255 = maksimum. Setelah gerak & rem, PWM jelajah mengikuti garis; isi 0 untuk langsung ke langkah berikutnya. Encoder menghitung pulsa roda.');
     },
   };
 
-  // 5. Block: Stop Disini (Interrupt pada Tahap Action / Speed A)
   Blockly.Blocks['robot_plan_stop'] = {
     init: function (this: Blockly.Block) {
-      this.appendDummyInput()
-        .appendField('Hentikan Robot pada')
-        .appendField(
-          new Blockly.FieldDropdown([
-            ['Tahap Action (Sebelum Speed A)', 'ACTION'],
-            ['Tahap Speed A (Setelah Timer)', 'SPEED_A'],
-          ]),
-          'STOP_STAGE'
-        );
+      this.appendDummyInput().appendField('BERHENTI')
+        .appendField(new Blockly.FieldDropdown([
+          ['Setelah gerakan & rem', 'ACTION'], ['Setelah mengikuti garis', 'SPEED_A'],
+        ]), 'STOP_STAGE');
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
       this.setColour('#be123c');
-      this.setTooltip(
-        'Menginterupsi dan menghentikan robot tepat pada Index di atasnya (pada Tahap Action atau Tahap Speed A)'
-      );
+      this.setTooltip('Hentikan program setelah fase yang dipilih pada langkah sebelumnya.');
     },
   };
 };
@@ -3301,6 +3211,8 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
         let sensorMode = (hwBlock.getFieldValue('SENSOR_MODE') || hw.sensorMode) as 'direct' | 'mux_4051' | 'mux_4067';
         if (sensorCount === 2 || sensorCount === 4) {
           sensorMode = 'direct';
+        } else if (sensorCount > 8) {
+          sensorMode = 'mux_4067';
         }
         const muxSig = hwBlock.getFieldValue('MUX_SIG') || hw.pins.muxSig;
         const hasEncoder = (hwBlock.getFieldValue('HAS_ENCODER') || (hw.hasEncoder ? 'YES' : 'NO')) === 'YES';

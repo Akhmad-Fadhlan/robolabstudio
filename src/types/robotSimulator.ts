@@ -7,7 +7,7 @@ export type RobotMcuId =
   | 'ESP32 DevKit V1'
   | 'NodeMCU / ESP8266';
 
-export type SensorCount = 2 | 4 | 5 | 6 | 8 | 12 | 14;
+export type SensorCount = 2 | 4 | 5 | 6 | 8 | 12 | 14 | 16;
 
 export type SensorReadMode = 'direct' | 'mux_4051' | 'mux_4067';
 
@@ -387,11 +387,16 @@ export function normalizeSensorPattern(raw: string, sensorCount: SensorCount): s
     .join('');
 
   if (cleaned.length === sensorCount) return cleaned;
-  if (cleaned.length > sensorCount) return cleaned.slice(0, sensorCount);
-
-  // Build default symmetric pattern like 00xx00
-  const defaultPattern = getDefaultSensorPattern(sensorCount);
-  return (cleaned + defaultPattern.slice(cleaned.length)).slice(0, sensorCount);
+  if (!cleaned.length) return getDefaultSensorPattern(sensorCount);
+  if ([2,4,5,6,8,12,14,16].includes(cleaned.length) && cleaned === getDefaultSensorPattern(cleaned.length as SensorCount)) return getDefaultSensorPattern(sensorCount);
+  if (/^0+$/.test(cleaned)) return '0'.repeat(sensorCount);
+  if (/^x+$/.test(cleaned)) return 'x'.repeat(sensorCount);
+  // Preserve the relative physical side of selected sensor positions when resizing.
+  const next = Array(sensorCount).fill('x');
+  for (let i = 0; i < cleaned.length; i++) {
+    if (cleaned[i] === '0') next[Math.round(i * (sensorCount - 1) / Math.max(1, cleaned.length - 1))] = '0';
+  }
+  return next.join('');
 }
 
 export function getDefaultSensorPattern(sensorCount: SensorCount): string {
@@ -401,7 +406,7 @@ export function getDefaultSensorPattern(sensorCount: SensorCount): string {
   if (sensorCount === 6) return 'xx00xx';
   if (sensorCount === 8) return 'xxx00xxx';
   if (sensorCount === 12) return 'xxxxx00xxxxx';
-  return 'xxxxxx00xxxxxx';
+  return 'x'.repeat((sensorCount - 2) / 2) + '00' + 'x'.repeat((sensorCount - 2) / 2);
 }
 
 export interface SensorPresetOption {
@@ -414,7 +419,7 @@ export interface SensorPresetOption {
 
 /**
  * Returns complete, hardware-calibrated sensor combination presets
- * adapted to the robot's active sensorCount (2, 4, 5, 6, 8, or 12 sensors).
+ * adapted to the robot's active sensorCount (2, 4, 5, 6, 8, 12, 14, or 16 sensors).
  * Supports Center, Center-Left, Center-Right, multiple left/right detector widths,
  * wings (T-junction), and full intersection crosses.
  */
@@ -515,18 +520,14 @@ export function getSensorPresetOptions(sensorCount: SensorCount): SensorPresetOp
       category: 'center_left',
     });
   } else {
-    // 12 sensor
+    const mid = sensorCount / 2;
     options.push({
-      id: 'center_left_1',
-      label: '↖️ Tengah Kiri · 2 Sensor (S4, S5)',
-      pattern: makePat([4, 5]),
-      category: 'center_left',
+      id: 'center_left_1', label: `↖️ Tengah Kiri · 2 Sensor (S${mid-2}, S${mid-1})`,
+      pattern: makePat([mid-2, mid-1]), category: 'center_left',
     });
     options.push({
-      id: 'center_left_2',
-      label: '↖️ Tengah Kiri · 3 Sensor (S3..S5)',
-      pattern: makePat([3, 4, 5]),
-      category: 'center_left',
+      id: 'center_left_2', label: `↖️ Tengah Kiri · 3 Sensor (S${mid-3}..S${mid-1})`,
+      pattern: makePat([mid-3, mid-2, mid-1]), category: 'center_left',
     });
   }
 
@@ -586,18 +587,14 @@ export function getSensorPresetOptions(sensorCount: SensorCount): SensorPresetOp
       category: 'center_right',
     });
   } else {
-    // 12 sensor
+    const mid = sensorCount / 2;
     options.push({
-      id: 'center_right_1',
-      label: '↗️ Tengah Kanan · 2 Sensor (S6, S7)',
-      pattern: makePat([6, 7]),
-      category: 'center_right',
+      id: 'center_right_1', label: `↗️ Tengah Kanan · 2 Sensor (S${mid}, S${mid+1})`,
+      pattern: makePat([mid, mid+1]), category: 'center_right',
     });
     options.push({
-      id: 'center_right_2',
-      label: '↗️ Tengah Kanan · 3 Sensor (S6..S8)',
-      pattern: makePat([6, 7, 8]),
-      category: 'center_right',
+      id: 'center_right_2', label: `↗️ Tengah Kanan · 3 Sensor (S${mid}..S${mid+2})`,
+      pattern: makePat([mid, mid+1, mid+2]), category: 'center_right',
     });
   }
 
@@ -679,10 +676,10 @@ export function getSensorPresetOptions(sensorCount: SensorCount): SensorPresetOp
   // 8. Di Luar Garis (Semua Sensor Lepas Garis)
   options.push({
     id: 'off_line',
-    label: `⭕ Lepas Garis / Luar Garis (${sensorCount} Sensor [${'x'.repeat(sensorCount)}])`,
+    label: `Tanpa syarat sensor (${sensorCount} sensor diabaikan)`,
     pattern: 'x'.repeat(sensorCount),
     category: 'none',
-    description: 'Semua sensor di luar garis / putih',
+    description: 'Semua sensor diabaikan; aksi langsung dijalankan',
   });
 
   const uniqueOptions: SensorPresetOption[] = [];
@@ -706,94 +703,131 @@ export function findMatchingSensorPreset(
   return options.find((opt) => opt.pattern === norm) || null;
 }
 
+// Shared arena scale: the 3D chassis has wheel centers 52 units apart and
+// 12.2-unit reference wheels (40 mm). Simulation origin is the driven axle.
+export const ROBOT_MODEL_SCALE = 1.18;
+export const ROBOT_AXLE_OFFSET = 12;
+export const ROBOT_WHEEL_BASE = 52;
+export const ROBOT_REFERENCE_WHEEL_RADIUS = 12.2;
+export const ROBOT_REFERENCE_WHEEL_MM = 40;
+
+export function robotDriveGeometry(hw: Pick<RobotHardwareConfig, 'wheelDiameterMm' | 'robotScale'>) {
+  const scale = ROBOT_MODEL_SCALE * (hw.robotScale || 1);
+  const radius = ROBOT_REFERENCE_WHEEL_RADIUS * scale * (hw.wheelDiameterMm / ROBOT_REFERENCE_WHEEL_MM);
+  return { scale, radius, circumference: 2 * Math.PI * radius, wheelBase: ROBOT_WHEEL_BASE * scale };
+}
+
+// The optical PCB and pixel sampling use the exact same local positions.
+export function getRobotOpticalLayout(count: number) {
+  const wingWidth = count === 2 ? 18 : count === 4 ? 26 : Math.max(34, Math.min(45, 24 + count * 1.5));
+  const span = count === 2 ? 18 : count === 4 ? 30 : (wingWidth - 4.5) * 2;
+  return {
+    wingWidth,
+    sensors: Array.from({ length: count }, (_, i) => {
+      const frac = count <= 1 ? 0 : i / (count - 1) - 0.5;
+      return { x: 36.2 - Math.pow(Math.abs(frac) * 1.4, 1.55) * 6.5, z: frac * span };
+    }),
+  };
+}
+
+export interface RobotMotionState {
+  x: number; y: number; theta: number;
+  motorSpeedL: number; motorSpeedR: number;
+  encL: number; encR: number;
+  wheelAngleL: number; wheelAngleR: number;
+}
+
+// Integrate differential drive from the actual wheel travel. Encoder-limited
+// steps truncate travel at the target (instead of overshooting one RAF frame).
+export function advanceRobotDrive(
+  state: RobotMotionState, hw: RobotHardwareConfig, pwmL: number, pwmR: number,
+  dtMs: number, limit?: { unit: 'enc_l' | 'enc_r'; remaining: number }
+): RobotMotionState {
+  const { radius, circumference, wheelBase } = robotDriveGeometry(hw);
+  const maxSpeed = circumference * hw.motorRpm / 60;
+  const dt = Math.max(0, dtMs) / 1000;
+  const approach = (previous: number, target: number) => {
+    // PWM zero uses the motor driver's active stop, while acceleration is gradual.
+    if (target === 0) return 0;
+    const change = maxSpeed * dt / 0.15;
+    return previous + Math.max(-change, Math.min(change, target - previous));
+  };
+  let motorSpeedL = approach(state.motorSpeedL, Math.max(-255, Math.min(255, pwmL)) / 255 * maxSpeed);
+  let motorSpeedR = approach(state.motorSpeedR, Math.max(-255, Math.min(255, pwmR)) / 255 * maxSpeed);
+  let dL = motorSpeedL * dt;
+  let dR = motorSpeedR * dt;
+  const ticksPerPx = Math.max(1, hw.encoderPpr) / circumference;
+  if (limit) {
+    const produced = Math.abs(limit.unit === 'enc_l' ? dL : dR) * ticksPerPx;
+    if (produced > Math.max(0, limit.remaining)) {
+      const factor = Math.max(0, limit.remaining) / produced;
+      dL *= factor; dR *= factor;
+      motorSpeedL = 0; motorSpeedR = 0;
+    }
+  }
+  const distance = (dL + dR) / 2;
+  const deltaTheta = (dL - dR) / wheelBase;
+  const middle = state.theta + deltaTheta / 2;
+  const chord = Math.abs(deltaTheta) < 1e-9 ? distance : distance * Math.sin(deltaTheta / 2) / (deltaTheta / 2);
+  return {
+    x: state.x + chord * Math.cos(middle), y: state.y + chord * Math.sin(middle),
+    theta: state.theta + deltaTheta, motorSpeedL, motorSpeedR,
+    encL: state.encL + Math.abs(dL) * ticksPerPx, encR: state.encR + Math.abs(dR) * ticksPerPx,
+    wheelAngleL: state.wheelAngleL + dL / radius, wheelAngleR: state.wheelAngleR + dR / radius,
+  };
+}
+
+export const DEFAULT_ROBOT_TRACK = {
+  start: { x: 155, y: 665, deg: -90 },
+  finish: { x: 1035, y: 155 },
+  // Travel north to row 340, then east to the final column, then north.
+  cornerY: 340,
+};
+
 export function createDefaultRobotHardwareConfig(): RobotHardwareConfig {
   const mcu: RobotMcuId = 'Arduino Uno';
-  const sensorCount: SensorCount = 6;
+  const sensorCount: SensorCount = 16;
   const sensorMode: SensorReadMode = 'mux_4067';
-  const motorRpm = 300;
+  const motorRpm = MOTOR_PRESETS.pg28_1000.rpm;
   return {
     preset: 'line_follower',
-    robotName: 'Robot Line Follower',
+    robotName: 'Robot Line Follower Pro',
     mcu,
     sensorCount,
     sensorMode,
     hasEncoder: true,
-    encoderPpr: 20,
+    encoderPpr: 360,
     ultrasonicMode: 'front',
     hasGripper: false,
-    motorPreset: 'n20_300',
+    motorPreset: 'pg28_1000',
     motorRpm,
-    wheelDiameterMm: 34,
+    wheelDiameterMm: MOTOR_PRESETS.pg28_1000.wheelMm,
     robotScale: 1.0,
     pins: estimateRobotPins(mcu, sensorCount, sensorMode),
     pids: computeAutoPidProfiles(motorRpm, sensorCount),
   };
 }
 
-export function createDefaultRobotPlans(sensorCount: SensorCount = 6): RobotPlan[] {
-  const patCross = '0'.repeat(sensorCount);
-  const patCenter = getDefaultSensorPattern(sensorCount);
-  return [
-    {
-      planId: 1,
-      items: [
-        {
-          type: 'step',
-          index: 0,
-          action: 'MAJU',
-          triggerValue: 100,
-          triggerUnit: 'ms',
-          triggerMode: 'SENSOR',
-          sensorPattern: patCenter,
-          logicOp: 'OR',
-          brake: 20,
-          speedL: 160,
-          speedR: 160,
-          pidId: 2,
-          speedA: 120,
-          timerValue: 150,
-          timerUnit: 'ms',
-          lineColor: 'HITAM',
-        },
-        {
-          type: 'step',
-          index: 1,
-          action: 'RIGHT',
-          triggerValue: 80,
-          triggerUnit: 'ms',
-          triggerMode: 'SENSOR',
-          sensorPattern: patCenter,
-          logicOp: 'OR',
-          brake: 15,
-          speedL: 140,
-          speedR: -140,
-          pidId: 3,
-          speedA: 130,
-          timerValue: 120,
-          timerUnit: 'ms',
-          lineColor: 'HITAM',
-        },
-        {
-          type: 'step',
-          index: 2,
-          action: 'MAJU',
-          triggerValue: 100,
-          triggerUnit: 'ms',
-          triggerMode: 'SENSOR',
-          sensorPattern: patCross,
-          logicOp: 'EQUAL',
-          brake: 30,
-          speedL: 170,
-          speedR: 170,
-          pidId: 4,
-          speedA: 0,
-          timerValue: 100,
-          timerUnit: 'ms',
-          lineColor: 'HITAM',
-        },
-      ],
-    },
-  ];
+export function createDefaultRobotPlans(sensorCount: SensorCount = 16): RobotPlan[] {
+  const hw = createDefaultRobotHardwareConfig();
+  const { circumference, wheelBase } = robotDriveGeometry(hw);
+  const ticks = (distance: number) => Math.round(distance / circumference * hw.encoderPpr);
+  const quarterTurn = ticks(wheelBase * Math.PI / 4);
+  const center = getDefaultSensorPattern(sensorCount);
+  const makeStep = (index: number, action: PlanActionType, distanceTicks: number, pwm: number, sensor = false): RobotPlanStep => ({
+    type: 'step', index, action, triggerValue: distanceTicks, triggerUnit: 'enc_l',
+    triggerMode: sensor ? 'SENSOR' : 'MOTION', sensorPattern: center, logicOp: 'OR',
+    brake: 0, speedL: action === 'LEFT' ? -pwm : pwm, speedR: action === 'RIGHT' ? -pwm : pwm, pidId: 0,
+    speedA: 0, timerValue: 0, timerUnit: 'ms', lineColor: 'HITAM',
+  });
+  const { start, finish, cornerY } = DEFAULT_ROBOT_TRACK;
+  return [{ planId: 1, items: [
+    makeStep(0, 'MAJU', ticks(start.y - cornerY), 255, true),
+    makeStep(1, 'RIGHT', quarterTurn, 110),
+    makeStep(2, 'MAJU', ticks(finish.x - start.x), 255, true),
+    makeStep(3, 'LEFT', quarterTurn, 110),
+    makeStep(4, 'MAJU', ticks(cornerY - finish.y), 255, true),
+  ] }];
 }
 
 /**
@@ -1570,7 +1604,7 @@ export function buildRobotPlanBlocklyXml(
     }
   };
 
-  let yPos = 190;
+  let yPos = 300;
   const planBlocksXml = plansWithBlockIds
     .map((plan) => {
       const chain = buildChainXml(plan.items, 0);
@@ -1578,7 +1612,7 @@ export function buildRobotPlanBlocklyXml(
         <field name="PLAN_ID">${plan.planId}</field>
         ${chain ? `<statement name="STEPS">${chain}</statement>` : ''}
       </block>`;
-      yPos += Math.max(180, plan.items.length * 78 + 90);
+      yPos += Math.max(180, plan.items.length * 180 + 90);
       return xmlBlock;
     })
     .join('\n');

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { UltrasonicMode } from '../../types/robotSimulator';
+import { getRobotOpticalLayout, robotDriveGeometry, ROBOT_AXLE_OFFSET, ROBOT_REFERENCE_WHEEL_RADIUS, ROBOT_REFERENCE_WHEEL_MM, type UltrasonicMode } from '../../types/robotSimulator';
 
 export type RobotCameraMode = 'chase_cam' | '3d_persp' | '2d_top';
 export type RobotChassisFinish = 'print_cobalt' | 'print_carbon' | 'print_arctic';
@@ -32,6 +32,7 @@ export interface ArenaFrameState {
   robotY: number;
   robotTheta: number;
   robotScale: number;
+  wheelDiameterMm: number;
   wheelAngleL: number;
   wheelAngleR: number;
   chassisFinish: RobotChassisFinish;
@@ -604,9 +605,11 @@ export function createRobotArenaThreeScene(
   buildMainChassis();
 
   // ── 2. REAL TURNED SILICONE COMPETITION WHEELS + CNC 5-SPOKE ALLOY HUBS + N20 GEARMOTORS ──
-  const buildWheelAssembly = (side: -1 | 1): { wheelSpinGroup: THREE.Group; encoderGroup: THREE.Group } => {
-    const axleX = -12.0;
-    const axleY = 12.2;
+  const buildWheelAssembly = (side: -1 | 1): { wheelSpinGroup: THREE.Group; encoderGroup: THREE.Group; mount: THREE.Group } => {
+    const axleX = -ROBOT_AXLE_OFFSET;
+    const axleY = ROBOT_REFERENCE_WHEEL_RADIUS;
+    const mount = new THREE.Group();
+    robotRoot.add(mount);
 
     // Brushed stainless-steel cylindrical N20 motor body
     const motorCan = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 11.2, 22), steelMat);
@@ -614,13 +617,13 @@ export function createRobotArenaThreeScene(
     motorCan.position.set(axleX, axleY, side * 11.4);
     motorCan.castShadow = true;
     motorCan.receiveShadow = true;
-    robotRoot.add(motorCan);
+    mount.add(motorCan);
 
     // Rear black plastic motor end-cap
     const endCap = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 1.8, 20), chipMat);
     endCap.rotation.x = Math.PI / 2;
     endCap.position.set(axleX, axleY, side * 5.6);
-    robotRoot.add(endCap);
+    mount.add(endCap);
 
     // Spinning magnetic encoder disc on inner motor tail shaft
     const encoderGroup = new THREE.Group();
@@ -635,31 +638,31 @@ export function createRobotArenaThreeScene(
       pole.rotation.z = a;
       encoderGroup.add(pole);
     }
-    robotRoot.add(encoderGroup);
+    mount.add(encoderGroup);
 
     // Machined solid brass N20 reduction gearbox block
     const gearbox = new THREE.Mesh(new RoundedBoxGeometry(9.0, 9.0, 4.4, 2, 0.7), brassMat);
     gearbox.position.set(axleX, axleY, side * 18.6);
     gearbox.castShadow = true;
     gearbox.receiveShadow = true;
-    robotRoot.add(gearbox);
+    mount.add(gearbox);
 
     // 3D-printed contoured N20 motor clamp bridge with twin M2 hex bolts
     const clampBridge = new THREE.Mesh(new RoundedBoxGeometry(10.6, 7.2, 4.2, 2, 0.9), frameAccentMat);
     clampBridge.position.set(axleX, axleY + 2.4, side * 14.0);
     clampBridge.castShadow = true;
-    robotRoot.add(clampBridge);
+    mount.add(clampBridge);
     for (const bx of [-3.4, 3.4]) {
       const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1.0, 6), steelMat);
       bolt.position.set(axleX + bx, axleY + 6.3, side * 14.0);
-      robotRoot.add(bolt);
+      mount.add(bolt);
     }
 
     // Stainless steel D-shaft coupling gearbox to wheel hub
     const axleShaft = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 5.2, 16), steelMat);
     axleShaft.rotation.x = Math.PI / 2;
     axleShaft.position.set(axleX, axleY, side * 22.0);
-    robotRoot.add(axleShaft);
+    mount.add(axleShaft);
 
     // Rotating wheel group centered at (axleX, axleY, side * 26.0)
     const wheelSpinGroup = new THREE.Group();
@@ -728,8 +731,8 @@ export function createRobotArenaThreeScene(
     axleNut.position.z = side * (halfW + 0.1);
     wheelSpinGroup.add(axleNut);
 
-    robotRoot.add(wheelSpinGroup);
-    return { wheelSpinGroup, encoderGroup };
+    mount.add(wheelSpinGroup);
+    return { wheelSpinGroup, encoderGroup, mount };
   };
 
   const leftDrive = buildWheelAssembly(-1);
@@ -876,6 +879,24 @@ export function createRobotArenaThreeScene(
     const mcuChip = new THREE.Mesh(new RoundedBoxGeometry(6.8, 1.1, 6.8, 2, 0.25), chipMat);
     mcuChip.position.set(10.6, 12.8, 0);
     robotRoot.add(mcuChip);
+    // QFP leads hug each side of the chip; solder joints and decoupling capacitors
+    // give the electronics deck an actual assembled PCB appearance.
+    for (let n = 0; n < 8; n++) {
+      const offset = (n - 3.5) * 0.66;
+      for (const side of [-1, 1]) {
+        const leadA = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 0.28), steelMat);
+        leadA.position.set(10.6 + side * 3.65, 12.46, offset);
+        robotRoot.add(leadA);
+        const leadB = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 1.15), steelMat);
+        leadB.position.set(10.6 + offset, 12.46, side * 3.65);
+        robotRoot.add(leadB);
+      }
+    }
+    for (let n = 0; n < 5; n++) {
+      const cap = new THREE.Mesh(new RoundedBoxGeometry(1.3, 0.5, 0.8, 1, 0.08), brassMat);
+      cap.position.set(7.6 + n * 1.15, 12.65, -5.2);
+      robotRoot.add(cap);
+    }
 
     // Metallic USB-C Port on rear-right PCB edge
     const usbPort = new THREE.Mesh(new RoundedBoxGeometry(4.5, 2.1, 5.4, 2, 0.5), steelMat);
@@ -944,21 +965,24 @@ export function createRobotArenaThreeScene(
     if (builtSensorCount === sensorCount) return;
     builtSensorCount = sensorCount;
 
+    for (const led of sensorLedMeshes) {
+      led.mat.dispose();
+      led.floorMat.dispose();
+    }
+    const disposed = new Set<THREE.BufferGeometry>();
     while (sensorWingGroup.children.length) {
-      const ch = sensorWingGroup.children.pop()!;
+      const ch = sensorWingGroup.children[0];
+      sensorWingGroup.remove(ch);
       ch.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) obj.geometry.dispose();
+        if (obj instanceof THREE.Mesh && !disposed.has(obj.geometry)) {
+          disposed.add(obj.geometry);
+          obj.geometry.dispose();
+        }
       });
     }
     sensorLedMeshes = [];
 
-    const wingW =
-      sensorCount === 2
-        ? 18
-        : sensorCount === 4
-        ? 26
-        : Math.max(34, Math.min(45, 24 + sensorCount * 1.5));
-    const sSpan = sensorCount === 2 ? 18 : sensorCount === 4 ? 30 : (wingW - 4.5) * 2;
+    const { wingWidth: wingW, sensors } = getRobotOpticalLayout(sensorCount);
 
     // Twin Tapered 3D-Printed Carbon/PLA A-Frame Boom Arms (open center window so track line shows through!)
     for (const side of [-1, 1]) {
@@ -1012,6 +1036,36 @@ export function createRobotArenaThreeScene(
       sensorWingGroup.add(bolt);
     }
 
+    // Sensor cable connector and ribbon harness, routed above the rear edge of the PCB.
+    const connector = new THREE.Mesh(new RoundedBoxGeometry(3.3, 2.0, 9.0, 2, 0.25), chipMat);
+    connector.position.set(31.8, 5.8, 0);
+    connector.castShadow = true;
+    sensorWingGroup.add(connector);
+    for (let i = 0; i < 5; i++) {
+      const lateral = (i - 2) * 1.18;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(30.6, 6.3, lateral),
+        new THREE.Vector3(25.5, 7.0, lateral),
+        new THREE.Vector3(19.2, 9.4, lateral),
+        new THREE.Vector3(14.0, 12.5, lateral),
+      ]);
+      const ribbon = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.42, 6, false), i === 0 ? brassMat : chipMat);
+      ribbon.castShadow = true;
+      sensorWingGroup.add(ribbon);
+    }
+    if (sensorCount > 8) {
+      const mux = new THREE.Mesh(new RoundedBoxGeometry(3.4, 0.9, 7.2, 2, 0.18), chipMat);
+      mux.position.set(38.6, 6.15, 0);
+      sensorWingGroup.add(mux);
+      for (let i = 0; i < 8; i++) {
+        for (const side of [-1, 1]) {
+          const lead = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.2, 0.28), steelMat);
+          lead.position.set(38.6 + side * 1.83, 5.95, (i - 3.5) * 0.77);
+          sensorWingGroup.add(lead);
+        }
+      }
+    }
+
     // Exact SMD Optical Sensor LEDs aligned with sampleSensorsAtPose() coordinates
     const smdHousingGeo = new RoundedBoxGeometry(1.8, 0.7, 1.5, 1, 0.15);
     const domeGeo = new THREE.SphereGeometry(1.1, 12, 10);
@@ -1019,13 +1073,22 @@ export function createRobotArenaThreeScene(
     floorDotGeo.rotateX(-Math.PI / 2);
 
     for (let i = 0; i < sensorCount; i++) {
-      const frac = sensorCount <= 1 ? 0 : i / (sensorCount - 1) - 0.5;
-      const lz = frac * sSpan;
-      const lx = 36.2 - Math.pow(Math.abs(frac) * 1.4, 1.55) * 6.5;
+      const { x: lx, z: lz } = sensors[i];
 
       const smdBase = new THREE.Mesh(smdHousingGeo, chipMat);
       smdBase.position.set(lx, 6.2, lz);
+      smdBase.castShadow = true;
       sensorWingGroup.add(smdBase);
+
+      // Two copper pads and the underside emitter/receiver package are visible from low angles.
+      for (const offset of [-0.9, 0.9]) {
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.2, 1.2), brassMat);
+        pad.position.set(lx + offset, 2.1, lz);
+        sensorWingGroup.add(pad);
+      }
+      const receiver = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55, 1.8), chipMat);
+      receiver.position.set(lx, 1.8, lz);
+      sensorWingGroup.add(receiver);
 
       const ledMat = new THREE.MeshStandardMaterial({
         color: finish.ledOff,
@@ -1138,10 +1201,21 @@ export function createRobotArenaThreeScene(
     rebuildSensorWing(st.sensorCount, finish);
 
     // 5. Update Robot Transform, Wheel Rotation, Sensor LEDs, Encoders & Live OLED
-    const rScale = (st.robotScale || 1.0) * 1.18;
-    robotRoot.position.set(st.robotX, 0, st.robotY);
+    const { scale: rScale } = robotDriveGeometry(st);
+    const frontOffset = ROBOT_AXLE_OFFSET * rScale;
+    robotRoot.position.set(
+      st.robotX + frontOffset * Math.cos(st.robotTheta), 0,
+      st.robotY + frontOffset * Math.sin(st.robotTheta)
+    );
     robotRoot.rotation.set(0, -st.robotTheta, 0);
     robotRoot.scale.set(rScale, rScale, rScale);
+
+    // Match configured wheel diameter, keep tire contact on the floor and motor shaft aligned.
+    const wheelScale = st.wheelDiameterMm / ROBOT_REFERENCE_WHEEL_MM;
+    for (const drive of [leftDrive, rightDrive]) {
+      drive.mount.position.y = ROBOT_REFERENCE_WHEEL_RADIUS * (wheelScale - 1);
+      drive.wheelSpinGroup.scale.set(wheelScale, wheelScale, 1);
+    }
 
     // Independent differential wheel rotation (moving forward +X rolls clockwise = -Z)
     leftDrive.wheelSpinGroup.rotation.z = -st.wheelAngleL;
@@ -1149,8 +1223,8 @@ export function createRobotArenaThreeScene(
     leftDrive.encoderGroup.visible = st.hasEncoder;
     rightDrive.encoderGroup.visible = st.hasEncoder;
     if (st.hasEncoder) {
-      leftDrive.encoderGroup.rotation.z = -st.wheelAngleL * 3;
-      rightDrive.encoderGroup.rotation.z = -st.wheelAngleR * 3;
+      leftDrive.encoderGroup.rotation.z = -st.wheelAngleL;
+      rightDrive.encoderGroup.rotation.z = -st.wheelAngleR;
     }
 
     ultrasonicGroup.visible = st.ultrasonicMode !== 'none';

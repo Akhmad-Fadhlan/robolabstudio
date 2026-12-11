@@ -30,6 +30,11 @@ import {
   evaluateSensorPatternMatch,
   normalizeSensorPattern,
   parseRobotPlansFromCode,
+  advanceRobotDrive,
+  getRobotOpticalLayout,
+  ROBOT_AXLE_OFFSET,
+  robotDriveGeometry,
+  DEFAULT_ROBOT_TRACK,
 } from '../types/robotSimulator';
 import { RobotSimulatorPanel } from './RobotSimulatorPanel';
 import {
@@ -148,9 +153,9 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   const [lastDrawPoint, setLastDrawPoint] = useState<{ x: number; y: number } | null>(null);
 
   // Start & Finish coordinates in track space (1200 x 800)
-  const [startPos, setStartPos] = useState<{ x: number; y: number }>({ x: 155, y: 665 });
-  const [finishPos, setFinishPos] = useState<{ x: number; y: number }>({ x: 1035, y: 155 });
-  const [initialHeadingDeg, setInitialHeadingDeg] = useState<number>(-90); // -90 = facing UP
+  const [startPos, setStartPos] = useState<{ x: number; y: number }>({ x: DEFAULT_ROBOT_TRACK.start.x, y: DEFAULT_ROBOT_TRACK.start.y });
+  const [finishPos, setFinishPos] = useState<{ x: number; y: number }>({ ...DEFAULT_ROBOT_TRACK.finish });
+  const [initialHeadingDeg, setInitialHeadingDeg] = useState<number>(DEFAULT_ROBOT_TRACK.start.deg); // -90 = facing UP
 
   // Docked right engineering inspector & modals
   const [rightTab, setRightTab] = useState<'gui' | 'plan' | 'pid' | 'hardware'>('gui');
@@ -170,10 +175,10 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   const [activeCheckpoint, setActiveCheckpoint] = useState<number>(0); // 0 = ST, 1..6 = CP1..CP6
   const [checkpoints, setCheckpoints] = useState<Record<number, CheckpointPose>>({
     1: { x: 155, y: 520, deg: -90, stepIndex: 0, saved: true },
-    2: { x: 155, y: 340, deg: 0, stepIndex: 1, saved: true },
-    3: { x: 420, y: 340, deg: -90, stepIndex: 2, saved: true },
-    4: { x: 720, y: 155, deg: 90, stepIndex: 3, saved: true },
-    5: { x: 720, y: 520, deg: 0, stepIndex: 4, saved: true },
+    2: { x: 155, y: 340, deg: -90, stepIndex: 1, saved: true },
+    3: { x: 155, y: 340, deg: 0, stepIndex: 2, saved: true },
+    4: { x: 1035, y: 340, deg: 0, stepIndex: 3, saved: true },
+    5: { x: 1035, y: 340, deg: -90, stepIndex: 4, saved: true },
   });
   const [oledMenuPage, setOledMenuPage] = useState<'home' | 'calibrate' | 'plan' | 'pid'>('home');
   const [oledCursor, setOledCursor] = useState<number>(0);
@@ -227,9 +232,9 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
 
   // Robot live state
   const [, setRobotPose] = useState<{ x: number; y: number; theta: number }>({
-    x: 155,
-    y: 665,
-    theta: -Math.PI / 2,
+    x: DEFAULT_ROBOT_TRACK.start.x,
+    y: DEFAULT_ROBOT_TRACK.start.y,
+    theta: DEFAULT_ROBOT_TRACK.start.deg * Math.PI / 180,
   });
   const [simElapsedSec, setSimElapsedSec] = useState<number>(0);
   const [sensorReadings, setSensorReadings] = useState<boolean[]>(
@@ -247,7 +252,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   }>({
     stepIndex: null,
     stage: 'READY',
-    message: 'Siap menjalankan Plan',
+    message: 'Siap menjalankan program',
     stoppedByInterrupt: false,
   });
 
@@ -298,9 +303,9 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
 
   // Mutable simulation physics state inside RAF
   const simStateRef = useRef({
-    x: 155,
-    y: 665,
-    theta: -Math.PI / 2,
+    x: DEFAULT_ROBOT_TRACK.start.x,
+    y: DEFAULT_ROBOT_TRACK.start.y,
+    theta: DEFAULT_ROBOT_TRACK.start.deg * Math.PI / 180,
     elapsedMs: 0,
     encL: 0,
     encR: 0,
@@ -313,6 +318,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     pidLastErr: 0,
     pidLastUpdateMs: -Infinity,
     pidCorrection: 0,
+    motorSpeedL: 0,
+    motorSpeedR: 0,
     wheelAngleL: 0,
     wheelAngleR: 0,
     finished: false,
@@ -604,16 +611,16 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       });
       resetRobotToStart(205, 645, -90);
     } else if (id === 'maze') {
-      setStartPos({ x: 155, y: 665 });
-      setFinishPos({ x: 1035, y: 155 });
+      setStartPos({ x: DEFAULT_ROBOT_TRACK.start.x, y: DEFAULT_ROBOT_TRACK.start.y });
+      setFinishPos({ ...DEFAULT_ROBOT_TRACK.finish });
       setCheckpoints({
         1: { x: 155, y: 520, deg: -90, stepIndex: 0, saved: true },
-        2: { x: 155, y: 340, deg: 0, stepIndex: 1, saved: true },
-        3: { x: 420, y: 340, deg: -90, stepIndex: 2, saved: true },
-        4: { x: 720, y: 155, deg: 90, stepIndex: 3, saved: true },
-        5: { x: 720, y: 520, deg: 0, stepIndex: 4, saved: true },
+        2: { x: 155, y: 340, deg: -90, stepIndex: 1, saved: true },
+        3: { x: 155, y: 340, deg: 0, stepIndex: 2, saved: true },
+        4: { x: 1035, y: 340, deg: 0, stepIndex: 3, saved: true },
+        5: { x: 1035, y: 340, deg: -90, stepIndex: 4, saved: true },
       });
-      resetRobotToStart(155, 665, -90);
+      resetRobotToStart(DEFAULT_ROBOT_TRACK.start.x, DEFAULT_ROBOT_TRACK.start.y, DEFAULT_ROBOT_TRACK.start.deg);
     } else if (id === 'pro') {
       setStartPos({ x: 145, y: 660 });
       setFinishPos({ x: 1035, y: 635 });
@@ -674,6 +681,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         pidLastErr: 0,
         pidLastUpdateMs: -Infinity,
         pidCorrection: 0,
+        motorSpeedL: 0,
+        motorSpeedR: 0,
         wheelAngleL: 0,
         wheelAngleR: 0,
         finished: false,
@@ -689,7 +698,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       setExecStatus({
         stepIndex: null,
         stage: 'READY',
-        message: 'Siap menjalankan Plan',
+        message: 'Siap menjalankan program',
         stoppedByInterrupt: false,
       });
       onHighlightChange?.({
@@ -713,38 +722,40 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       const analogVals: number[] = Array(count).fill(3800);
       if (!img) return results;
 
-      const rScale = (hardwareConfig.robotScale || 1.0) * 1.18;
-      const sensorWingWidth =
-        count === 2 ? 16 : count === 4 ? 24 : Math.max(33, Math.min(44, 24 + count * 1.6));
-      const sSpan = count === 2 ? 16 : count === 4 ? 30 : (sensorWingWidth - 5) * 2;
+      const rScale = robotDriveGeometry(hardwareConfig).scale;
+      const { sensors } = getRobotOpticalLayout(count);
       const lumaThreshold = Math.round((sensorSensitivity / 100) * 230);
-
       const cosT = Math.cos(rTheta);
       const sinT = Math.sin(rTheta);
 
       for (let i = 0; i < count; i++) {
-        const frac = count <= 1 ? 0 : i / (count - 1) - 0.5;
-        const ly = frac * sSpan;
-        const lx = 35 - Math.abs(frac) * 5;
+        // The simulation origin is the axle, 12 model units behind the chassis origin.
+        const lx = sensors[i].x + ROBOT_AXLE_OFFSET;
+        const ly = sensors[i].z;
         const sx = Math.round(rx + (lx * cosT - ly * sinT) * rScale);
         const sy = Math.round(ry + (lx * sinT + ly * cosT) * rScale);
-
-        if (sx >= 0 && sx < TRACK_W && sy >= 0 && sy < TRACK_H) {
-          const idx = (sy * TRACK_W + sx) * 4;
-          const r = img.data[idx];
-          const g = img.data[idx + 1];
-          const b = img.data[idx + 2];
-          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-          // 12-bit optical ADC reading (0 = deep black, 4095 = pure white)
-          analogVals[i] = Math.round((luma / 255) * 4095);
-          const isDark = luma < lumaThreshold;
-          results[i] = lineColor === 'HITAM' ? isDark : !isDark;
+        if (sx < 0 || sx >= TRACK_W || sy < 0 || sy >= TRACK_H) continue;
+        // Average a small optical footprint instead of sampling a single pixel.
+        let total = 0;
+        let samples = 0;
+        for (const dx of [-2, 0, 2]) {
+          for (const dy of [-2, 0, 2]) {
+            const px = Math.max(0, Math.min(TRACK_W - 1, sx + dx));
+            const py = Math.max(0, Math.min(TRACK_H - 1, sy + dy));
+            const idx = (py * TRACK_W + px) * 4;
+            total += 0.299 * img.data[idx] + 0.587 * img.data[idx + 1] + 0.114 * img.data[idx + 2];
+            samples++;
+          }
         }
+        const luma = total / samples;
+        analogVals[i] = Math.round((luma / 255) * 4095);
+        const isDark = luma < lumaThreshold;
+        results[i] = lineColor === 'HITAM' ? isDark : !isDark;
       }
       sensorAnalogRef.current = analogVals;
       return results;
     },
-    [hardwareConfig.sensorCount, hardwareConfig.robotScale, sensorSensitivity]
+    [hardwareConfig.sensorCount, hardwareConfig.robotScale, hardwareConfig.wheelDiameterMm, sensorSensitivity]
   );
 
   // Upload PDF or Image Track handler (renders via pdf.js CDN or fallback vector/image parser)
@@ -981,6 +992,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         pidLastErr: 0,
         pidLastUpdateMs: -Infinity,
         pidCorrection: 0,
+        motorSpeedL: 0,
+        motorSpeedR: 0,
         wheelAngleL: 0,
         wheelAngleR: 0,
         finished: false,
@@ -1034,7 +1047,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           setExecStatus({
             stepIndex: null,
             stage: 'FINISHED',
-            message: `Plan ${currentPlan.planId} selesai (${(s.elapsedMs / 1000).toFixed(2)}s)`,
+            message: `Program ${currentPlan.planId} selesai (${(s.elapsedMs / 1000).toFixed(2)}s)`,
             stoppedByInterrupt: false,
           });
           onHighlightChange?.({
@@ -1109,10 +1122,10 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           const hasDurationElapsed = (targetVal: number, unit: 'ms' | 'enc_l' | 'enc_r'): boolean => {
             if (targetVal <= 0) return true;
             if (hardwareConfig.hasEncoder && unit === 'enc_l') {
-              return Math.abs(s.encL - s.stageStartEncL) >= targetVal;
+              return Math.abs(s.encL - s.stageStartEncL) >= targetVal - 1e-6;
             }
             if (hardwareConfig.hasEncoder && unit === 'enc_r') {
-              return Math.abs(s.encR - s.stageStartEncR) >= targetVal;
+              return Math.abs(s.encR - s.stageStartEncR) >= targetVal - 1e-6;
             }
             return s.elapsedMs - s.stageStartMs >= targetVal;
           };
@@ -1157,7 +1170,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 setExecStatus({
                   stepIndex: step.index,
                   stage: 'WAIT_TRIGGER',
-                  message: `Index #${step.index} [SENSOR: ${step.sensorPattern}] · Menunggu Terdeteksi`,
+                  message: `Langkah ${step.index} · Menunggu pola sensor ${step.sensorPattern}`,
                   stoppedByInterrupt: false,
                 });
               }
@@ -1170,7 +1183,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             setExecStatus({
               stepIndex: step.index,
               stage: 'ACTION',
-              message: `Index #${step.index} [AKSI: ${step.action} ${trigVal} ${step.triggerUnit.toUpperCase()}] · Speed L:${step.speedL} R:${step.speedR}`,
+              message: `Langkah ${step.index} · ${step.action} selama ${trigVal} ${step.triggerUnit === 'ms' ? 'ms' : step.triggerUnit === 'enc_l' ? 'pulsa kiri' : 'pulsa kanan'} · PWM ${step.speedL}/${step.speedR}`,
               stoppedByInterrupt: false,
             });
 
@@ -1202,7 +1215,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             setExecStatus({
               stepIndex: step.index,
               stage: 'BRAKE',
-              message: `Index #${step.index} [PENGEREMAN: ${brakeMs}ms]`,
+              message: `Langkah ${step.index} · Rem ${brakeMs} ms`,
               stoppedByInterrupt: false,
             });
 
@@ -1237,7 +1250,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             setExecStatus({
               stepIndex: step.index,
               stage: 'SPEED_A',
-              message: `Index #${step.index} [SPEED A: ${step.speedA}] · Mengikuti Garis · Timer ${step.timerValue} ${step.timerUnit.toUpperCase()}`,
+              message: `Langkah ${step.index} · Ikuti garis, PWM ${step.speedA} · ${step.timerValue} ${step.timerUnit === 'ms' ? 'ms' : step.timerUnit === 'enc_l' ? 'pulsa kiri' : 'pulsa kanan'}`,
               stoppedByInterrupt: false,
             });
 
@@ -1297,30 +1310,19 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             });
           }
 
-          // Differential drive kinematics calibrated to Motor RPM & Wheel Diameter
-          // v_max (px/s) proportional to RPM * wheelDiameterMm
-          const rpmScale = (hardwareConfig.motorRpm / 300) * (hardwareConfig.wheelDiameterMm / 34);
-          const maxPxPerSec = 175 * rpmScale;
-          const vL = (cmdSpeedL / 255) * maxPxPerSec;
-          const vR = (cmdSpeedR / 255) * maxPxPerSec;
-          const dtSec = dtMs / 1000;
-
-          const vLinear = (vL + vR) / 2;
-          const wheelBasePx = 42 * (hardwareConfig.robotScale || 1.0);
-          const omega = (vL - vR) / wheelBasePx;
-
-          s.x = Math.max(35, Math.min(TRACK_W - 35, s.x + vLinear * Math.cos(s.theta) * dtSec));
-          s.y = Math.max(35, Math.min(TRACK_H - 35, s.y + vLinear * Math.sin(s.theta) * dtSec));
-          s.theta += omega * dtSec;
+          // Motor motion, wheel rotation and encoder pulses share the same geometry.
+          // Limit travel in encoder-controlled phases so frame rate cannot overshoot a turn.
+          const unit = s.subStage === 'ACTION' && step.action !== 'PAUSE' ? step.triggerUnit
+            : s.subStage === 'SPEED_A' ? step.timerUnit : 'ms';
+          const target = s.subStage === 'ACTION' ? step.triggerValue : step.timerValue;
+          const limit: Parameters<typeof advanceRobotDrive>[5] = hardwareConfig.hasEncoder && (unit === 'enc_l' || unit === 'enc_r')
+            ? { unit, remaining: target - (unit === 'enc_l' ? s.encL - s.stageStartEncL : s.encR - s.stageStartEncR) }
+            : undefined;
+          const motion = advanceRobotDrive(s, hardwareConfig, s.finished ? 0 : cmdSpeedL, s.finished ? 0 : cmdSpeedR, dtMs, limit);
+          Object.assign(s, motion);
+          s.x = Math.max(35, Math.min(TRACK_W - 35, s.x));
+          s.y = Math.max(35, Math.min(TRACK_H - 35, s.y));
           s.elapsedMs += dtMs;
-          s.wheelAngleL += vL * dtSec * 0.14;
-          s.wheelAngleR += vR * dtSec * 0.14;
-
-          // Update wheel encoders based on RPM & PPR
-          const revsPerSecL = (Math.abs(cmdSpeedL) / 255) * (hardwareConfig.motorRpm / 60);
-          const revsPerSecR = (Math.abs(cmdSpeedR) / 255) * (hardwareConfig.motorRpm / 60);
-          s.encL += revsPerSecL * hardwareConfig.encoderPpr * dtSec;
-          s.encR += revsPerSecR * hardwareConfig.encoderPpr * dtSec;
 
           // Ultrasonic distance to arena walls
           const distToWallX = Math.cos(s.theta) > 0 ? (TRACK_W - s.x) / Math.cos(s.theta) : -s.x / Math.cos(s.theta);
@@ -1347,7 +1349,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             setExecStatus({
               stepIndex: step.index,
               stage: 'FINISH',
-              message: `Finis tercapai · ${(s.elapsedMs / 1000).toFixed(2)}s`,
+              message: `Finish tercapai · ${(s.elapsedMs / 1000).toFixed(2)}s`,
               stoppedByInterrupt: false,
             });
           }
@@ -1408,6 +1410,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
         robotY: s.y,
         robotTheta: s.theta,
         robotScale: hardwareConfig.robotScale || 1.0,
+        wheelDiameterMm: hardwareConfig.wheelDiameterMm,
         wheelAngleL: s.wheelAngleL,
         wheelAngleR: s.wheelAngleR,
         chassisFinish: robotChassisStyle,
@@ -1516,6 +1519,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
     const merged: RobotHardwareConfig = { ...hardwareConfig, ...patch };
     if (merged.sensorCount === 2 || merged.sensorCount === 4) {
       merged.sensorMode = 'direct';
+    } else if (merged.sensorCount > 8) {
+      merged.sensorMode = 'mux_4067';
     }
     if (recalcPins) {
       merged.pins = estimateRobotPins(merged.mcu, merged.sensorCount, merged.sensorMode);
