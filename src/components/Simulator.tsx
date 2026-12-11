@@ -2,6 +2,7 @@ import { WokwiPart, type WokwiPin, wokwiPartHeight, wokwiPartName, wokwiPartPinI
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Cpu, RotateCcw, Zap, Trash2, Edit3, Move, Wifi, Palette, Check, Bot, Plus, ChevronDown, Grid, Layers, SlidersHorizontal, X } from 'lucide-react';
 import { RobotArena3D } from './RobotArena3D';
+import { getBoardGeometry, getBoardPinCenters, getBoardPinRadii } from './simulator/boardGeometry';
 import {
   type RobotHardwareConfig,
   type RobotPlan,
@@ -562,6 +563,9 @@ export const Simulator: React.FC<SimulatorProps> = ({
     const isArduino = board === 'Arduino Uno';
     const isMicrobit = board === 'BBC micro:bit';
     const isEsp8266 = board.toLowerCase().includes('esp8266') || board.toLowerCase().includes('esp266') || board.toLowerCase().includes('nodemcu');
+
+    // The additional board photos provide manual pin wiring; there is no validated automatic routing profile yet.
+    if (getBoardGeometry(board).asset) return;
 
     const list = componentsToWire || activeComponents;
     if (!list || list.length === 0) return;
@@ -1583,182 +1587,16 @@ export const Simulator: React.FC<SimulatorProps> = ({
   };
 
   const gndPins = [
-    'GND', 'GND_L', 'GND_R', 'GND_T', 'GND_B', 'GND_P', 'PAD_GND', 'GND_M', 'G_M', 'GND_L2', 'GND_R2',
+    'GND', 'GND_L', 'GND_R', 'GND_T', 'GND_B', 'GND_P', 'PAD_GND', 'GND_M', 'G_M', 'GND_L2', 'GND_R2', 'GND_M2', 'GND_L3', 'GND_L4', 'GND_R3', 'GND_T2', 'AGND',
     ...(board === 'BBC micro:bit' ? Array.from({ length: 21 }, (_, i) => `G${i}`) : [])
   ];
 
-  // Define Pins coordinates dynamically based on component positions (Mapping to Custom SVGs)
+  const boardGeometry = getBoardGeometry(board);
+  // Convert measured image coordinates to canvas coordinates, matching the image transform.
   const getPins = (): Pin[] => {
     const bx = positions.board.x;
     const by = positions.board.y;
-    const isEsp8266 = board.toLowerCase().includes('esp8266') || board.toLowerCase().includes('esp266') || board.toLowerCase().includes('nodemcu');
-    
-    let mcuPins: Pin[] = [];
-    if (board === 'Arduino Uno') {
-      mcuPins = [
-        // ── Arduino Uno Top Digital Header (scaled: 250→340, ratio 1.36)
-        { id: 'AREF', name: 'AREF',  cx: bx + 119.1, cy: by + 16.2,  type: 'mcu' },
-        { id: 'GND_T',name: 'GND',   cx: bx + 130.0, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D13',  name: 'D13',   cx: bx + 140.5, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D12',  name: 'D12',   cx: bx + 151.2, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D11',  name: 'D11',   cx: bx + 161.9, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D10',  name: 'D10',   cx: bx + 172.9, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D9',   name: 'D9',    cx: bx + 184.0, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D8',   name: 'D8',    cx: bx + 194.9, cy: by + 16.2,  type: 'mcu' },
-        // Gap between D8 and D7
-        { id: 'D7',   name: 'D7',    cx: bx + 216.1, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D6',   name: 'D6',    cx: bx + 234.9, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D5',   name: 'D5',    cx: bx + 245.9, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D4',   name: 'D4',    cx: bx + 256.2, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D3',   name: 'D3',    cx: bx + 266.9, cy: by + 16.2,  type: 'mcu' },
-        { id: 'D2',   name: 'D2',    cx: bx + 278.1, cy: by + 16.2,  type: 'mcu' },
-        { id: 'TX0_A',name: 'TX (D1)',cx: bx + 289.0, cy: by + 16.2,  type: 'mcu' },
-        { id: 'RX0_A',name: 'RX (D0)',cx: bx + 299.5, cy: by + 16.2,  type: 'mcu' },
-
-        // ── Arduino Uno Bottom Power + Analog Header (scaled Y: 161.6×1.36→219.8)
-        { id: 'IOREF',name: 'IOREF', cx: bx + 152.7, cy: by + 219.8, type: 'mcu' },
-        { id: 'RST',  name: 'RESET', cx: bx + 163.7, cy: by + 219.8, type: 'mcu' },
-        { id: '3V3',  name: '3.3V',  cx: bx + 174.1, cy: by + 219.8, type: 'mcu' },
-        { id: '5V',   name: '5V',    cx: bx + 184.8, cy: by + 219.8, type: 'mcu' },
-        { id: 'GND_B',name: 'GND',   cx: bx + 195.8, cy: by + 219.8, type: 'mcu' },
-        { id: 'GND_P',name: 'GND',   cx: bx + 206.9, cy: by + 219.8, type: 'mcu' },
-        { id: 'VIN',  name: 'VIN',   cx: bx + 217.3, cy: by + 219.8, type: 'mcu' },
-        // Gap then analog
-        { id: 'A0',   name: 'A0',    cx: bx + 250.4, cy: by + 219.8, type: 'mcu' },
-        { id: 'A1',   name: 'A1',    cx: bx + 261.3, cy: by + 219.8, type: 'mcu' },
-        { id: 'A2',   name: 'A2',    cx: bx + 272.1, cy: by + 219.8, type: 'mcu' },
-        { id: 'A3',   name: 'A3',    cx: bx + 283.2, cy: by + 219.8, type: 'mcu' },
-        { id: 'A4',   name: 'A4',    cx: bx + 293.8, cy: by + 219.8, type: 'mcu' },
-        { id: 'A5',   name: 'A5',    cx: bx + 304.4, cy: by + 219.8, type: 'mcu' },
-      ];
-    } else if (board === 'BBC micro:bit') {
-      mcuPins = [
-        // 5 Big Gold Hole Pads at the bottom edge (P0, P1, 3V, GND, P2) - aligned to actual gold pads
-        { id: 'PAD0',    name: 'P0 Pad (Analog/Digital)', cx: bx + 115, cy: by + 226, type: 'mcu' },
-        { id: 'PAD_3V',  name: '3V Pad (3.3V Power Out)', cx: bx + 160, cy: by + 226, type: 'mcu' },
-        { id: 'PAD1',    name: 'P1 Pad (Analog/Digital)', cx: bx + 205, cy: by + 226, type: 'mcu' },
-        { id: 'PAD_GND', name: 'GND Pad (Ground)',        cx: bx + 250, cy: by + 226, type: 'mcu' },
-        { id: 'PAD2',    name: 'P2 Pad (Analog/Digital)', cx: bx + 295, cy: by + 226, type: 'mcu' },
-
-        // Column of red/black pin headers on the far left (5V, GND, V, G, S) - aligned at cx=52 and shifted up
-        { id: '5V_M',  name: '5V Pin Header',        cx: bx + 52, cy: by + 118, type: 'mcu' },
-        { id: 'GND_M', name: 'GND Pin Header',       cx: bx + 52, cy: by + 133, type: 'mcu' },
-        { id: 'V_M',   name: 'V (3.3V) Pin Header',  cx: bx + 52, cy: by + 148, type: 'mcu' },
-        { id: 'G_M',   name: 'G (GND) Pin Header',   cx: bx + 52, cy: by + 163, type: 'mcu' },
-        { id: 'S_M',   name: 'S (Signal) Pin Header',cx: bx + 52, cy: by + 178, type: 'mcu' },
-
-        // Row of 21 yellow signal pin headers (P0 to P20) - aligned at cx=74, step=10.8
-        ...Array.from({ length: 21 }, (_, i) => ({
-          id: `P${i}`,
-          name: `P${i} (Header Pin)`,
-          cx: bx + 74 + i * 10.8,
-          cy: by + 163,
-          type: 'mcu' as const
-        })),
-
-        // Row of 21 red power pin headers (V0 to V20) - aligned at cx=74, step=10.8
-        ...Array.from({ length: 21 }, (_, i) => ({
-          id: `V${i}`,
-          name: `3V3 Power Pin (Row V${i})`,
-          cx: bx + 74 + i * 10.8,
-          cy: by + 178,
-          type: 'mcu' as const
-        })),
-
-        // Row of 21 black ground pin headers (G0 to G20) - aligned at cx=74, step=10.8
-        ...Array.from({ length: 21 }, (_, i) => ({
-          id: `G${i}`,
-          name: `GND Ground Pin (Row G${i})`,
-          cx: bx + 74 + i * 10.8,
-          cy: by + 193,
-          type: 'mcu' as const
-        }))
-      ];
-    } else if (isEsp8266) {
-      const leftX = bx + 11.0;
-      const rightX = bx + 169.1;
-      const startY = by + 53.8;
-      const stepY = 15.94;
-
-      mcuPins = [
-        // Left Column (15 pins: D0 to 3V3)
-        { id: 'D0',     name: 'D0 (GPIO16 / WAKE)',     cx: leftX, cy: startY + 0 * stepY,  type: 'mcu' },
-        { id: 'D1',     name: 'D1 (GPIO5 / SCL)',       cx: leftX, cy: startY + 1 * stepY,  type: 'mcu' },
-        { id: 'D2',     name: 'D2 (GPIO4 / SDA)',       cx: leftX, cy: startY + 2 * stepY,  type: 'mcu' },
-        { id: 'D3',     name: 'D3 (GPIO0 / FLASH)',     cx: leftX, cy: startY + 3 * stepY,  type: 'mcu' },
-        { id: 'D4',     name: 'D4 (GPIO2 / LED)',       cx: leftX, cy: startY + 4 * stepY,  type: 'mcu' },
-        { id: '3V3_L',  name: '3.3V (Power Output)',    cx: leftX, cy: startY + 5 * stepY,  type: 'mcu' },
-        { id: 'GND_L',  name: 'GND (Ground)',           cx: leftX, cy: startY + 6 * stepY,  type: 'mcu' },
-        { id: 'D5',     name: 'D5 (GPIO14 / SCLK)',     cx: leftX, cy: startY + 7 * stepY,  type: 'mcu' },
-        { id: 'D6',     name: 'D6 (GPIO12 / MISO)',     cx: leftX, cy: startY + 8 * stepY,  type: 'mcu' },
-        { id: 'D7',     name: 'D7 (GPIO13 / MOSI)',     cx: leftX, cy: startY + 9 * stepY,  type: 'mcu' },
-        { id: 'D8',     name: 'D8 (GPIO15 / CS)',       cx: leftX, cy: startY + 10 * stepY, type: 'mcu' },
-        { id: 'RX',     name: 'RX (GPIO3 / UART RX)',   cx: leftX, cy: startY + 11 * stepY, type: 'mcu' },
-        { id: 'TX',     name: 'TX (GPIO1 / UART TX)',   cx: leftX, cy: startY + 12 * stepY, type: 'mcu' },
-        { id: 'GND_L2', name: 'GND (Ground)',           cx: leftX, cy: startY + 13 * stepY, type: 'mcu' },
-        { id: '3V3_L2', name: '3.3V (Power Output)',    cx: leftX, cy: startY + 14 * stepY, type: 'mcu' },
-
-        // Right Column (15 pins: A0 to VIN)
-        { id: 'A0',     name: 'A0 (ADC 10-bit 0-3.3V)', cx: rightX, cy: startY + 0 * stepY,  type: 'mcu' },
-        { id: 'RSV1',   name: 'RSV (Reserved)',         cx: rightX, cy: startY + 1 * stepY,  type: 'mcu' },
-        { id: 'RSV2',   name: 'RSV (Reserved)',         cx: rightX, cy: startY + 2 * stepY,  type: 'mcu' },
-        { id: 'SD3',    name: 'SD3 (GPIO10)',           cx: rightX, cy: startY + 3 * stepY,  type: 'mcu' },
-        { id: 'SD2',    name: 'SD2 (GPIO9)',            cx: rightX, cy: startY + 4 * stepY,  type: 'mcu' },
-        { id: 'SD1',    name: 'SD1 (GPIO8 / MOSI)',     cx: rightX, cy: startY + 5 * stepY,  type: 'mcu' },
-        { id: 'CMD',    name: 'CMD (GPIO11 / CS)',      cx: rightX, cy: startY + 6 * stepY,  type: 'mcu' },
-        { id: 'SD0',    name: 'SD0 (GPIO7 / MISO)',     cx: rightX, cy: startY + 7 * stepY,  type: 'mcu' },
-        { id: 'CLK',    name: 'CLK (GPIO6 / SCLK)',     cx: rightX, cy: startY + 8 * stepY,  type: 'mcu' },
-        { id: 'GND_R',  name: 'GND (Ground)',           cx: rightX, cy: startY + 9 * stepY,  type: 'mcu' },
-        { id: '3V3_R',  name: '3.3V (Power Output)',    cx: rightX, cy: startY + 10 * stepY, type: 'mcu' },
-        { id: 'EN',     name: 'EN (Enable/CH_PD)',      cx: rightX, cy: startY + 11 * stepY, type: 'mcu' },
-        { id: 'RST',    name: 'RST (Reset)',            cx: rightX, cy: startY + 12 * stepY, type: 'mcu' },
-        { id: 'GND_R2', name: 'GND (Ground)',           cx: rightX, cy: startY + 13 * stepY, type: 'mcu' },
-        { id: 'VIN',    name: 'VIN / 5V (Power Input)', cx: rightX, cy: startY + 14 * stepY, type: 'mcu' },
-      ];
-    } else {
-      mcuPins = [
-        // ── ESP32 DevKitC V4 LEFT column (19 pins: 3V3, EN, VP, VN, 34, 35, 32, 33, 25, 26, 27, 14, 12, GND, 13, D2, D3, CMD, 5V)
-        { id: '3V3',  name: '3V3 (3.3V Power Out)', cx: bx + 7.5, cy: by + 46.5,  type: 'mcu' },
-        { id: 'EN',   name: 'EN (Enable/Reset)',    cx: bx + 7.5, cy: by + 62.1,  type: 'mcu' },
-        { id: 'G36',  name: 'VP / G36 (ADC1_0)',    cx: bx + 7.5, cy: by + 77.8,  type: 'mcu' },
-        { id: 'G39',  name: 'VN / G39 (ADC1_3)',    cx: bx + 7.5, cy: by + 93.5,  type: 'mcu' },
-        { id: 'G34',  name: 'G34 (Input Only)',     cx: bx + 7.5, cy: by + 109.2, type: 'mcu' },
-        { id: 'G35',  name: 'G35 (Input Only)',     cx: bx + 7.5, cy: by + 124.8, type: 'mcu' },
-        { id: 'G32',  name: 'G32 (Touch9/ADC1_4)', cx: bx + 7.5, cy: by + 140.5, type: 'mcu' },
-        { id: 'G33',  name: 'G33 (Touch8/ADC1_5)', cx: bx + 7.5, cy: by + 156.2, type: 'mcu' },
-        { id: 'G25',  name: 'G25 (DAC1/ADC2_8)',   cx: bx + 7.5, cy: by + 171.9, type: 'mcu' },
-        { id: 'G26',  name: 'G26 (DAC2/ADC2_9)',   cx: bx + 7.5, cy: by + 187.5, type: 'mcu' },
-        { id: 'G27',  name: 'G27 (Touch7/ADC2_7)', cx: bx + 7.5, cy: by + 203.2, type: 'mcu' },
-        { id: 'G14',  name: 'G14 (HSPI_CLK/Touch6)',cx: bx + 7.5, cy: by + 218.9, type: 'mcu' },
-        { id: 'G12',  name: 'G12 (HSPI_MISO/Touch5)',cx: bx + 7.5, cy: by + 234.6, type: 'mcu' },
-        { id: 'GND_L',name: 'GND (Ground)',         cx: bx + 7.5, cy: by + 250.2, type: 'mcu' },
-        { id: 'G13',  name: 'G13 (HSPI_MOSI/Touch4)',cx: bx + 7.5, cy: by + 265.9, type: 'mcu' },
-        { id: 'G9',   name: 'D2 / G9 (Flash D2)',   cx: bx + 7.5, cy: by + 281.6, type: 'mcu' },
-        { id: 'G10',  name: 'D3 / G10 (Flash D3)',  cx: bx + 7.5, cy: by + 297.3, type: 'mcu' },
-        { id: 'G11',  name: 'CMD / G11 (Flash CMD)',cx: bx + 7.5, cy: by + 312.9, type: 'mcu' },
-        { id: 'VIN',  name: '5V / VIN (5V Power)',  cx: bx + 7.5, cy: by + 328.6, type: 'mcu' },
-        
-        // ── ESP32 DevKitC V4 RIGHT column (19 pins: GND, 23, 22, TX, RX, 21, GND, 19, 18, 5, 17, 16, 4, 0, 2, 15, D1, D0, CLK)
-        { id: 'GND_R',name: 'GND (Ground)',         cx: bx + 162.2, cy: by + 46.5,  type: 'mcu' },
-        { id: 'G23',  name: 'G23 (VSPI_MOSI)',      cx: bx + 162.2, cy: by + 62.1,  type: 'mcu' },
-        { id: 'G22',  name: 'G22 (I2C SCL)',        cx: bx + 162.2, cy: by + 77.8,  type: 'mcu' },
-        { id: 'G1',   name: 'TX / G1 (UART0 TX)',   cx: bx + 162.2, cy: by + 93.5,  type: 'mcu' },
-        { id: 'G3',   name: 'RX / G3 (UART0 RX)',   cx: bx + 162.2, cy: by + 109.2, type: 'mcu' },
-        { id: 'G21',  name: 'G21 (I2C SDA)',        cx: bx + 162.2, cy: by + 124.8, type: 'mcu' },
-        { id: 'GND_M',name: 'GND (Ground)',         cx: bx + 162.2, cy: by + 140.5, type: 'mcu' },
-        { id: 'G19',  name: 'G19 (VSPI_MISO)',      cx: bx + 162.2, cy: by + 156.2, type: 'mcu' },
-        { id: 'G18',  name: 'G18 (VSPI_SCK)',       cx: bx + 162.2, cy: by + 171.9, type: 'mcu' },
-        { id: 'G5',   name: 'G5 (VSPI_CS0)',        cx: bx + 162.2, cy: by + 187.5, type: 'mcu' },
-        { id: 'G17',  name: 'G17 (UART2 TX)',       cx: bx + 162.2, cy: by + 203.2, type: 'mcu' },
-        { id: 'G16',  name: 'G16 (UART2 RX)',       cx: bx + 162.2, cy: by + 218.9, type: 'mcu' },
-        { id: 'G4',   name: 'G4 (Touch0/ADC2_0)',   cx: bx + 162.2, cy: by + 234.6, type: 'mcu' },
-        { id: 'G0',   name: 'G0 (Boot/Touch1)',     cx: bx + 162.2, cy: by + 250.2, type: 'mcu' },
-        { id: 'G2',   name: 'G2 (LED/Touch2)',      cx: bx + 162.2, cy: by + 265.9, type: 'mcu' },
-        { id: 'G15',  name: 'G15 (Touch3/ADC2_3)',  cx: bx + 162.2, cy: by + 281.6, type: 'mcu' },
-        { id: 'G8',   name: 'D1 / G8 (Flash D1)',   cx: bx + 162.2, cy: by + 297.3, type: 'mcu' },
-        { id: 'G7',   name: 'D0 / G7 (Flash D0)',   cx: bx + 162.2, cy: by + 312.9, type: 'mcu' },
-      ];
-    }
+    const mcuPins: Pin[] = getBoardPinCenters(board, bx, by);
 
     const componentPins: Pin[] = [];
 
@@ -1962,7 +1800,15 @@ export const Simulator: React.FC<SimulatorProps> = ({
     );
     if (!wire) return null;
     const mcuPinId = wire.from === componentPin ? wire.to : wire.from;
-    return pins.find(p => p.id === mcuPinId) || null;
+    const pin = pins.find(p => p.id === mcuPinId);
+    if (!pin) return null;
+    if (board === 'Arduino Uno' && (pin.id === 'SDA' || pin.id === 'SCL')) {
+      return { ...pin, id: pin.id === 'SDA' ? 'A4' : 'A5' };
+    }
+    if (board === 'Arduino Mega' && (pin.id === 'SDA' || pin.id === 'SCL')) {
+      return { ...pin, id: pin.id === 'SDA' ? 'D20' : 'D21' };
+    }
+    return pin;
   };
 
   useEffect(() => {
@@ -1996,7 +1842,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   }, [buttonPressed, pressedButtons, buttonComponents, wires, board, onPinStateChange, isRunning]);
 
   const powerPins = [
-    '5V', '3V3', '3V', 'VIN', 'VIN_L', 'VIN_R', 'PAD_3V', '5V_M', 'V_M', '3V3_L', '3V3_R', '3V3_R2',
+    '5V', '3V3', '3V', 'VIN', 'VIN_L', 'VIN_R', 'PAD_3V', '5V_M', 'V_M', '3V3_L', '3V3_R', '3V3_R2', '5V_M2', '5V_M3', '5V_T', '5V_R', '3V3_T', 'VBUS', 'VSYS',
     ...(board === 'BBC micro:bit' ? Array.from({ length: 21 }, (_, i) => `V${i}`) : [])
   ];
 
@@ -2948,7 +2794,16 @@ export const Simulator: React.FC<SimulatorProps> = ({
           )}
 
           {/* ==================== MICROCONTROLLER BOARD GROUP ==================== */}
-          {board === 'Arduino Uno' ? (
+          {boardGeometry.asset ? (
+            <g
+              transform={`translate(${positions.board.x}, ${positions.board.y})`}
+              className="cursor-move"
+              onMouseDown={(e) => startDrag('board', e)}
+            >
+              <image href={boardGeometry.asset} x="0" y="0" width={boardGeometry.width} height={boardGeometry.height} preserveAspectRatio="xMidYMid meet" />
+              <text x={boardGeometry.width / 2} y={boardGeometry.height + 12} fill={isLight ? '#334155' : '#cbd5e1'} fontSize="9" fontWeight="bold" textAnchor="middle">{board} · Wiring Manual</text>
+            </g>
+          ) : board === 'Arduino Uno' ? (
             /* Arduino Uno Group — scaled up 340×241 for better pin visibility */
             <g 
               transform={`translate(${positions.board.x}, ${positions.board.y})`}
@@ -2995,15 +2850,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
               {/* 3. Glowing LED Overlay */}
               {renderMicrobitLeds()}
 
-              {/* Main Ring contact labels rendered below for high legibility */}
-              <g transform="translate(0, 248)" fontSize="7.5" fill="#cbd5e1" fontWeight="bold" fontFamily="monospace" textAnchor="middle">
-                <text x="115" y="0">P0</text>
-                <text x="160" y="0" fill="#f43f5e">3V</text>
-                <text x="205" y="0">P1</text>
-                <text x="250" y="0" fill="#38bdf8">GND</text>
-                <text x="295" y="0">P2</text>
-              </g>
-              <text x="170" y="262" fontSize="8" fill="#cbd5e1" fontWeight="bold" fontFamily="sans-serif" textAnchor="middle">BBC micro:bit</text>
+              <text x="170" y="277" fontSize="8" fill={isLight ? '#334155' : '#cbd5e1'} fontWeight="bold" fontFamily="sans-serif" textAnchor="middle">BBC micro:bit</text>
             </g>
           ) : isEsp8266 ? (
             /* NodeMCU ESP8266 Board Group — Ultra High Definition nodemcu.png */
@@ -3020,44 +2867,6 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 width="180" 
                 height="340.2" 
               />
-
-              {/* Left Pin Header Labels (outside left pin column) */}
-              <g transform="translate(8, 56)" fontSize="6.5" fill="#38bdf8" fontWeight="bold" fontFamily="monospace" textAnchor="end">
-                <text x="0" y="0">D0</text>
-                <text x="0" y="15.94">D1</text>
-                <text x="0" y="31.88">D2</text>
-                <text x="0" y="47.82">D3</text>
-                <text x="0" y="63.76">D4</text>
-                <text x="0" y="79.70" fill="#f43f5e">3V3</text>
-                <text x="0" y="95.64" fill="#cbd5e1">GND</text>
-                <text x="0" y="111.58">D5</text>
-                <text x="0" y="127.52">D6</text>
-                <text x="0" y="143.46">D7</text>
-                <text x="0" y="159.40">D8</text>
-                <text x="0" y="175.34" fill="#34d399">RX</text>
-                <text x="0" y="191.28" fill="#34d399">TX</text>
-                <text x="0" y="207.22" fill="#cbd5e1">GND</text>
-                <text x="0" y="223.16" fill="#f43f5e">3V3</text>
-              </g>
-
-              {/* Right Pin Header Labels (outside right pin column) */}
-              <g transform="translate(172, 56)" fontSize="6.5" fill="#38bdf8" fontWeight="bold" fontFamily="monospace" textAnchor="start">
-                <text x="0" y="0">A0</text>
-                <text x="0" y="15.94" fill="#64748b">RSV</text>
-                <text x="0" y="31.88" fill="#64748b">RSV</text>
-                <text x="0" y="47.82">SD3</text>
-                <text x="0" y="63.76">SD2</text>
-                <text x="0" y="79.70">SD1</text>
-                <text x="0" y="95.64">CMD</text>
-                <text x="0" y="111.58">SD0</text>
-                <text x="0" y="127.52">CLK</text>
-                <text x="0" y="143.46" fill="#cbd5e1">GND</text>
-                <text x="0" y="159.40" fill="#f43f5e">3V3</text>
-                <text x="0" y="175.34" fill="#a855f7">EN</text>
-                <text x="0" y="191.28" fill="#a855f7">RST</text>
-                <text x="0" y="207.22" fill="#cbd5e1">GND</text>
-                <text x="0" y="223.16" fill="#ef4444">VIN</text>
-              </g>
 
               <text x="90" y="334" fontSize="8" fill="#cbd5e1" fontWeight="bold" fontFamily="sans-serif" textAnchor="middle">NodeMCU ESP8266</text>
             </g>
@@ -3080,51 +2889,14 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 />
               </g>
 
-              {/* LEFT PIN HEADERS LABELS - positioned at x=22 (next to left pin column at x=7.5) */}
-              <g transform="translate(22, 48.5)" fontSize="6.5" fill="#67e8f9" fontWeight="bold" fontFamily="monospace" textAnchor="start">
-                <text x="0" y="0">3V3</text>
-                <text x="0" y="15.7">EN</text>
-                <text x="0" y="31.4">VP</text>
-                <text x="0" y="47.1">VN</text>
-                <text x="0" y="62.8">34</text>
-                <text x="0" y="78.5">35</text>
-                <text x="0" y="94.2">32</text>
-                <text x="0" y="109.9">33</text>
-                <text x="0" y="125.5">25</text>
-                <text x="0" y="141.2">26</text>
-                <text x="0" y="156.9">27</text>
-                <text x="0" y="172.6">14</text>
-                <text x="0" y="188.3">12</text>
-                <text x="0" y="204.0">GND</text>
-                <text x="0" y="219.7">13</text>
-                <text x="0" y="235.4">D2</text>
-                <text x="0" y="251.1">D3</text>
-                <text x="0" y="266.8">CMD</text>
-                <text x="0" y="282.5">5V</text>
-              </g>
-
-              {/* RIGHT PIN HEADERS LABELS - positioned at x=150 (next to right pin column at x=162.2) */}
-              <g transform="translate(150, 48.5)" fontSize="6.5" fill="#67e8f9" fontWeight="bold" fontFamily="monospace" textAnchor="end">
-                <text x="0" y="0">GND</text>
-                <text x="0" y="15.7">23</text>
-                <text x="0" y="31.4">22</text>
-                <text x="0" y="47.1">TX</text>
-                <text x="0" y="62.8">RX</text>
-                <text x="0" y="78.5">21</text>
-                <text x="0" y="94.2">GND</text>
-                <text x="0" y="109.9">19</text>
-                <text x="0" y="125.5">18</text>
-                <text x="0" y="141.2">5</text>
-                <text x="0" y="156.9">17</text>
-                <text x="0" y="172.6">16</text>
-                <text x="0" y="188.3">4</text>
-                <text x="0" y="204.0">0</text>
-                <text x="0" y="219.7">2</text>
-                <text x="0" y="235.4">15</text>
-                <text x="0" y="251.1">D1</text>
-                <text x="0" y="266.8">D0</text>
-                <text x="0" y="282.5">CLK</text>
-              </g>
+              {/* Upright labels follow the measured, rotated header positions. */}
+              {getBoardPinCenters(board, 0, 0).map((pin, i) => {
+                const left = i < 19;
+                const labels = left ? ["3V3","EN","VP","VN","34","35","32","33","25","26","27","14","12","GND","13","D2","D3","CMD","5V"] : ["GND","23","22","TX","RX","21","GND","19","18","5","17","16","4","0","2","15","D1","D0","CLK"];
+                return <text key={pin.id} x={left ? pin.cx + 11 : pin.cx - 11} y={pin.cy + 2.2}
+                  fontSize="6.5" fill="#67e8f9" fontWeight="bold" fontFamily="monospace"
+                  textAnchor={left ? "start" : "end"} pointerEvents="none">{labels[i % 19]}</text>;
+              })}
 
               <text x="45" y="340" fontSize="8" fill="#cbd5e1" fontWeight="bold" fontFamily="sans-serif">ESP32 DevKitC V4</text>
             </g>
@@ -4096,23 +3868,26 @@ export const Simulator: React.FC<SimulatorProps> = ({
 
           {pins.map(pin => {
             const isStarting = activePinStart?.id === pin.id;
+            const radii = pin.type === 'mcu'
+              ? getBoardPinRadii(board, pin.id.startsWith('PAD'))
+              : { hit: 14, ring: 7.5, center: 3.5 };
             return (
-              <g key={pin.id} className="cursor-pointer" onClick={(e) => handlePinClick(pin, e)} onMouseDown={e => e.stopPropagation()}>
-                {/* INVISIBLE CLICKING HIT-BOX INCREASED TO 14px RADIUS FOR EASY TRIGGER (Bulletproof UX) */}
-                <circle cx={pin.cx} cy={pin.cy} r="14" fill="transparent" />
-                
-                {/* Visual copper border rings increased size */}
-                <circle 
-                  cx={pin.cx} 
-                  cy={pin.cy} 
-                  r="7.5" 
-                  fill="transparent" 
-                  stroke={isStarting ? '#38bdf8' : '#e2e8f0'} 
-                  strokeWidth={isStarting ? '3.5' : '1.8'}
-                  className="opacity-75 hover:opacity-100 hover:scale-115 transition-all"
+              <g key={pin.id} aria-label={pin.name} className="cursor-pointer"
+                onClick={(e) => handlePinClick(pin, e)} onMouseDown={e => e.stopPropagation()}>
+                <title>{pin.name}</title>
+                <circle cx={pin.cx} cy={pin.cy} r={radii.hit} fill="transparent" />
+                {pin.type === 'mcu' && <circle cx={pin.cx} cy={pin.cy} r={radii.ring} fill="none" stroke="#0f172a" strokeWidth="2.5" pointerEvents="none" />}
+                <circle
+                  cx={pin.cx}
+                  cy={pin.cy}
+                  r={radii.ring}
+                  fill="transparent"
+                  stroke={isStarting ? '#38bdf8' : '#e2e8f0'}
+                  strokeWidth={isStarting ? '2.2' : '1.2'}
+                  className="opacity-85 hover:opacity-100 transition-opacity"
+                  pointerEvents="none"
                 />
-                {/* Center contact hole increased size */}
-                <circle cx={pin.cx} cy={pin.cy} r="3.5" fill="#0f172a" />
+                <circle cx={pin.cx} cy={pin.cy} r={radii.center} fill="#0f172a" pointerEvents="none" />
               </g>
             );
           })}
@@ -4717,7 +4492,9 @@ export const Simulator: React.FC<SimulatorProps> = ({
              <div className="flex gap-1.5">
                <button 
                  onClick={handleAutoWire}
-                 className={`flex justify-center items-center gap-1 px-2.5 py-1.5 rounded-lg text-[9px] font-bold cursor-pointer transition-all shadow-sm border ${isLight ? 'bg-sim-50 hover:bg-sim-100 text-sim-600 border-sim-200' : 'bg-sim-500/15 hover:bg-sim-500/25 text-sim-300 border-sim-500/30'}`}
+                 disabled={!!boardGeometry.asset}
+                 title={boardGeometry.asset ? "Hubungkan pin secara manual pada board ini" : "Susun kabel otomatis"}
+                 className={`flex justify-center items-center gap-1 px-2.5 py-1.5 rounded-lg text-[9px] font-bold cursor-pointer transition-all shadow-sm border disabled:opacity-50 disabled:cursor-not-allowed ${isLight ? 'bg-sim-50 hover:bg-sim-100 text-sim-600 border-sim-200' : 'bg-sim-500/15 hover:bg-sim-500/25 text-sim-300 border-sim-500/30'}`}
                >
                  <Zap className="w-3 h-3" /> Auto Wire
                </button>
