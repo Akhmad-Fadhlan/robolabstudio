@@ -6,7 +6,7 @@ export function mountLoginShowcase(host: HTMLElement, onReady: (value: boolean) 
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-2, 2, 2, -2, .1, 32);
-  camera.position.set(.16, 2.3, 8);
+  camera.position.set(.12, 4.1, 8);
   camera.lookAt(0, -1.19, .56);
   scene.add(new T.HemisphereLight(0xfffbef, 0x8aa9c3, 2));
   const key = new T.DirectionalLight(0xfffcf5, 2.4);
@@ -52,8 +52,8 @@ export function mountLoginShowcase(host: HTMLElement, onReady: (value: boolean) 
   }
   const point=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
   const esp = new T.Group();
-  esp.position.set(.30,-1.02,.17);
-  esp.rotation.x = -Math.PI / 3;
+  esp.position.set(.15,-1.12,.17);
+  esp.rotation.x = -Math.PI / 2;
   robot.add(esp);
   box(esp,material(0x142637),0,0,0,1.48,.69,.065,.045);
   box(esp,metal,-.71,0,.06,.20,.27,.13,.024);
@@ -81,14 +81,14 @@ export function mountLoginShowcase(host: HTMLElement, onReady: (value: boolean) 
   const wire=(mat:T.Material, ...points:T.Vector3[])=>arc(robot,points,.026,mat);
   // Each jumper ends at a header hole or a component lead on the plinth.
   const a=point(-.95,-1.19,.60), k=point(-1.05,-1.19,.60);
-  wire(red,pin(2),point(-.42,-.89,.63),point(-.49,-1.20,1.08),point(-.66,-1.20,1.08));
+  wire(red,pin(2),point(-.36,-1.07,.60),point(-.46,-1.18,1.03),point(-.66,-1.20,1.08));
   box(robot,metal,-.76,-1.20,1.08,.23,.022,.022,.008);
   const resistor=box(robot,material(0xe0b577),-.76,-1.20,1.08,.17,.074,.074,.03);
   for(const offset of [-.048,-.018,.030]) box(robot,material(0x81392c),resistor.position.x+offset,-1.20,1.08,.012,.076,.076,.004);
   wire(red,point(-.87,-1.20,1.08),point(-.93,-1.20,1.02),a);
-  wire(black,pin(4),point(-.29,-.93,.84),point(-.42,-1.20,1.29),point(-1.08,-1.20,1.24),k);
-  wire(amber,pin(9),point(.55,-1.13,.73),point(.68,-1.21,.92),point(.93,-1.21,.87));
-  wire(black,pin(11),point(.88,-1.16,.64),point(1.27,-1.21,.70),point(1.27,-1.21,.87));
+  wire(black,pin(4),point(-.11,-1.09,.68),point(-.26,-1.19,1.24),point(-1.08,-1.20,1.24),k);
+  wire(amber,pin(9),point(.50,-1.09,.61),point(.67,-1.18,.80),point(.93,-1.21,.87));
+  wire(black,pin(11),point(.78,-1.13,.54),point(1.25,-1.19,.67),point(1.27,-1.21,.87));
   const ray = new T.Raycaster();
   const hitSwitch = (event:PointerEvent) => {
     const rect=host.getBoundingClientRect();
@@ -108,7 +108,7 @@ export function mountLoginShowcase(host: HTMLElement, onReady: (value: boolean) 
   const resize=() => {
     const w=host.clientWidth, h=host.clientHeight;
     if(!w || !h || lost) return;
-    const half=Math.max(.82,1.76*h/w);
+    const half=Math.max(.89,1.76*h/w);
     camera.top=half; camera.bottom=-half; camera.right=half*w/h; camera.left=-camera.right;
     camera.updateProjectionMatrix(); renderer.setSize(w,h,false); draw();
   };
