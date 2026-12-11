@@ -2701,3 +2701,26 @@ nav[aria-label="Jalur belajar"] button:focus-visible {
   background: #9f1239 !important;
   color: white !important;
 }
+
+/* Blockly's Run Simulation action also appears outside the simulator panel.
+   Keep the foreground coupled to the solid green button in both UI modes. */
+.app-root button[title="Jalankan simulasi"],
+.app-root.theme-light button[title="Jalankan simulasi"] {
+  color: #ffffff !important;
+  background: #047857 !important;
+  border-color: #047857 !important;
+}
+.app-root button[title="Jalankan simulasi"]:hover:not(:disabled),
+.app-root.theme-light button[title="Jalankan simulasi"]:hover:not(:disabled) {
+  color: #ffffff !important;
+  background: #065f46 !important;
+  border-color: #065f46 !important;
+}
+.app-root button[title="Jalankan simulasi"]:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+.app-root button[title="Jalankan simulasi"] svg {
+  color: inherit;
+  fill: currentColor;
+}
