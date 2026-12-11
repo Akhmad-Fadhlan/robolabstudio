@@ -51,7 +51,7 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
     let active = true;
     void import('./loginShowcaseScene').then(({ mountLoginShowcase }) => {
       if (!active || !host.current) return;
-      model.current = mountLoginShowcase(host.current, setReady);
+      model.current = mountLoginShowcase(host.current, setReady, () => setLit(value => !value));
       model.current.setLed(latest.current);
     }).catch(() => { if (active) setReady(false); });
     return () => { active = false; model.current?.dispose(); model.current = null; };
@@ -64,7 +64,7 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
           <strong>RoboLab <span>Studio</span></strong>
         </header>
         <section className="rl-login__demo" aria-label="Coba LED pada papan ESP32">
-          <div className="rl-login__stage" role="img" aria-label={`Robot memegang ESP32. LED ${lit ? 'menyala' : 'padam'}.`}>
+          <div className="rl-login__stage" role="img" aria-label={`Robot melambaikan tangan sambil memegang ESP32 yang terhubung ke tombol dan LED. LED ${lit ? 'menyala' : 'padam'}.`}>
             {!ready && <img src={`${import.meta.env.BASE_URL}login/robot-${lit ? 'on' : 'off'}.webp`} alt="" />}
             <div className="rl-login__scene" ref={host} />
           </div>
