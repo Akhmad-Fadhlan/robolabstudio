@@ -1594,7 +1594,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             type="button"
             onClick={() => setShowPdfModal((v) => !v)}
             className={`${barBtn} ${
-              showPdfModal ? (isLight ? '!bg-slate-900 !text-white !border-slate-900' : '!bg-slate-100 !text-slate-900 !border-slate-100') : ''
+              showPdfModal ? (isLight ? 'sim-solid-neutral !bg-slate-900 !text-white !border-slate-900' : '!bg-slate-100 !text-slate-900 !border-slate-100') : ''
             }`}
             title="Paket contoh lintasan PDF siap pakai"
           >
@@ -1705,7 +1705,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             className={`${barBtn} ${
               showRightPanel
                 ? isLight
-                  ? '!bg-slate-900 !text-white !border-slate-900'
+                  ? 'sim-solid-neutral !bg-slate-900 !text-white !border-slate-900'
                   : '!bg-slate-800 !text-white !border-slate-700'
                 : ''
             }`}
@@ -1956,7 +1956,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
 
             {/* Placement Mode Banner */}
             {placementTool !== 'none' && (
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-slate-900 text-white border border-slate-700 text-xs font-semibold shadow-lg flex items-center gap-3">
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full sim-solid-neutral bg-slate-900 text-white border border-slate-700 text-xs font-semibold shadow-lg flex items-center gap-3">
                 <span>
                   {placementTool === 'start' && 'Klik pada lantai arena untuk memindahkan titik START'}
                   {placementTool === 'finish' && 'Klik pada lantai arena untuk memindahkan titik FINIS'}
@@ -1966,7 +1966,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                 <button
                   type="button"
                   onClick={() => setPlacementTool('none')}
-                  className="px-2.5 py-0.5 rounded-full bg-sim-500 text-white font-bold text-[11px] cursor-pointer"
+                  className="px-2.5 py-0.5 rounded-full bg-sim-500 sim-solid-accent text-white font-bold text-[11px] cursor-pointer"
                 >
                   Selesai
                 </button>
@@ -2080,8 +2080,8 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                   onClick={onToggleRun}
                   className={`inline-flex items-center gap-1.5 h-8 px-4 rounded-lg text-xs font-semibold text-white transition cursor-pointer disabled:opacity-45 ${
                     isRunning
-                      ? 'bg-rose-600 hover:bg-rose-500'
-                      : 'bg-sim-600 hover:bg-sim-500'
+                      ? 'sim-solid-rose bg-rose-600 hover:bg-rose-500'
+                      : 'sim-solid-accent bg-sim-600 hover:bg-sim-500'
                   }`}
                 >
                   {isRunning ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
@@ -2095,7 +2095,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
                   onClick={() => setIsPaused((p) => !p)}
                   className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     isPaused
-                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      ? 'bg-emerald-600 sim-solid-emerald hover:bg-emerald-500 text-white'
                       : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
                   }`}
                 >

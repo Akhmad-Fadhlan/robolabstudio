@@ -2650,9 +2650,9 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 ? isLight
                   ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                   : 'bg-[#141824] hover:bg-slate-800 border-slate-700/80 text-slate-100'
-                : 'text-white border-transparent shadow-sm'
+                : 'sim-solid-accent text-white border-transparent shadow-sm'
             }`}
-            style={!isCircuitMenuOpen ? { background: 'var(--accent-gradient, #0284c7)' } : undefined}
+            style={!isCircuitMenuOpen ? { background: 'var(--sim-solid-fill)' } : undefined}
             title={isCircuitMenuOpen ? 'Sembunyikan Menu Rangkaian' : 'Tampilkan Menu Rangkaian'}
           >
             {isCircuitMenuOpen ? <X className="w-3.5 h-3.5" /> : <SlidersHorizontal className="w-3.5 h-3.5" />}
@@ -4323,7 +4323,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 setActivePinStart(null);
                 setActiveBendPoints([]);
               }}
-              className="text-[8px] bg-sim-900 hover:bg-sim-850 px-1 py-0.5 rounded text-white font-bold cursor-pointer transition select-none"
+              className="text-[8px] bg-sim-900 sim-solid-accent hover:bg-sim-850 px-1 py-0.5 rounded text-white font-bold cursor-pointer transition select-none"
             >
               Cancel
             </button>
@@ -4501,7 +4501,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                       onPointerCancel={() => { if (isPressed) setBtnState(false); }}
                       className={`w-full py-2 rounded-lg text-[10px] font-bold transition shadow-xs cursor-pointer ${
                         isPressed
-                          ? 'bg-emerald-600 text-white'
+                          ? 'bg-emerald-600 sim-solid-emerald text-white'
                           : isLight
                           ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
                           : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
@@ -4542,7 +4542,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                           onSensorDataChange({ rfidCardPresent: !sensorData.rfidCardPresent, rfidUid: sensorData.rfidUid || '53 7A 92 1F' });
                         }
                       }}
-                      className={`flex-1 py-1.5 text-[9px] font-bold rounded-lg transition shadow cursor-pointer ${sensorData.rfidCardPresent ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-sim-600 hover:bg-sim-500 text-white'}`}
+                      className={`flex-1 py-1.5 text-[9px] font-bold rounded-lg transition shadow cursor-pointer ${sensorData.rfidCardPresent ? 'bg-rose-600 sim-solid-rose hover:bg-rose-500 text-white' : 'bg-sim-600 sim-solid-accent hover:bg-sim-500 text-white'}`}
                     >
                       {sensorData.rfidCardPresent ? 'Lepas Kartu' : 'Tempel Kartu'}
                     </button>
@@ -4647,8 +4647,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
                       ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700'
                       : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-rose-500/20 hover:border-rose-500/40 hover:text-rose-300'
                     : isLight
-                      ? 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'
-                      : 'bg-sim-600 border-sim-500 text-white hover:bg-sim-500'
+                      ? 'sim-solid-neutral bg-slate-900 border-slate-900 text-white hover:bg-slate-800'
+                      : 'bg-sim-600 sim-solid-accent border-sim-500 text-white hover:bg-sim-500'
                 }`}
               >
                 {checkingNetwork ? 'Connecting…' : isWifiConnected ? '● Hotspot ON' : 'Nyalakan Wi-Fi'}
@@ -4749,8 +4749,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-sm ${
                   isLight
-                    ? 'bg-gradient-to-br from-sim-500 to-sim-700 text-white'
-                    : 'bg-gradient-to-br from-sim-500 to-sim-700 text-white'
+                    ? 'bg-gradient-to-br from-sim-500 to-sim-700 sim-solid-accent text-white'
+                    : 'bg-gradient-to-br from-sim-500 to-sim-700 sim-solid-accent text-white'
                 }`}>
                   <Plus className="w-4 h-4 stroke-[2.5]" />
                 </div>
@@ -4874,7 +4874,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                           onClick={() => setAddCompCategory(cat.id)}
                           className={`px-2.5 py-1 rounded-lg text-[9.5px] font-extrabold whitespace-nowrap transition-all cursor-pointer ${
                             active
-                              ? 'bg-gradient-to-r from-sim-500 to-sim-700 text-white shadow-sm'
+                              ? 'bg-gradient-to-r from-sim-500 to-sim-700 sim-solid-accent text-white shadow-sm'
                               : isLight
                               ? 'text-slate-600 hover:bg-slate-200/70'
                               : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
@@ -4946,8 +4946,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
                             </span>
                             <span className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold transition-colors ${
                               isLight
-                                ? 'bg-sim-50 text-sim-600 group-hover:bg-sim-600 group-hover:text-white'
-                                : 'bg-sim-500/20 text-sim-300 group-hover:bg-sim-500 group-hover:text-white'
+                                ? 'bg-sim-50 text-sim-600 group-hover:bg-sim-600 sim-group-contrast group-hover:text-white'
+                                : 'bg-sim-500/20 text-sim-300 group-hover:bg-sim-500 sim-group-contrast group-hover:text-white'
                             }`}>
                               +
                             </span>
@@ -5015,7 +5015,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                           className={`w-3 h-3 stroke-[3] ${
                             c.value === '#f8fafc' || c.value === '#eab308' || c.value === '#84cc16'
                               ? 'text-slate-900'
-                              : 'text-white'
+                              : 'sim-swatch-light text-white'
                           }`}
                         />
                       )}
@@ -5043,7 +5043,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                     onChange={(e) => setSelectedColor(e.target.value)}
                     className="sr-only"
                   />
-                  <Palette className="w-3 h-3 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
+                  <Palette className="w-3 h-3 sim-swatch-light text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
                 </label>
               </div>
             </div>

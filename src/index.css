@@ -2585,3 +2585,119 @@ nav[aria-label="Jalur belajar"] button:focus-visible {
   border-color: var(--accent-primary);
   background: var(--lab-selected);
 }
+
+/* Simulator contrast: light-mode text remapping must not undo text on solid fills.
+   These classes pair the surface and foreground independently of the UI theme. */
+.sim-workbench {
+  --sim-solid-fill: color-mix(in srgb, var(--accent-primary) 72%, black);
+  --sim-solid-hover: color-mix(in srgb, var(--accent-primary) 60%, black);
+  --sim-ink-on-light: color-mix(in srgb, var(--accent-primary) 62%, black);
+}
+:is(.app-root,body) .sim-workbench .sim-solid-accent {
+  background: var(--sim-solid-fill) !important;
+  color: #fff !important;
+}
+:is(.app-root,body) .sim-workbench .sim-solid-accent:not(:disabled):hover {
+  background: var(--sim-solid-hover) !important;
+  color: #fff !important;
+}
+:is(.app-root,body) .sim-workbench .sim-solid-emerald {
+  background: #047857 !important;
+  color: #fff !important;
+}
+:is(.app-root,body) .sim-workbench .sim-solid-emerald:not(:disabled):hover {
+  background: #065f46 !important;
+  color: #fff !important;
+}
+:is(.app-root,body) .sim-workbench .sim-solid-rose {
+  background: #be123c !important;
+  color: #fff !important;
+}
+:is(.app-root,body) .sim-workbench .sim-solid-rose:not(:disabled):hover {
+  background: #9f1239 !important;
+  color: #fff !important;
+}
+:is(.app-root,body) .sim-workbench .sim-solid-neutral {
+  background: #172033 !important;
+  color: #fff !important;
+}
+:is(.app-root,body) .sim-workbench .sim-solid-neutral:not(:disabled):hover {
+  background: #334155 !important;
+  color: #fff !important;
+}
+:is(.app-root,body) .sim-workbench :is(.sim-solid-accent,.sim-solid-emerald,.sim-solid-rose,.sim-solid-neutral) :is(.text-white,.text-sim-100) {
+  color: #fff !important;
+}
+:is(.app-root,body) .sim-workbench .group:hover .sim-group-contrast {
+  background: var(--sim-solid-hover) !important;
+  color: #fff !important;
+}
+:is(.app-root,body) .sim-workbench .sim-swatch-light {
+  color: #fff !important;
+}
+.theme-light .sim-workbench :is(.text-sim-300,.text-sim-400):not(.sim-swatch-light) {
+  color: var(--sim-ink-on-light) !important;
+}
+.app-root.theme-light .sim-workbench .group:hover .sim-group-contrast {
+  color: #fff !important;
+}
+.theme-light .sim-workbench .simulator-wire-notice {
+  background: color-mix(in srgb,var(--accent-primary) 8%,white) !important;
+  color: var(--sim-ink-on-light) !important;
+  border-color: color-mix(in srgb,var(--accent-primary) 30%,white) !important;
+}
+/* The physical robot's virtual OLED is deliberately dark in both app modes. */
+:is(.app-root,body) .sim-workbench .sim-oled {
+  background: #060911 !important;
+  color: #f1f5f9 !important;
+  color-scheme: dark;
+}
+:is(.app-root,body) .sim-workbench .sim-oled :is(.bg-slate-900,.bg-slate-900\/90,.bg-slate-950) {
+  background: #111827 !important;
+}
+:is(.app-root,body) .sim-workbench .sim-oled .bg-slate-800 { background: #1e293b !important; }
+:is(.app-root,body) .sim-workbench .sim-oled :is(.text-white,.text-slate-100,.text-slate-200) {
+  color: #f8fafc !important;
+}
+:is(.app-root,body) .sim-workbench .sim-oled :is(.text-slate-300,.text-slate-400,.text-slate-500,.text-slate-600) {
+  color: #cbd5e1 !important;
+}
+.app-root.theme-light .sim-workbench .sim-oled :is(.text-sim-300,.text-sim-400),
+:is(.app-root,body) .sim-workbench .sim-oled :is(.text-sim-300,.text-sim-400) {
+  color: color-mix(in srgb,var(--accent-primary) 45%,white) !important;
+}
+:is(.app-root,body) .sim-workbench .sim-oled :is(.text-emerald-300,.text-emerald-400) { color: #6ee7b7 !important; }
+:is(.app-root,body) .sim-workbench .sim-oled .text-rose-400 { color: #fda4af !important; }
+:is(.app-root,body) .sim-workbench .sim-oled :is(.border-slate-800,.border-slate-800\/90) { border-color: #334155 !important; }
+
+/* The simulator header is rendered by the application shell, outside Simulator.tsx.
+   Limit these overrides to the toolbar directly above the preview pane. */
+.app-root div:has(> div > #sim-preview-pane) > .lab-surface {
+  --sim-solid-fill: color-mix(in srgb,var(--accent-primary) 72%,black);
+  --sim-solid-hover: color-mix(in srgb,var(--accent-primary) 60%,black);
+}
+.app-root div:has(> div > #sim-preview-pane) > .lab-surface button:is(.bg-sky-500,.bg-sky-600).text-white {
+  background: var(--sim-solid-fill) !important;
+  color: white !important;
+  border-color: var(--sim-solid-fill) !important;
+}
+.app-root div:has(> div > #sim-preview-pane) > .lab-surface button:is(.bg-sky-500,.bg-sky-600).text-white:hover {
+  background: var(--sim-solid-hover) !important;
+  color: white !important;
+}
+.app-root div:has(> div > #sim-preview-pane) > .lab-surface button.bg-emerald-500.text-white {
+  background: #047857 !important;
+  color: white !important;
+}
+.app-root div:has(> div > #sim-preview-pane) > .lab-surface button.bg-emerald-500.text-white:hover {
+  background: #065f46 !important;
+  color: white !important;
+}
+.app-root div:has(> div > #sim-preview-pane) > .lab-surface button.bg-rose-600.text-white {
+  background: #be123c !important;
+  color: white !important;
+}
+.app-root div:has(> div > #sim-preview-pane) > .lab-surface button.bg-rose-600.text-white:hover {
+  background: #9f1239 !important;
+  color: white !important;
+}

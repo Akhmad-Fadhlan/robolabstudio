@@ -283,7 +283,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
         {rightTab === 'gui' && (
           <>
             {/* Virtual OLED Bezel */}
-            <div className="rounded-xl border border-slate-800 bg-[#060911] p-3 text-slate-100 shadow-inner space-y-2.5">
+            <div className="sim-oled rounded-xl border border-slate-800 bg-[#060911] p-3 text-slate-100 shadow-inner space-y-2.5">
               {/* OLED Top Status Strip */}
               <div className="flex items-center justify-between text-[10px] font-mono border-b border-slate-800 pb-1.5">
                 <div className="flex items-center gap-1.5 text-emerald-400">
@@ -430,7 +430,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                             }}
                             className={`px-1.5 py-0.5 rounded text-[9px] font-bold cursor-pointer ${
                               calSlot === slot
-                                ? 'bg-sim-500 text-white'
+                                ? 'bg-sim-500 sim-solid-accent text-white'
                                 : 'bg-slate-800 text-slate-400 hover:text-white'
                             }`}
                           >
@@ -539,7 +539,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                     onClick={() => handleKeypad(btn.key)}
                     className={`py-2 px-2 rounded-lg border text-center transition active:scale-[0.97] cursor-pointer ${
                       btn.key === 'ENT'
-                        ? 'bg-sim-600 hover:bg-sim-500 text-white border-sim-600'
+                        ? 'bg-sim-600 sim-solid-accent hover:bg-sim-500 text-white border-sim-600'
                         : isLight
                         ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
                         : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -572,7 +572,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   onClick={() => setIsGelengActive((v) => !v)}
                   className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 ${
                     isGelengActive
-                      ? 'bg-sim-600 text-white border-sim-600'
+                      ? 'bg-sim-600 sim-solid-accent text-white border-sim-600'
                       : isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -588,7 +588,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   onClick={() => setFreeMoveMode((v) => !v)}
                   className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 ${
                     freeMoveMode
-                      ? 'bg-sim-600 text-white border-sim-600'
+                      ? 'bg-sim-600 sim-solid-accent text-white border-sim-600'
                       : isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -604,7 +604,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   onClick={() => setPlacementTool(placementTool === 'start' ? 'none' : 'start')}
                   className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 ${
                     placementTool === 'start'
-                      ? 'bg-sim-600 text-white border-sim-600'
+                      ? 'bg-sim-600 sim-solid-accent text-white border-sim-600'
                       : isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -620,7 +620,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   onClick={() => setPlacementTool(placementTool === 'finish' ? 'none' : 'finish')}
                   className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 ${
                     placementTool === 'finish'
-                      ? 'bg-sim-600 text-white border-sim-600'
+                      ? 'bg-sim-600 sim-solid-accent text-white border-sim-600'
                       : isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -680,7 +680,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                 type="button"
                 onClick={addStep}
                 disabled={!currentPlan || isRunning || newStepIndex === undefined}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sim-600 hover:bg-sim-500 text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sim-600 sim-solid-accent hover:bg-sim-500 text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah</span>
@@ -1204,7 +1204,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   onClick={onStartDrawTrack}
                   className={`inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                     placementTool === 'draw_line'
-                      ? 'bg-sim-600 text-white border-sim-600'
+                      ? 'bg-sim-600 sim-solid-accent text-white border-sim-600'
                       : isLight
                       ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                       : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
@@ -1281,8 +1281,8 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
           onClick={() => onSyncToCodeAndBlocks(hardwareConfig, plans, activePlanId)}
           className={`w-full py-2 px-3 rounded-lg border text-xs font-semibold transition cursor-pointer inline-flex items-center justify-center gap-1.5 ${
             isLight
-              ? 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900'
-              : 'bg-sim-600 hover:bg-sim-500 text-white border-sim-600'
+              ? 'sim-solid-neutral bg-slate-900 hover:bg-slate-800 text-white border-slate-900'
+              : 'bg-sim-600 sim-solid-accent hover:bg-sim-500 text-white border-sim-600'
           }`}
         >
           <Cpu className="w-3.5 h-3.5" />
