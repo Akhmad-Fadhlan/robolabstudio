@@ -1,16 +1,18 @@
 import React,{useEffect,useRef,useState} from 'react'
 import * as T from 'three'
+import {solve} from './labPower'
 import {model} from './Lab3D'
 
 const duration=32
 const chapters=[
- [0,'Greenhouse','Dari grid kosong ke kebun terhubung'],
- [4,'Susun fondasi','Bangunan   /   Lantai  ·  Jalur batu'],
- [8,'Bentuk ruang tanam','Tiang  ·  Panel kaca  ·  Pintu'],
- [12,'Atur irigasi','Bak tanam  ·  Pipa irigasi  ·  Tandon'],
- [17,'Pasang perangkat','Arduino Uno  ·  DHT11  ·  Servo SG90'],
- [21,'Hubungkan pin','DHT11   DATA → D2     /     SG90   SIG → D9'],
- [26,'Tutup atap','Panel transparan menjaga cahaya masuk']
+ [0,'Greenhouse DC','Sistem ventilasi otomatis'],
+ [4,'Mulai dari lantai','Susun lantai dan jalur perawatan'],
+ [8,'Bangun rumah kaca','Pasang tiang, panel kaca, dan pintu'],
+ [12,'Siapkan ruang tanam','Bak tanam, pipa irigasi, dan tandon'],
+ [16,'Pasang kontrol','Arduino Uno  /  Relay satu kanal  /  Catu daya DC'],
+ [20,'Ikuti sudut dinding','Catu (+) → COM    •    NO → Kipas (+)    •    Kipas (−) → Catu (−)'],
+ [24,'Uji ventilasi','D4 aktif   /   Kontak NO menutup   /   Kipas berputar'],
+ [28,'Greenhouse DC','RoboLab Studio    /    Laboratorium virtual']
 ] as const
 const ease=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 // CPU rasterizer for browsers without WebGL. Reuse the scene, UVs and camera.
@@ -33,6 +35,8 @@ function software(){
    const pos=g.attributes.position,uv=g.attributes.uv,idx=g.index
    const end=Math.min(g.drawRange.count,idx?.count??pos.count)
    if(!end)continue
+   if(!g.boundingSphere)g.computeBoundingSphere()
+   if(g.boundingSphere&&!new T.Frustum().setFromProjectionMatrix(view).intersectsSphere(g.boundingSphere.clone().applyMatrix4(mesh.matrixWorld)))continue
    const normal=new T.Matrix3().getNormalMatrix(mesh.matrixWorld)
    const v=new T.Vector4(),n=new T.Vector3()
    const vertices=new Float64Array(pos.count*4)
@@ -98,12 +102,13 @@ function studio(canvas:HTMLCanvasElement){
  const steps:{o:T.Object3D,t:number,y:number}[]=[]
  function place(k:string,x:number,z:number,t:number,y=0,r=0,size=1){
   const o=model(k,tex);o.position.set(x,y,z);o.rotation.y=r*Math.PI/2;o.scale.setScalar(size)
+  if(k==='plant')o.traverse(m=>{if(m instanceof T.Mesh&&m.geometry.type==='SphereGeometry'){m.geometry.dispose();m.geometry=new T.SphereGeometry(.1,10,7)}})
   scene.add(o);steps.push({o,t,y});return o
  }
  for(let x=-2;x<=2;x++)for(let z=-1;z<=1;z++){
   place('floor',x,z,4.1+(x+2)*.48+(z+1)*.14)
   if(!x)place('path',x,z,6.7+.18*z)
-  place('roof',x,z,26.2+.28*(x+2)+.12*z)
+  place('roof',x,z,27.7+.23*(x+2)+.12*z)
  }
  for(const s of [-1,1]){
   for(let i=0;i<=5;i++)place('frame',i-2.5,s*1.5,7.8+i*.19)
@@ -116,28 +121,47 @@ function studio(canvas:HTMLCanvasElement){
   }
  }
  place('tank',-3,0,13.8)
- place('bench',1.45,2.15,16.6,0,0,1.45)
- place('board',1.43,2.18,17.45,1.08,0,.65)
- place('dht11',.97,2.16,18.5,1.08,0,.66)
- place('servo',1.95,2.16,19.4,1.08,0,.7)
- const lines:T.Mesh<T.TubeGeometry,T.MeshBasicMaterial>[]=[]
- for(const s of [-1,1])for(let j=0;j<3;j++){
-  const curve=new T.QuadraticBezierCurve3(new T.Vector3(1.44+s*.22,1.13,2.25+j*.038),new T.Vector3(1.44+s*.43,1.3+j*.05,2.56),new T.Vector3(1.44+s*.49,1.16,2.19+j*.03))
-  const m=new T.Mesh(new T.TubeGeometry(curve,36,.009,8,false),new T.MeshBasicMaterial({color:[0xff6946,0x19273a,0x49eeba][j]}))
-  scene.add(m);lines.push(m)
+ const board=place('board',1.03,.85+0.75,16.1,1.04,0,.89)
+ board.rotation.x=Math.PI/2
+ const relay=place('relay',1.98,1.58,16.95,.86)
+ place('supply',1.98,1.58,17.6,.23)
+ const fan=place('exhaust',2.59,.31,18.15,.68,1)
+ const rotor=fan.getObjectByName('rotor')!
+ const led=(relay.getObjectByName('state') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>).material
+ const units=['relay','exhaust','supply'].map(k=>({id:k,k,x:0,y:0,z:0,r:0}))
+ const cables:{from:string,to:string,via:never[],color:string}[]=[]
+ const strands:{m:T.Mesh,t:number,d:number}[]=[]
+ function cable(t:number,d:number,from:string,to:string,color:string,points:number[][]){
+  cables.push({from,to,via:[],color})
+  const pts=points.map(([x,y,z])=>new T.Vector3(x,y,z))
+  const path=new T.CurvePath<T.Vector3>()
+  for(let i=1;i<pts.length;i++)path.add(new T.LineCurve3(pts[i-1],pts[i]))
+  const m=new T.Mesh(new T.TubeGeometry(path,80,.017,6,false),new T.MeshBasicMaterial({color}))
+  scene.add(m);strands.push({m,t,d})
  }
+ cable(18.65,.5,'board|D4','relay|IN','#2fe6bd',[[1.14,1.28,1.66],[1.14,1.43,1.74],[1.51,1.43,1.74],[1.51,.95,1.74],[1.7,.95,1.74]])
+ cable(19,.5,'board|5V','relay|VCC','#ff5044',[[.94,.81,1.66],[.94,.68,1.73],[1.56,.68,1.73],[1.56,1.08,1.73],[1.7,1.08,1.73]])
+ cable(19.35,.5,'board|GND','relay|GND','#263345',[[1,.81,1.66],[1,.74,1.75],[1.62,.74,1.75],[1.62,1.21,1.75],[1.7,1.21,1.75]])
+ cable(20,.85,'supply|+','relay|COM','#fc513a',[[1.81,.36,1.72],[1.81,.62,1.75],[2.38,.62,1.75],[2.38,1.08,1.75],[2.26,1.08,1.75]])
+ cable(20.85,1.45,'relay|NO','exhaust|+','#ffb72b',[[2.26,.95,1.77],[2.46,.95,1.77],[2.46,1.43,1.77],[2.76,1.43,1.77],[2.76,1.43,.85],[2.76,.81,.85],[2.76,.81,.48]])
+ cable(22.3,1.45,'exhaust|−','supply|−','#71cfff',[[2.76,.81,.14],[2.76,.53,.14],[2.76,.53,1.72],[2.49,.53,1.72],[2.49,.36,1.72],[2.15,.36,1.72]])
  function frame(t:number){
   const intro=t<4,time=intro?32:t
   for(const {o,t:start,y} of steps){
    const a=ease((time-start)/.66);o.visible=a>0;o.position.y=y+(1-a)*1.7
   }
-  lines.forEach((m,i)=>m.geometry.setDrawRange(0,48*Math.floor(36*ease((time-21-i*.58)/.55))))
-  const close=ease((t-16)/1.7)*(1-ease((t-25)/1.7))
-  const target=new T.Vector3(0,.48,0).lerp(new T.Vector3(1.44,1.18,2.15),close)
-  const angle=(intro?.94-t*.105:.82*Math.cos(t*.177))*(1-close)+close*(t-21)*.07
-  const radius=(intro?10-t*.36:9.1+Math.cos(t*.4)*.48)*(1-close)+close*1.8
-  camera.position.set(Math.sin(angle)*radius,(intro?4.6:5.2+1.6*Math.cos(t*.45))*(1-close)+close*1.18,Math.cos(angle)*radius).add(target)
-  camera.lookAt(target);camera.setViewOffset(1280,720,-95,0,1280,720)
+  strands.forEach(({m,t:start,d})=>m.geometry.setDrawRange(0,36*Math.floor(80*ease((time-start)/d))))
+  const powered=solve(units,cables,time>=24?['D4']:[],['5V'],['GND'],['D4']).live.has('exhaust')
+  led.color.set(powered?'#2dff81':'#822636')
+  const elapsed=intro?t+2:Math.max(0,t-24)
+  rotor.rotation.z=powered?-(elapsed-.32*(1-Math.exp(-elapsed/.32)))*6.4:0
+  const close=ease((t-15.25)/1.45)*(1-ease((t-26.8)/2.45))
+  const corner=ease((t-19.7)/2.9),fanView=ease((t-23.55)/1.6)
+  const target=new T.Vector3(0,.55,0).lerp(new T.Vector3(1.52+.59*corner+.47*fanView,1.02,1.62-.56*corner-.74*fanView),close)
+  const angle=(intro?1.17-t*.13:.78*Math.cos(t*.18)+.25)*(1-close)+close*(.12+.64*corner+.71*fanView)
+  const radius=(intro?9.8-t*.26:9.6+Math.cos(t*.4)*.45)*(1-close)+close*(2.64+1.03*corner-1.65*fanView)
+  camera.position.set(Math.sin(angle)*radius,(intro?3.65:4.85+1.2*Math.cos(t*.45))*(1-close)+close*(.46+.39*corner-.57*fanView),Math.cos(angle)*radius).add(target)
+  camera.lookAt(target);camera.setViewOffset(1280,720,-45,35,1280,720)
   gl.render(scene,camera)
   const wash=ctx.createRadialGradient(800,240,0,740,320,800)
   wash.addColorStop(0,'#265756');wash.addColorStop(1,'#07191f');ctx.fillStyle=wash;ctx.fillRect(0,0,1280,720)
@@ -156,7 +180,7 @@ function studio(canvas:HTMLCanvasElement){
   const i=chapters.reduce<number>((n,c,j)=>t>=c[0]?j:n,0)
   const [start,title,sub]=chapters[i]
   ctx.fillStyle='#7bfad2';ctx.font='bold 18px Arial';ctx.fillText('ROBOLAB    /    STUDIO',56,57)
-  ctx.fillStyle='#deeeeb';ctx.font='16px monospace';ctx.fillText('LAB  01     /     '+(i+1)+'  OF  7',1025,57)
+  ctx.fillStyle='#deeeeb';ctx.font='16px monospace';ctx.fillText('LAB   02    /    0'+(i+1)+' — 08',976,57)
   ctx.save();ctx.globalAlpha=ease((t-start+.2)/.55)
   ctx.translate(0,12*(1-ctx.globalAlpha))
   ctx.fillStyle='#7bfad2';ctx.fillRect(58,557,42,4)
@@ -200,7 +224,7 @@ export default function Film(){
    if(i%12===0)set('Ekspor '+Math.floor(i/7.68)+'%')
   }
   const url=URL.createObjectURL(new Blob(frames,{type:'application/octet-stream'}))
-  const a=document.createElement('a');a.href=url;a.download='Greenhouse-24fps.mjpeg';a.click()
+  const a=document.createElement('a');a.href=url;a.download='Greenhouse-DC-24fps.mjpeg';a.click()
   setTimeout(()=>URL.revokeObjectURL(url),60000);set('');video.current?.frame(30)
  }
  return <div style={{position:'fixed',inset:0,background:'#041319',display:'grid',alignContent:'center',justifyItems:'center',gap:16}}>
