@@ -194,7 +194,9 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   }, [plans, activePlanId, code, hardwareConfig.sensorCount]);
   const steps = currentPlan?.items.filter(item => item.type === 'step') ?? [];
   const chosenStep = steps.some(step => step.index === startStep) ? startStep : null;
-  const trackResults = results.filter(result => result.trackId === selectedTrackId && result.planId === currentPlan?.planId);
+  const trackResults = results.filter(result => result.trackId === selectedTrackId).sort((a,b) => a.seconds - b.seconds);
+  const rankedStart = useRef(false);
+  useEffect(() => { setResults([]); }, [startPos.x, startPos.y, finishPos.x, finishPos.y, initialHeadingDeg, customSegments, selectedTrackId]);
 
   const replacePlanItems = (items: RobotPlan['items']) => {
     if (!currentPlan || isRunning) return;
@@ -218,12 +220,12 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
   };
 
   const newStepIndex = Array.from({ length: 100 }, (_, index) => index).find(index => !steps.some(step => step.index === index));
-  const addStep = () => {
+  const addStep = (preset: Partial<Omit<RobotPlanStep, 'type' | 'blockId' | 'index'>> = {}) => {
     if (!currentPlan || newStepIndex === undefined) return;
     const items: RobotPlan['items'] = [...currentPlan.items, {
       type: 'step', index: newStepIndex, triggerMode: 'MOTION', sensorPattern: getDefaultSensorPattern(hardwareConfig.sensorCount),
       logicOp: 'OR', action: 'MAJU', triggerValue: 500, triggerUnit: 'ms', brake: 0,
-      speedL: 80, speedR: 80, pidId: 0, speedA: 0, timerValue: 0, timerUnit: 'ms', lineColor: 'HITAM',
+      speedL: 80, speedR: 80, pidId: 0, speedA: 0, timerValue: 0, timerUnit: 'ms', lineColor: 'HITAM', ...preset,
     }];
     replacePlanItems(items);
     setExpandedStep(items.length - 1);
@@ -971,6 +973,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
       setIsGelengActive(false);
       setIsPaused(false);
       const cp = activeCheckpoint >= 1 ? checkpoints[activeCheckpoint] : null;
+      rankedStart.current = !cp?.saved && chosenStep === null;
       const spawnX = cp?.saved ? cp.x : startPos.x;
       const spawnY = cp?.saved ? cp.y : startPos.y;
       const spawnDeg = cp?.saved ? cp.deg : initialHeadingDeg;
@@ -1183,7 +1186,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             setExecStatus({
               stepIndex: step.index,
               stage: 'ACTION',
-              message: `Langkah ${step.index} · ${step.action} selama ${trigVal} ${step.triggerUnit === 'ms' ? 'ms' : step.triggerUnit === 'enc_l' ? 'pulsa kiri' : 'pulsa kanan'} · PWM ${step.speedL}/${step.speedR}`,
+              message: `Langkah ${step.index} · ${{MAJU:"Maju",MUNDUR:"Mundur",LEFT:"Putar kiri",RIGHT:"Putar kanan",PAUSE:"Jeda"}[step.action]} selama ${trigVal} ${step.triggerUnit === 'ms' ? 'ms' : step.triggerUnit === 'enc_l' ? 'pulsa kiri' : 'pulsa kanan'} · PWM ${step.speedL}/${step.speedR}`,
               stoppedByInterrupt: false,
             });
 
@@ -1340,7 +1343,7 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
           // Check auto-finish proximity
           if (autoFinish && Math.hypot(s.x - finishPos.x, s.y - finishPos.y) < 38) {
             s.finished = true;
-            if (chosenStep === null) {
+            if (rankedStart.current) {
               setResults(previous => [
                 { trackId: selectedTrackId, planId: currentPlan.planId, seconds: s.elapsedMs / 1000 },
                 ...previous.slice(0, 29),
@@ -1545,6 +1548,10 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
 
   return (
     <div
+      style={{
+        '--sim-solid-fill': 'color-mix(in srgb, var(--accent-primary, #2563eb) 60%, black)',
+        '--sim-solid-hover': 'color-mix(in srgb, var(--accent-primary, #2563eb) 50%, black)',
+      } as React.CSSProperties}
       className={`${
         isFullscreen ? 'fixed inset-0 z-[9999]' : 'w-full h-full relative'
       } flex flex-col ${
@@ -1730,15 +1737,22 @@ export const RobotArena3D: React.FC<RobotArena3DProps> = ({
             {/* Minimal Top-Right Floating Timer & Live Status HUD */}
             <div className="absolute top-3 right-3 z-20 flex items-center gap-2 pointer-events-none">
               {trackResults.length > 0 && (
-                <div
-                  className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] font-semibold backdrop-blur-sm ${
-                    isLight
-                      ? 'bg-white/90 border-slate-200 text-emerald-700 shadow-2xs'
-                      : 'bg-[#0b101b]/90 border-slate-800 text-emerald-400'
-                  }`}
-                >
-                  Best: {Math.min(...trackResults.map((r) => r.seconds)).toFixed(2)}s
-                </div>
+                <details className="relative pointer-events-auto text-xs tabular-nums">
+                  <summary className="sim-solid-accent cursor-pointer rounded-lg px-3 py-2 font-semibold">
+                    Rekor {trackResults[0].seconds.toFixed(2)} dtk
+                  </summary>
+                  <div className={`absolute top-full mt-1 right-0 w-52 p-3 rounded-xl shadow-lg border ${isLight ? 'bg-white border-slate-200 text-slate-900' : 'bg-slate-900 border-slate-700 text-slate-100'}`}>
+                    <strong>Waktu terbaik sesi ini</strong>
+                    <ol className="mt-2">
+                      {trackResults.slice(0,5).map((race,i) => (
+                        <li key={i} className="flex justify-between py-1.5 border-t border-slate-500/20">
+                          <span>{i+1}. Program {race.planId}</span><b>{race.seconds.toFixed(2)} dtk</b>
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="opacity-80 mt-1">Dari start penuh · Maks. 30 percobaan terakhir</p>
+                  </div>
+                </details>
               )}
               <div
                 className={`px-3 py-1 rounded-lg border font-mono text-xs font-bold backdrop-blur-sm flex items-center gap-2 ${
