@@ -65,6 +65,11 @@ function model(k:string,texture:T.Texture){
 }
 export default function Lab3D(p:Props){
  const host=useRef<HTMLDivElement>(null)
+ const [pictures,setPictures]=useState<Record<string,string>>({})
+ const [category,tab]=useState(0)
+ const [folded,fold]=useState(false)
+ const drag=useRef<{pointer:number,x:number,y:number,started:boolean}|undefined>(undefined)
+ const preview=useRef<(k?:string,x?:number,y?:number)=>{x:number,z:number}|undefined>(()=>undefined)
  const key='robolab.lab3d.v1.'+p.board
  const [items,set]=useState<Item[]>(()=>{try{
   const data=JSON.parse(localStorage.getItem(key)||'[]')
@@ -73,20 +78,24 @@ export default function Lab3D(p:Props){
  const [sel,select]=useState(''),[tool,choose]=useState(''),[moving,move]=useState(false),[error,fail]=useState(''),[saved,save]=useState(true)
  const devices=[{id:'board',k:'board'},...p.devices] as Device[]
  const visible=items.filter(o=>structure[o.k]||devices.some(d=>d.id===o.id&&d.k===o.k))
+ const cards:Device[]=category===0?Object.keys(structure).map(k=>({k,id:k})):
+  category===1?Object.keys(electronics).map(k=>({k,id:'+'+k})):
+  devices.filter(d=>!visible.some(o=>o.id===d.id))
  const obj=visible.find(o=>o.id===sel),dev=devices.find(d=>d.id===sel)
  const patch=(v:Partial<Item>)=>set(visible.map(o=>o.id===sel?{...o,...v}:o))
  const label=(d:Device)=>d.k==='board'?p.board:structure[d.k]||electronics[d.k]+(d.id.match(/_([0-9]+)$/)?.[0].replace('_',' #')||'')
  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(items));save(true)}catch{save(false)}},[items,key])
- const click=useRef((id:string,x:number,z:number)=>{})
- click.current=(hit,x,z)=>{
-  if(!tool&&!moving){select(hit);return}
+ const click=useRef((id:string,x:number,z:number,source?:string)=>{})
+ click.current=(hit,x,z,source)=>{
+  const toolId=source??tool
+  if(!toolId&&!moving){select(hit);return}
   if(Math.max(Math.abs(x),Math.abs(z))>7.5)return
-  if(moving){patch({x,z});move(false);return}
-  const d=devices.find(v=>v.id===tool)
-  const k=d?.k||tool.replace('+','')
+  if(moving&&!source){patch({x,z});move(false);return}
+  const d=devices.find(v=>v.id===toolId)
+  const k=d?.k||toolId.replace('+','')
   const id=d?.id||(structure[k]?'piece-'+crypto.randomUUID():p.add(k))
   if(!id)return
-  set([...visible.filter(o=>o.id!==id),{id,k,x,z,r:0,y:0}]);select(id);choose('')
+  set([...visible.filter(o=>o.id!==id),{id,k,x,z,r:0,y:0}]);select(id);choose('');move(false)
  }
  const sceneRef=useRef<{root:T.Group,texture:T.Texture,draw:()=>void,reset:()=>void}|undefined>(undefined)
  useEffect(()=>{
@@ -112,6 +121,54 @@ export default function Lab3D(p:Props){
    t.center.set(.5,.5);t.repeat.set(Math.max(1,1.306/ratio),Math.max(1,ratio/1.306));draw()
   })
   sceneRef.current={root,texture,draw,reset:()=>controls.reset()}
+  // Render the same meshes with one shared context, before sizing the workspace.
+  const disposeModel=(group:T.Group)=>group.traverse(m=>{
+   if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}
+  })
+  const studio=new T.Scene(),lens=new T.OrthographicCamera(-1,1,.75,-.75,.01,50)
+  studio.add(sun.clone(),new T.HemisphereLight(0xffffff,0xcaddec,2))
+  studio.background=sc.background
+  const images:Record<string,string>={}
+  renderer.setSize(128,96,false)
+  for(const k of Object.keys({...structure,...electronics})){
+   const sample=model(k,texture)
+   const bounds=new T.Box3().setFromObject(sample)
+   const center=bounds.getCenter(new T.Vector3())
+   lens.position.copy(center).add(new T.Vector3(2, k==='floor'?4:2, 4))
+   lens.lookAt(center)
+   lens.zoom=1.42/bounds.getSize(new T.Vector3()).length()
+   lens.updateProjectionMatrix()
+   studio.add(sample)
+   renderer.render(studio,lens)
+   images[k]=canvas.toDataURL()
+   studio.remove(sample);disposeModel(sample)
+  }
+  setPictures(images)
+  let ghost:T.Group|undefined
+  const clearGhost=()=>{
+   if(ghost){sc.remove(ghost);disposeModel(ghost);ghost=undefined;draw()}
+  }
+  preview.current=(k,x,y)=>{
+   if(!k||x===undefined||y===undefined){clearGhost();return}
+   const b=canvas.getBoundingClientRect()
+   if(x<b.left||x>=b.right||y<b.top||y>=b.bottom){clearGhost();return}
+   const ray=new T.Raycaster()
+   ray.setFromCamera(new T.Vector2((x-b.left)*2/b.width-1,1-(y-b.top)*2/b.height),camera)
+   const v=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())
+   if(!v){clearGhost();return}
+   const gx=Math.round(v.x*2)/2,gz=Math.round(v.z*2)/2
+   if(Math.max(Math.abs(gx),Math.abs(gz))>7.5){clearGhost();return}
+   if(!ghost||ghost.name!==k){
+    clearGhost()
+    ghost=model(k,texture);ghost.name=k
+    ghost.traverse(m=>{if(m instanceof T.Mesh){
+     m.material.transparent=true;m.material.opacity=.64;m.material.emissive.setHex(0x105951)
+    }})
+    sc.add(ghost)
+   }
+   ghost.position.set(gx,.015,gz);draw()
+   return {x:gx,z:gz}
+  }
   const resize=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;if(w&&h){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);draw()}})
   resize.observe(el)
   let start=[0,0]
@@ -124,7 +181,7 @@ export default function Lab3D(p:Props){
    const hit=ray.intersectObjects(root.children,true).find(h=>h.object.parent?.userData.id)
    if(v)click.current(hit?.object.parent?.userData.id||'',Math.round(v.x*2)/2,Math.round(v.z*2)/2)
   }
-  return ()=>{active=false;resize.disconnect();controls.dispose();grid.dispose();texture.dispose();renderer.dispose();canvas.remove();sceneRef.current=undefined}
+  return ()=>{active=false;clearGhost();preview.current=()=>undefined;resize.disconnect();controls.dispose();grid.dispose();texture.dispose();renderer.dispose();canvas.remove();sceneRef.current=undefined}
  },[p.light,p.asset])
  const layout=JSON.stringify(visible)
  useEffect(()=>{
@@ -153,17 +210,44 @@ export default function Lab3D(p:Props){
   ctx.draw()
  },[layout,sel,p.light,p.asset,JSON.stringify(p.devices)])
  const range=(name:string,n:number,max:number,fn:(v:number)=>void,min=0,step=1)=><label>{name} {n} <input type="range" min={min} max={max} step={step} value={n} onChange={e=>fn(+e.target.value)}/></label>
- return <div className="rl-builder" style={{display:'flex',flexDirection:'column',flex:1,minHeight:0,color:p.light?'#142d42':'#edf6ff'}}>
+ return <div className="rl-builder" style={{display:'flex',flexDirection:'column',flex:1,minHeight:0,overflowY:'auto',color:p.light?'#142d42':'#edf6ff'}}>
  <style>{'.rl-builder .rl-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:6px;font-size:12px}.rl-builder :is(button,select){background:'+(p.light?'#e0ebf5':'#253c55')+'!important;color:inherit!important;padding:6px 9px;border-radius:7px;cursor:pointer;max-width:100%}.rl-builder input{vertical-align:middle;width:90px}'}</style>
  <div className="rl-row">
- <select aria-label="Alat bangun" value={tool} onChange={e=>{choose(e.target.value);move(false)}}>
- <option value="">Pilih objek</option>
- <optgroup label="Bangun">{Object.entries(structure).map(([k,v])=><option key={k} value={k}>{v}</option>)}</optgroup>
- <optgroup label="Pasang dari rangkaian">{devices.filter(d=>!visible.some(o=>o.id===d.id)).map(d=><option key={d.id} value={d.id}>{label(d)}</option>)}</optgroup>
- <optgroup label="Tambah ke rangkaian">{Object.entries(electronics).map(([k,v])=><option key={k} value={'+'+k}>+ {v}</option>)}</optgroup></select>
+ <button type="button" aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'＋ Katalog':'− Katalog'}</button>
+ {!folded&&['Bangunan','Elektronik','Rangkaian saya'].map((name,i)=><button key={name} type="button" aria-pressed={category===i} style={{outline:category===i?'2px solid #14b8a6':'none'}} onClick={()=>{tab(i);choose('');move(false)}}>{name}</button>)}
  <button onClick={()=>sceneRef.current?.reset()}>Reset kamera</button>
- {(tool||moving)?<><b>Klik titik pada grid</b><button onClick={()=>{choose('');move(false)}}>Batal</button></>:<span>Seret untuk memutar · Gulir untuk zoom</span>}
+ {(tool||moving)?<><b>Klik titik pada grid</b><button onClick={()=>{choose('');move(false)}}>Batal</button></>:<span>Seret kartu ke grid atau klik lalu tempatkan</span>}
  </div>
+ {!folded&&<div style={{display:'flex',gap:7,overflowX:'auto',padding:'4px 7px 8px',flexShrink:0}}>
+ {cards.length===0&&<small>Semua komponen rangkaian sudah terpasang. Tambah melalui Elektronik.</small>}
+ {cards.map(({id,k})=><button type="button" key={id} aria-pressed={tool===id}
+  style={{flex:'0 0 104px',fontSize:11,fontWeight:600,touchAction:'pan-x',cursor:'grab',outline:tool===id?'2px solid #14b8a6':'none'}}
+  onPointerDown={e=>{
+   if(!e.isPrimary||e.button!==0)return
+   e.currentTarget.setPointerCapture(e.pointerId)
+   drag.current={pointer:e.pointerId,x:e.clientX,y:e.clientY,started:false}
+  }}
+  onPointerMove={e=>{
+   const d=drag.current
+   if(!d||d.pointer!==e.pointerId)return
+   if(!d.started&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)return
+   d.started=true;preview.current(k,e.clientX,e.clientY)
+  }}
+  onPointerUp={e=>{
+   const d=drag.current
+   if(!d||d.pointer!==e.pointerId)return
+   drag.current=undefined
+   if(!d.started){choose(id);move(false);return}
+   const pt=preview.current(k,e.clientX,e.clientY)
+   preview.current()
+   if(pt)click.current('',pt.x,pt.z,id)
+  }}
+  onLostPointerCapture={e=>{if(drag.current?.pointer===e.pointerId){drag.current=undefined;preview.current()}}}
+  onClick={e=>{if(e.detail===0){choose(id);move(false)}}}>
+  <img draggable={false} src={k==='board'?p.asset:pictures[k]} alt="" style={{width:'100%',height:54,objectFit:'contain',pointerEvents:'none',borderRadius:5}}/>
+  {label({id,k})}
+ </button>)}
+ </div>}
  {error||<div ref={host} style={{flex:1,minHeight:150,overflow:'hidden',cursor:tool||moving?'crosshair':'grab'}}/>}
  <div style={{maxHeight:'34%',overflow:'auto'}}>
  <div className="rl-row"><select aria-label="Objek terpasang" value={obj?.id||''} onChange={e=>{select(e.target.value);move(false);choose('')}}>
