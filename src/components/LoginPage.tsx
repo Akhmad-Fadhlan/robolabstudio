@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bot, CircuitBoard, House, Moon, Sun, LoaderCircle, ChevronLeft, ChevronRight, Droplets, Layers, Power } from 'lucide-react';
+import { ArrowRight, Moon, Sun, LoaderCircle, ChevronLeft, ChevronRight, Droplets, Layers, Power } from 'lucide-react';
 import { RoboLabMark } from './icons/RoboLabLogo';
 import './LoginPage.css';
 import './LandingPoster.css';
@@ -37,6 +37,39 @@ const GoogleIcon: React.FC<{ size?: number }> = ({ size = 24 }) => (
     />
   </svg>
 );
+
+// The three marks share a 32-unit grid, rounded joins and a single ink colour.
+function ShowcaseMark({ index }: { index: number }) {
+  return (
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {index === 0 ? (
+        <g>
+          <path d="M16 8V5M3 15v5m26-5v5M11 27h10"/>
+          <circle cx="16" cy="4" r="2" fill="currentColor" stroke="none"/>
+          <rect x="6" y="8" width="20" height="16" rx="6" fill="currentColor" fillOpacity=".15"/>
+          <rect x="9" y="12" width="14" height="8" rx="4" fill="currentColor" stroke="none"/>
+          <path d="M13 15v2m6-2v2" stroke="var(--eye)"/>
+        </g>
+      ) : index === 1 ? (
+        <g>
+          <path d="M8 4h12l7 7v13a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" fill="currentColor" fillOpacity=".12"/>
+          <path d="M10 10v6l5 5h5m-4-11v3l3 3h3"/>
+          <g stroke="none" fill="currentColor">
+            <circle cx="10" cy="10" r="2.4"/><circle cx="16" cy="10" r="1.9"/>
+            <circle cx="21" cy="21" r="2.4"/><circle cx="10" cy="22" r="1.8"/>
+          </g>
+        </g>
+      ) : (
+        <g>
+          <path d="M4 27V13l12-9 12 9v14H4Z" fill="currentColor" fillOpacity=".12"/>
+          <path d="M4 13h5l7-9 7 9h5M16 26v-6"/>
+          <path fill="currentColor" stroke="none" d="M16 23c-5 0-8-2-8-7 5 0 8 2 8 7Zm0-2c0-5 3-8 8-8 0 5-3 8-8 8Z"/>
+        </g>
+      )}
+    </svg>
+  );
+}
 
 export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
   const [tab,setTab]=useState(1);
@@ -114,8 +147,8 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
         </div>
       </section>
       <footer>
-        <nav aria-label={t('Pratinjau simulator','Simulator preview')}>{[Bot,CircuitBoard,House].map((Icon,i)=>
-          <button key={i} aria-pressed={tab===i} onClick={()=>{if(tab!==i){setState('loading');setActive(i!==0);setTab(i)}}}><Icon/>{items[i][0]}</button>
+        <nav aria-label={t('Pratinjau simulator','Simulator preview')}>{items.map(([label],i)=>
+          <button key={i} aria-pressed={tab===i} onClick={()=>{if(tab!==i){setState('loading');setActive(i!==0);setTab(i)}}}><ShowcaseMark index={i}/>{label}</button>
         )}</nav>
         <span>0{tab+1} <b>/ 03</b></span>
       </footer>
