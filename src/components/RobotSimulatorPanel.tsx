@@ -702,7 +702,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   <button key={kind} type="button" className="rounded-lg border border-slate-500/25 py-2 px-1 text-[11px] font-medium hover:bg-slate-500/10 disabled:opacity-40"
                     onClick={() => {
                       if (kind === 'pause') return addStep({action:'PAUSE',speedL:0,speedR:0});
-                      if (kind === 'follow') return addStep({action:'PAUSE',triggerValue:0,pidId:2,speedA:150,timerValue:1000});
+                      if (kind === 'follow') return addStep({action:'MAJU',speedL:0,speedR:0,triggerValue:0,pidId:2,speedA:150,timerValue:1000});
                       addStep({triggerMode:'SENSOR',sensorPattern:sensorPresets.find(p => p.category === kind)?.pattern ?? (kind === 'left' ? '0' + 'x'.repeat(hardwareConfig.sensorCount-1) : 'x'.repeat(hardwareConfig.sensorCount-1) + '0'),
                         action:kind === 'left' ? 'LEFT' : 'RIGHT',triggerValue:180,speedL:150,speedR:150,pidId:2,speedA:120,timerValue:100});
                     }}>
