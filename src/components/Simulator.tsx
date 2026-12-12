@@ -11,6 +11,8 @@ import {
   createDefaultRobotPlans,
 } from '../types/robotSimulator';
 
+const Lab3D = React.lazy(() => import('./Lab3D'));
+
 interface ProgramPinConfig {
   ledPin?: string;
   ledPins?: string[];
@@ -372,6 +374,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
 }) => {
   const isLight = themeMode === 'light';
   const [localSimMode, setLocalSimMode] = useState<'robot' | 'circuit'>('circuit');
+  const [labOpen,setLabOpen] = useState(false);
   const activeSimMode = simulatorModeProp ?? localSimMode;
   const setSimMode = (m: 'robot' | 'circuit') => {
     if (onSimulatorModeChange) onSimulatorModeChange(m);
@@ -2293,6 +2296,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
       [newId]: 0
     }));
     setActiveComponents(prev => [...prev, newId]);
+    return newId;
   };
 
   const handleRemoveComponent = (instanceId: string) => {
@@ -2479,9 +2483,74 @@ export const Simulator: React.FC<SimulatorProps> = ({
     );
   }
 
+  const readLed = (id:string) => {
+    const pinA = getInstancePinId(id, 'LED_A');
+    const pinK = getInstancePinId(id, 'LED_K');
+    const anode = getConnectedMcuPin(pinA);
+    const cathode = getConnectedMcuPin(pinK);
+    const isActHigh = anode !== null && cathode !== null && gndPins.includes(cathode.id) && checkLedPinMatch(anode, id);
+    const isActLow = anode !== null && cathode !== null && powerPins.includes(anode.id) && !gndPins.includes(cathode.id) && checkLedPinMatch(cathode, id);
+    const isWired = isActHigh || isActLow;
+    const targetLed = isActLow ? cathode : anode;
+    const brightness = isRunning && isWired && targetLed ? getPinBrightness(targetLed, isActLow) : 0.0;
+    return {brightness, isWired, targetLed};
+  };
+  const readServo = (id:string) => {
+    const pinSig = getInstancePinId(id, 'SERVO_SIG');
+    const pinVcc = getInstancePinId(id, 'SERVO_VCC');
+    const pinGnd = getInstancePinId(id, 'SERVO_GND');
+    const sigPin = getConnectedMcuPin(pinSig);
+    const vccPin = getConnectedMcuPin(pinVcc);
+    const gndPin = getConnectedMcuPin(pinGnd);
+    const isWired = sigPin !== null &&
+                    vccPin !== null &&
+                    gndPin !== null &&
+                    gndPins.includes(gndPin.id) &&
+                    powerPins.includes(vccPin.id) &&
+                    checkServoPinMatch(sigPin);
+    const angle = getServoAngle(sigPin, isWired);
+    return {angle, isWired, sigPin};
+  };
+  const pressLabButton = (activePopup:string, pressed: boolean) => {
+    if (activePopup === 'button') setButtonPressed(pressed);
+    else setPressedButtons(prev => ({ ...prev, [activePopup]: pressed }));
+    const pinSig = getInstancePinId(activePopup, 'BTN_SIG');
+    const btnPin = getConnectedMcuPin(pinSig);
+    if (btnPin && onPinStateChange) {
+      const numMatch = btnPin.id.match(/\d+/);
+      const pinKey = numMatch ? numMatch[0] : btnPin.id;
+      onPinStateChange(pinKey, pressed ? 'HIGH' : 'LOW');
+      onPinStateChange(btnPin.id, pressed ? 'HIGH' : 'LOW');
+    }
+  };
   return (
     <div className={`sim-workbench w-full h-full flex flex-col ${isLight ? 'bg-slate-100/80 text-slate-800' : 'bg-[#08090f] text-slate-200'} overflow-hidden rounded-2xl select-none transition-colors`}>
       {simulatorModeProp === undefined && modeSwitcherHeader}
+      <div className="flex items-center gap-2 px-3 py-1 text-xs font-bold">
+        <button type="button" className="sim-solid-accent rounded-lg px-3 py-2 text-white" style={{background:'var(--sim-solid-fill)',color:'#fff'}} onClick={()=>setLabOpen(v=>!v)}>{labOpen?'← Rangkaian':'Bangun 3D'}</button>
+        {labOpen && <span>{board} · {isRunning?'Berjalan':'Siap'}</span>}
+      </div>
+      {labOpen ? <React.Suspense fallback={<span>Memuat lab 3D…</span>}>
+        <Lab3D key={board} board={board} light={isLight}
+          asset={boardGeometry.asset || (board==='Arduino Uno'?'./Arduino-Fixed.svg':board==='BBC micro:bit'?'./microbit.svg':isEsp8266?'./nodemcu.png':'./1666364456Esp32_devkitc_v4.svg')}
+          add={handleAddComponent} sensors={sensorData} change={onSensorDataChange}
+          press={pressLabButton} pot={(id,n)=>{if(id==='pot')setPotValue(n);setExtraPotValues(prev=>({...prev,[id]:n}))}}
+          devices={activeComponents.filter(id=>/^(led|servo|pot|button|dht11|ultrasonic)(_[0-9]+)?$/.test(id)).map(id=>{
+            const k=id.split('_')[0];
+            if(k==='led'){
+              const {brightness,isWired,targetLed}=readLed(id);
+              return {id,k,value:brightness,color:getComponentColor(id,'#ef4444'),status:isWired?targetLed?.id+' · '+Math.round(brightness*100)+'%':'Periksa kabel'};
+            }
+            if(k==='servo'){
+              const {angle,isWired,sigPin}=readServo(id);
+              return {id,k,value:angle,status:isWired?sigPin?.id+' · '+angle+'°':'Periksa kabel'};
+            }
+            const wired=k==='pot'?checkPotWiring(id):k==='button'?checkBtnWiring(id):k==='dht11'?checkDhtWiring(id):checkUltrasonicWiring(id);
+            const pins=k==='pot'?['POT_SIG']:k==='button'?['BTN_SIG']:k==='dht11'?['DHT11_DATA']:['SR04_TRIG','SR04_ECHO'];
+            const status=wired?pins.map(pin=>getConnectedMcuPin(getInstancePinId(id,pin))?.id).join(' / '):'Periksa kabel';
+            return {id,k,status,value:k==='pot'?(id==='pot'?potValue:extraPotValues[id]??potValue):Number(id==='button'?buttonPressed:!!pressedButtons[id])};
+          })}/>
+      </React.Suspense> : (
       <div className={`flex-1 min-h-0 w-full flex flex-col ${isExpanded ? 'lg:flex-row' : ''} gap-3 p-2 lg:p-3 overflow-hidden`}>
       {/* ── 1. MAIN HERO CANVAS (SVG 3D) ── */}
       <div className={`simulator-canvas flex-1 min-h-[400px] ${isExpanded ? 'lg:min-h-full order-2 lg:order-1' : 'order-1'} ${isLight ? 'bg-white border-slate-200/90 shadow-sm' : 'bg-[#0b0d14] border-slate-800/80 shadow-inner'} border rounded-xl relative overflow-hidden flex items-center justify-center group transition-colors`}>
@@ -2910,15 +2979,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
           {ledComponents.filter(id => !isWokwiPart(id)).map(id => {
             const pos = positions[id] || (positions.led ?? DEFAULT_COMPONENT_POSITIONS.led);
             const rot = rotations[id] || (rotations.led ?? 0);
-            const pinA = getInstancePinId(id, 'LED_A');
-            const pinK = getInstancePinId(id, 'LED_K');
-            const anode = getConnectedMcuPin(pinA);
-            const cathode = getConnectedMcuPin(pinK);
-            const isActHigh = anode !== null && cathode !== null && gndPins.includes(cathode.id) && checkLedPinMatch(anode, id);
-            const isActLow = anode !== null && cathode !== null && powerPins.includes(anode.id) && !gndPins.includes(cathode.id) && checkLedPinMatch(cathode, id);
-            const isWired = isActHigh || isActLow;
-            const targetLed = isActLow ? cathode : anode;
-            const brightness = isRunning && isWired && targetLed ? getPinBrightness(targetLed, isActLow) : 0.0;
+            const {brightness, isWired, targetLed} = readLed(id);
             const label = id.includes('_') ? `LED #${id.split('_')[1]}` : 'LED';
             const compColor = getComponentColor(id, '#ef4444');
 
@@ -3024,19 +3085,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
           {servoComponents.filter(id => !isWokwiPart(id)).map(id => {
             const pos = positions[id] || (positions.servo ?? DEFAULT_COMPONENT_POSITIONS.servo);
             const rot = rotations[id] || (rotations.servo ?? 0);
-            const pinSig = getInstancePinId(id, 'SERVO_SIG');
-            const pinVcc = getInstancePinId(id, 'SERVO_VCC');
-            const pinGnd = getInstancePinId(id, 'SERVO_GND');
-            const sigPin = getConnectedMcuPin(pinSig);
-            const vccPin = getConnectedMcuPin(pinVcc);
-            const gndPin = getConnectedMcuPin(pinGnd);
-            const isWired = sigPin !== null && 
-                            vccPin !== null && 
-                            gndPin !== null && 
-                            gndPins.includes(gndPin.id) &&
-                            powerPins.includes(vccPin.id) &&
-                            checkServoPinMatch(sigPin);
-            const angle = getServoAngle(sigPin, isWired);
+            const {angle, isWired, sigPin} = readServo(id);
             const label = id.includes('_') ? `Servo #${id.split('_')[1]}` : 'Servo SG90';
             const compColor = getComponentColor(id, '#3b82f6');
 
@@ -4254,18 +4303,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
 
               {isButtonPopup && (() => {
                 const isPressed = activePopup === 'button' ? buttonPressed : (pressedButtons[activePopup] || false);
-                const setBtnState = (pressed: boolean) => {
-                  if (activePopup === 'button') setButtonPressed(pressed);
-                  else setPressedButtons(prev => ({ ...prev, [activePopup]: pressed }));
-                  const pinSig = getInstancePinId(activePopup, 'BTN_SIG');
-                  const btnPin = getConnectedMcuPin(pinSig);
-                  if (btnPin && onPinStateChange) {
-                    const numMatch = btnPin.id.match(/\d+/);
-                    const pinKey = numMatch ? numMatch[0] : btnPin.id;
-                    onPinStateChange(pinKey, pressed ? 'HIGH' : 'LOW');
-                    onPinStateChange(btnPin.id, pressed ? 'HIGH' : 'LOW');
-                  }
-                };
+                const setBtnState = (pressed:boolean) => pressLabButton(activePopup,pressed);
                 return (
                   <div className="space-y-2 mb-2.5">
                     <button
@@ -4882,6 +4920,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
       )}
       </div>
 
+      )}
     </div>
   );
 };
