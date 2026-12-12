@@ -24,7 +24,6 @@ import {
   normalizeSensorPattern,
   getDefaultSensorPattern,
   getSensorPresetOptions,
-  findMatchingSensorPreset,
   getBoardPinOptions,
   generateRobotPlanArduinoCode,
   generateRobotPlanPythonCode,
@@ -127,7 +126,7 @@ const registerRobotPlanBlocks = () => {
   Blockly.Blocks['robot_plan_container'] = {
     init: function (this: Blockly.Block) {
       const planOpts: [string, string][] = Array.from({ length: 10 }, (_, i) => ['Program ' + (i + 1), String(i + 1)]);
-      this.appendDummyInput().appendField('URUTAN GERAK').appendField(new Blockly.FieldDropdown(planOpts), 'PLAN_ID');
+      this.appendDummyInput().appendField('Strategi').appendField(new Blockly.FieldDropdown(planOpts), 'PLAN_ID');
       this.appendStatementInput('STEPS').setCheck(null).appendField('Lakukan berurutan');
       this.setColour('#334155');
       this.setTooltip('Susun langkah dari atas ke bawah. Setiap langkah dijalankan sesuai urutan.');
@@ -147,7 +146,18 @@ const registerRobotPlanBlocks = () => {
 
   Blockly.Blocks['robot_plan_step'] = {
     init: function (this: Blockly.Block) {
-      const presetDropdown = new Blockly.FieldDropdown(function (this: Blockly.FieldDropdown) {
+      // Include saved custom masks in the dropdown before Blockly validates XML.
+      let incomingMask = '';
+      class SensorMenu extends Blockly.FieldDropdown {
+        override doClassValidation_(value: string) {
+          if (/^[0x]{2,16}$/.test(value) && incomingMask !== value) {
+            incomingMask = value;
+            this.getOptions(false);
+          }
+          return super.doClassValidation_(value);
+        }
+      }
+      const presetDropdown = new SensorMenu(function (this: Blockly.FieldDropdown) {
         const count = activeRobotHwConfig?.sensorCount || 6;
         const opts = getSensorPresetOptions(count);
         const labels: Record<string, string> = {
@@ -163,23 +173,24 @@ const registerRobotPlanBlocks = () => {
               : ' · ' + indices.length + ' sensor';
           return [(labels[opt.category] || opt.label) + sensors, opt.pattern];
         });
-        const curVal = this?.getValue?.();
-        if (curVal && !opts.some(o => o.pattern === curVal)) list.push(['Kustom · ' + curVal, curVal]);
+        const curVal = incomingMask || this?.getValue?.();
+        if (curVal && !opts.some(o => o.pattern === curVal)) list.push(['Sensor ' + [...curVal].flatMap((ch, i) => ch === '0' ? [i] : []).join(', '), curVal]);
         return list;
       });
 
-      this.appendDummyInput().appendField('LANGKAH')
+      this.appendDummyInput().appendField('Langkah')
         .appendField(new Blockly.FieldNumber(0, 0, 99, 1), 'INDEX')
         .appendField(new Blockly.FieldDropdown([
-          ['Tunggu sensor', 'SENSOR'], ['Langsung bergerak', 'MOTION'],
-        ]), 'TRIG_MODE');
-      this.appendDummyInput().appendField('Sensor')
+          ['Saat garis terdeteksi', 'SENSOR'], ['Langsung', 'MOTION'],
+        ]), 'TRIG_MODE')
+        .appendField(new Blockly.FieldDropdown([['Ringkas', 'BASIC'], ['Lanjutan', 'FULL']]), 'DETAIL');
+      this.appendDummyInput('CONDITION').appendField('Sensor')
         .appendField(presetDropdown, 'SENSOR_PRESET')
         .appendField(new Blockly.FieldDropdown([
           ['Semua terpilih', 'EQUAL'], ['Semua (AND)', 'AND'],
           ['Salah satu (OR)', 'OR'], ['Jumlah ganjil (XOR)', 'XOR'],
         ]), 'LOGIC_OP');
-      this.appendDummyInput().appendField('Gerak')
+      this.appendDummyInput().appendField('Lakukan')
         .appendField(new Blockly.FieldDropdown([
           ['Maju', 'MAJU'], ['Mundur', 'MUNDUR'], ['Putar kiri', 'LEFT'],
           ['Putar kanan', 'RIGHT'], ['Berhenti/jeda', 'PAUSE'],
@@ -187,31 +198,62 @@ const registerRobotPlanBlocks = () => {
         .appendField('selama')
         .appendField(new Blockly.FieldNumber(100, 0, 20000, 1), 'TRIG_VAL')
         .appendField(new Blockly.FieldDropdown(getDurationUnitOptions), 'TRIG_UNIT');
-      this.appendDummyInput().appendField('PWM kiri')
+      this.appendDummyInput('MOTORS').appendField('PWM kiri')
         .appendField(new Blockly.FieldNumber(160, -255, 255, 1), 'SPEED_L')
         .appendField('kanan').appendField(new Blockly.FieldNumber(160, -255, 255, 1), 'SPEED_R')
         .appendField('rem ms').appendField(new Blockly.FieldNumber(0, 0, 1000, 1), 'BRAKE');
-      this.appendDummyInput().appendField('Ikuti garis')
+      this.appendDummyInput('FOLLOW').appendField('Ikuti garis')
         .appendField(new Blockly.FieldDropdown([['Hitam', 'HITAM'], ['Putih', 'PUTIH']]), 'LINE_COLOR')
         .appendField('kontrol')
         .appendField(new Blockly.FieldDropdown([
           ['Tanpa PID', '0'], ['PID 1 · Halus', '1'], ['PID 2 · Standar', '2'],
           ['PID 3 · Tikungan', '3'], ['PID 4 · Cepat', '4'], ['PID 5 · Presisi', '5'],
         ]), 'PID_ID');
-      this.appendDummyInput().appendField('PWM jelajah')
+      this.appendDummyInput('CRUISE').appendField('Kecepatan garis (PWM)')
         .appendField(new Blockly.FieldNumber(120, -255, 255, 1), 'SPEED_A')
         .appendField('selama').appendField(new Blockly.FieldNumber(120, 0, 10000, 1), 'TIMER_VAL')
         .appendField(new Blockly.FieldDropdown(getDurationUnitOptions), 'TIMER_UNIT');
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
       this.setColour('#2563eb');
+      let lastView = '';
+      const refresh = () => {
+        if (!(this instanceof Blockly.BlockSvg) || !this.workspace) return;
+        const full = this.getFieldValue('DETAIL') === 'FULL';
+        const sensor = this.getFieldValue('TRIG_MODE') === 'SENSOR';
+        const summary = [
+          this.getFieldValue('ACTION') === 'PAUSE' ? '' : 'Motor ' + this.getFieldValue('SPEED_L') + ' / ' + this.getFieldValue('SPEED_R'),
+          Number(this.getFieldValue('BRAKE')) ? 'Rem ' + this.getFieldValue('BRAKE') + ' ms' : '',
+          sensor || Number(this.getFieldValue('TIMER_VAL')) ? 'Garis ' + String(this.getFieldValue('LINE_COLOR')).toLowerCase() + ' · PWM ' + this.getFieldValue('SPEED_A') : '',
+          Number(this.getFieldValue('TIMER_VAL')) ? 'Lanjut ' + this.getFieldValue('TIMER_VAL') + ' ' + this.getField('TIMER_UNIT')?.getText() : '',
+        ].filter(Boolean).join('  ·  ');
+        const key = [full, sensor, summary].join('|');
+        if (this.isCollapsed()) { lastView = ''; return; }
+        if (lastView === key) return;
+        lastView = key;
+        this.getSvgRoot()?.classList.add('robot-route-block');
+        this.getField('RECAP')?.setValue(summary);
+        for (const name of ['CONDITION', 'MOTORS', 'FOLLOW', 'CRUISE', 'SUMMARY']) {
+          const visible = name === 'CONDITION' ? sensor : name === 'SUMMARY' ? !full && !!summary : full;
+          const input = this.getInput(name);
+          if (input && input.isVisible() !== visible) input.setVisible(visible);
+        }
+        if (this.rendered) this.render();
+      };
+      this.appendDummyInput('SUMMARY').appendField(new Blockly.FieldLabel(' '), 'RECAP');
+      this.setOnChange((event) => {
+        if (event.type === Blockly.Events.BLOCK_CHANGE && 'blockId' in event && event.blockId !== this.id) return;
+        if (event.type === Blockly.Events.BLOCK_CHANGE || event.type === Blockly.Events.BLOCK_CREATE ||
+            event.type === Blockly.Events.FINISHED_LOADING) refresh();
+      });
+      queueMicrotask(refresh);
       this.setTooltip('Pemicu menentukan kapan aksi dimulai. Sensor terpilih harus membaca warna garis sesuai logika. PWM 255 = maksimum. Setelah gerak & rem, PWM jelajah mengikuti garis; isi 0 untuk langsung ke langkah berikutnya. Encoder menghitung pulsa roda.');
     },
   };
 
   Blockly.Blocks['robot_plan_stop'] = {
     init: function (this: Blockly.Block) {
-      this.appendDummyInput().appendField('BERHENTI')
+      this.appendDummyInput().appendField('Berhenti')
         .appendField(new Blockly.FieldDropdown([
           ['Setelah gerakan & rem', 'ACTION'], ['Setelah mengikuti garis', 'SPEED_A'],
         ]), 'STOP_STAGE');
@@ -2731,6 +2773,9 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       style.id = 'robolab-running-block-glow-css';
       style.textContent = `
         /* Subtle, calm IDE debugger indicator (no flashing/pulsing glare distracting from the 3D robot) */
+        .robot-route-block:not(.robolab-block-running-active):not(.robolab-block-stopped-active) > .blocklyPath {
+          fill: color-mix(in srgb, var(--accent-primary, #2563eb) 55%, #101827);
+        }
         .robolab-block-running-active > .blocklyPath {
           stroke: #38bdf8 !important;
           stroke-width: 2.25px !important;
@@ -2799,8 +2844,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     stepBlocks.forEach((b) => {
       const curPat = b.getFieldValue('SENSOR_PRESET') || b.getFieldValue('PATTERN') || '';
       const norm = normalizeSensorPattern(curPat, robotHardwareConfig.sensorCount);
-      const matched = findMatchingSensorPreset(norm, robotHardwareConfig.sensorCount);
-      const target = matched ? matched.pattern : getDefaultSensorPattern(robotHardwareConfig.sensorCount);
+      const target = norm;
       b.setFieldValue(target, 'SENSOR_PRESET');
       if (!robotHardwareConfig.hasEncoder) {
         if (b.getFieldValue('TRIG_UNIT') !== 'ms') b.setFieldValue('ms', 'TRIG_UNIT');
@@ -2860,7 +2904,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
 
   const getCatKey = (lowerText: string): string => {
     const t = lowerText.toLowerCase().trim();
-    if (t.includes('robot plan') || t.includes('plan')) return 'cat-robot-plan';
+    if (t.includes('strategi robot') || t.includes('robot plan') || t.includes('plan')) return 'cat-robot-plan';
     if (t.includes('logic')) return 'cat-logic';
     if (t.includes('loop')) return 'cat-loop';
     if (t.includes('math')) return 'cat-math';
@@ -4355,7 +4399,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
 
     let xml = `
     <xml xmlns="https://developers.google.com/blockly/xml" id="toolbox" style="display: none">
-      ${showRobotPlan ? `<category name="Robot Plan" colour="#0284c7" css-container="cat-robot-plan" css-row="cat-robot-plan">
+      ${showRobotPlan ? `<category name="Strategi Robot" colour="#0284c7" css-container="cat-robot-plan" css-row="cat-robot-plan">
         <block type="robot_hw_setup"></block>
         <block type="robot_plan_container">
           <field name="PLAN_ID">1</field>
