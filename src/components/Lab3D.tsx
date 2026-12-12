@@ -1,3 +1,4 @@
+import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js'
 import {solve,equipment,terminals,contact,type Point,type Cable,type Unit} from './labPower'
 import React,{useEffect,useRef,useState} from 'react'
 import * as T from 'three'
@@ -7,7 +8,29 @@ import {WokwiPart} from './simulator/WokwiPart'
 const ignorePins=()=>{}
 const structure:Record<string,string>={floor:'Lantai',wall:'Dinding',glass:'Panel kaca',door:'Pintu',roof:'Atap pelana',plant:'Tanaman',tank:'Tandon',frame:'Tiang',beam:'Balok',bed:'Bak tanam',pipe:'Pipa irigasi',bench:'Meja kerja',window:'Jendela',fan:'Ventilasi pasif',path:'Jalur batu',panel:'Panel surya',spray:'Nosel air',brick:'Dinding bata',mesh:'Jaring serangga',shade:'Paranet',flat:'Atap datar',slope:'Atap miring',gutter:'Talang air',brace:'Pengaku silang',rack:'Rak tanam',stairs:'Tangga',tray:'Baki semai',elbow:'Siku pipa',tee:'Pipa T',cabinet:'Boks kontrol',duct:'Kanal kabel',rail:'Pagar',potplant:'Pot tanah'}
 const electronics:Record<string,string>={led:'LED',servo:'Servo SG90',dht11:'DHT11',ultrasonic:'HC-SR04',pot:'Potensiometer',button:'Tombol',motor:'Motor DC',lcd:'LCD 16×2 I²C',rfid:'RFID RC522'}
-type Item=Unit
+type Item=Unit & {sx?:number,sy?:number,sz?:number,rx?:number,rz?:number}
+type Mode='translate'|'scale'|'rotate'|'off'
+const axes=['x','y','z'] as const
+type Axis=typeof axes[number]
+const degrees=Math.PI/180
+const scaleOf=(o:Item)=>new T.Vector3(o.sx??1,o.sy??1,o.sz??1)
+const rotationOf=(o:Item)=>new T.Euler((o.rx??0)*degrees,o.r*Math.PI/2,(o.rz??0)*degrees,'YXZ')
+const anchorOf=(o:Item,v:T.Vector3)=>v.multiply(scaleOf(o)).applyEuler(rotationOf(o)).add(new T.Vector3(o.x,o.y,o.z))
+const clampScale=(v:number)=>Number.isFinite(v)?Math.min(500,Math.max(.001,v)):1
+const tidy=(n:number)=>Number(n.toFixed(2))
+function Numeric({name,n,step,apply}:{name:string,n:number,step:number,apply:(v:number)=>void}){
+ const [draft,write]=useState<string|null>(null)
+ return <input aria-label={name} title={name} type="number" step={step} value={draft??tidy(n)}
+  onChange={e=>write(e.target.value)}
+  onBlur={e=>{const v=e.currentTarget.valueAsNumber;if(draft!==null&&Number.isFinite(v))apply(v);write(null)}}
+  onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter')e.currentTarget.blur();if(e.key==='Escape')write(null)}}/>
+}
+function intervalGap(min:number,max:number,lo:number,hi:number){
+ return Math.max(0,min-hi,lo-max)
+}
+function shiftGap(min:number,max:number,lo:number,hi:number,distance:number){
+ return min+max>=lo+hi?hi+distance-min:lo-distance-max
+}
 type Device={id:string,k:string,value?:number,color?:string,status?:string,input?:string,links?:{key:string,name:string,target:string,bad:boolean,color:string}[]}
 type Props={running:boolean,power:string[],ground:string[],signals:string[],high:string[],contacts:string[],catalog:Record<string,string>,connect:(key:string,target:string,color:string)=>void,adjust:(id:string,value:number)=>void,openCircuit:()=>void,auto?:()=>void,devices:Device[],board:string,asset:string,light:boolean,add:(k:string)=>string|undefined,
  sensors:{temp:number,humidity?:number,distance:number},change?:(v:any)=>void,pot:(id:string,n:number)=>void,press:(id:string,b:boolean)=>void}
@@ -158,11 +181,49 @@ export default function Lab3D(p:Props){
   category===3?[...Object.keys(equipment).map(k=>({id:k,k})),...['dht11','wokwi-photoresistor-sensor','wokwi-ntc-temperature-sensor','ultrasonic','servo'].filter(k=>catalog[k]).map(k=>({id:'+'+k,k})),...(!visible.some(o=>o.k==='board')?[{id:'board',k:'board'}]:[])]:
   devices.filter(d=>!visible.some(o=>o.id===d.id))
  const obj=visible.find(o=>o.id===sel),dev=devices.find(d=>d.id===sel)
- const patch=(v:Partial<Item>)=>set(visible.map(o=>o.id===sel?{...o,...v}:o))
+ const patch=(v:Partial<Item>)=>set(items.map(o=>o.id===sel?{...o,...v}:o))
+ const [mode,changeMode]=useState<Mode>('translate')
+ const [snap,setSnap]=useState(5)
+ const [lock,keepRatio]=useState(false)
+ const [refId,reference]=useState('')
+ const [open,inspect]=useState(true)
+ const [live,display]=useState<Partial<Item>|null>(null)
+ const [bounds,measure]=useState<Record<string,T.Box3>>({})
+ const [past,remember]=useState<Item[]>([])
+ const [future,redo]=useState<Item[]>([])
+ const editItem=(v:Partial<Item>)=>{
+  if(!obj)return
+  remember(a=>[...a.slice(-49),obj]);redo([]);patch(v)
+ }
+ const restore=(list:Item[],back:boolean)=>{
+  if(live)return
+  const previous=list[list.length-1]
+  if(!previous)return
+  const now=items.find(o=>o.id===previous.id)
+  if(back)remember(list.slice(0,-1));else redo(list.slice(0,-1))
+  if(!now)return
+  if(back)redo(a=>[...a,now]);else remember(a=>[...a,now])
+  set(items.map(o=>o.id===previous.id?previous:o));select(previous.id)
+ }
+ const args=useRef({snap,lock,editItem,mode})
+ args.current={snap,lock,editItem,mode}
+ const current=obj?{...obj,...live}:undefined
+ const other=visible.find(o=>o.id===refId&&o.id!==sel)
+ const placedBox=(o:Item)=>bounds[o.k]?.clone().applyMatrix4(new T.Matrix4().compose(new T.Vector3(o.x,o.y,o.z),new T.Quaternion().setFromEuler(rotationOf(o)),scaleOf(o)))
+ const boxA=current&&placedBox(current),boxB=other&&placedBox(other)
+ const dims=current&&bounds[current.k]?.getSize(new T.Vector3()).multiply(scaleOf(current))
+ const gap=(a:Axis)=>boxA&&boxB?intervalGap(boxA.min[a],boxA.max[a],boxB.min[a],boxB.max[a]):0
+ const resizeAxis=(a:Axis,value:number)=>{
+  if(!obj||!dims||value<=0||dims[a]<=0)return
+  const delta=value/(100*dims[a]),scale=scaleOf(obj)
+  if(lock)scale.multiplyScalar(delta);else scale[a]*=delta
+  editItem({sx:clampScale(scale.x),sy:clampScale(scale.y),sz:clampScale(scale.z)})
+ }
  const label=(d:Device)=>d.k==='board'?p.board:structure[d.k]||equipment[d.k]||catalog[d.k]+(d.id.match(/_([0-9]+)$/)?.[0].replace('_',' #')||'')
  const cards=allCards.filter(d=>(label(d)+' '+d.k).toLowerCase().includes(query.trim().toLowerCase()))
  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(items.map(({test,...item})=>item)));save(true)}catch{save(false)}},[items,key])
- const base=visible.find(o=>o.k==='board')
+ const displayItems=visible.map(o=>o.id===sel&&current?current:o)
+ const base=displayItems.find(o=>o.k==='board')
  const [dc,saveDC]=useState<Cable[]>(()=>{try{
   const a=JSON.parse(localStorage.getItem(key+'.dc')||'[]')
   return Array.isArray(a)?a.filter(c=>typeof c?.from==='string'&&typeof c.to==='string'&&Array.isArray(c.via)):[]
@@ -170,7 +231,7 @@ export default function Lab3D(p:Props){
  const [routes,saveRoutes]=useState<Record<string,Point[]>>(()=>{try{return JSON.parse(localStorage.getItem(key+'.routes')||'{}')||{}}catch{return {}}})
  const [route,edit]=useState(''),[origin,startWire]=useState(''),[mount,setMount]=useState(true)
  const [show,showAll]=useState(true)
- const units=visible.filter(o=>equipment[o.k])
+ const units=displayItems.filter(o=>equipment[o.k])
  const unitsLabel=(o:Item)=>equipment[o.k]+' '+(units.filter(u=>u.k===o.k).findIndex(u=>u.id===o.id)+1)
  const wiring=solve(units,dc,p.high,p.power,p.ground,p.signals,p.running)
  const endName=(s:string)=>{
@@ -180,9 +241,9 @@ export default function Lab3D(p:Props){
  const socket=(o:Item,name:string)=>{
   const pin=terminals(o.k).indexOf(name)
   const v=o.k==='relay'?new T.Vector3(pin<3?-.28:.28,.09+(pin%3)*.13,.17):new T.Vector3(pin===0?-.17:.17,.13,.16)
-  return v.applyAxisAngle(new T.Vector3(0,1,0),o.r*Math.PI/2).add(new T.Vector3(o.x,o.y,o.z))
+  return anchorOf(o,v)
  }
- const boardPoint=(i:number)=>base?new T.Vector3((i%10)*.075-.33,.075,i<10?.24:-.24).applyAxisAngle(new T.Vector3(0,1,0),base.r*Math.PI/2).add(new T.Vector3(base.x,base.y,base.z)):undefined
+ const boardPoint=(i:number)=>base?anchorOf(base,new T.Vector3((i%10)*.075-.33,.075,i<10?.24:-.24)):undefined
  const point=(s:string)=>{
   const [id,pin]=s.split('|'),o=units.find(q=>q.id===id)
   return o?socket(o,pin):id==='board'?boardPoint(p.contacts.indexOf(pin)):undefined
@@ -193,10 +254,10 @@ export default function Lab3D(p:Props){
   if(a&&b)runs.push({id:c.from+'>'+c.to,a,b,color:c.color})
  })
  if(base)for(const d of devices){
-  const o=visible.find(o=>o.id===d.id)
+  const o=displayItems.find(o=>o.id===d.id)
   if(o)d.links?.forEach((l,i)=>{
    if(!l.target)return
-   runs.push({id:l.key,a:new T.Vector3(o.x+i*.045-.08,o.y+.12,o.z+.1),b:boardPoint(p.contacts.indexOf(l.target))!,color:l.color})
+   runs.push({id:l.key,a:anchorOf(o,new T.Vector3(i*.045-.08,.12,.1)),b:boardPoint(p.contacts.indexOf(l.target))!,color:l.color})
   })
  }
  const active=runs.find(c=>c.id===route)
@@ -228,14 +289,14 @@ export default function Lab3D(p:Props){
   const toolId=source??tool
   if(!toolId&&!moving){select(hit);return}
   if(Math.max(Math.abs(x),Math.abs(z))>7.5)return
-  if(moving&&!source){patch(pt&&pt.y>0?pt:{x,z,y:0});move(false);return}
+  if(moving&&!source){editItem(pt&&pt.y>0?pt:{x,z,y:0});move(false);return}
   const d=devices.find(v=>v.id===toolId)
   const k=d?.k||toolId.replace('+','')
   const id=d?.id||((structure[k]||equipment[k])?'piece-'+crypto.randomUUID():p.add(k))
   if(!id)return
   edit('');startWire('');set([...visible.filter(o=>o.id!==id),{id,k,x,z,r:pt?.r??0,y:pt?.y??0}]);select(id);choose('');move(false)
  }
- const sceneRef=useRef<{root:T.Group,texture:T.Texture,draw:()=>void,reset:()=>void}|undefined>(undefined)
+ const sceneRef=useRef<{view:(s:string)=>void,pivot:T.Object3D,transform:TransformControls,root:T.Group,texture:T.Texture,draw:()=>void,reset:()=>void}|undefined>(undefined)
  useEffect(()=>{
   const el=host.current!
   let renderer:T.WebGLRenderer
@@ -244,21 +305,64 @@ export default function Lab3D(p:Props){
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));el.append(canvas)
   sc.background=new T.Color(p.light?'#e6eff3':'#101d2d')
   camera.position.set(6,7,8)
-  const controls=new OrbitControls(camera,canvas)
-  controls.maxDistance=32;controls.minDistance=1;controls.maxPolarAngle=1.54
+  let controls:OrbitControls
+  
   const root=new T.Group(),grid=new T.GridHelper(16,32,0x339a94,p.light?0xabc6ce:0x324960)
   grid.position.y=-.005
   const sun=new T.DirectionalLight(0xfff1dc,2);sun.position.set(4,9,6)
   sc.add(root,grid,sun,new T.HemisphereLight(0xffffff,0xb3c4da,1.85))
   let active=true
   const draw=()=>{if(active)renderer.render(sc,camera)}
+  const transform=new TransformControls(camera,canvas)
+  const pivot=new T.Object3D()
+  const widget=transform.getHelper()
+  sc.add(widget,pivot)
+  transform.setSize(.78)
+  let editing=false,ignoreClick=false
+  let initial=new T.Vector3()
+  transform.addEventListener('change',draw)
+  transform.addEventListener('mouseDown',()=>{
+   editing=true;ignoreClick=true;controls.enabled=false
+   initial.copy(pivot.scale)
+  })
+  const snapshot=():Partial<Item>=>({
+   x:pivot.position.x,y:pivot.position.y,z:pivot.position.z,
+   sx:pivot.scale.x,sy:pivot.scale.y,sz:pivot.scale.z,
+   rx:pivot.rotation.x/degrees,r:pivot.rotation.y/(90*degrees),rz:pivot.rotation.z/degrees
+  })
+  transform.addEventListener('objectChange',()=>{
+   if(!editing)return
+   if(args.current.mode==='scale'&&args.current.lock){
+    const f=pivot.scale.clone().divide(initial)
+    const ratio=[f.x,f.y,f.z].sort((a,b)=>Math.abs(b-1)-Math.abs(a-1))[0]
+    pivot.scale.copy(initial).multiplyScalar(ratio)
+   }
+   for(const a of axes)pivot.scale[a]=clampScale(pivot.scale[a])
+   if(!pivot.position.toArray().every(Number.isFinite))return
+   display(snapshot())
+  })
+  transform.addEventListener('mouseUp',()=>{
+   if(editing&&pivot.position.toArray().every(Number.isFinite))args.current.editItem(snapshot())
+   editing=false;controls.enabled=true;display(null)
+  })
+  const view=(direction:string)=>{
+   if(direction==='Fokus'&&transform.object){
+    const delta=pivot.position.clone().sub(controls.target)
+    controls.target.copy(pivot.position);camera.position.add(delta);controls.update();draw();return
+   }
+   const distance=camera.position.distanceTo(controls.target)
+   const dir=direction==='Atas'?new T.Vector3(0,1,.0001):direction==='Depan'?new T.Vector3(0,0,1):new T.Vector3(1,0,0)
+   camera.position.copy(controls.target).addScaledVector(dir,distance);controls.update();draw()
+  }
+  controls=new OrbitControls(camera,canvas)
+  controls.maxDistance=48;controls.minDistance=.3;controls.maxPolarAngle=Math.PI/2
   controls.addEventListener('change',draw)
   const texture=new T.TextureLoader().load(p.asset,t=>{
    t.colorSpace=T.SRGBColorSpace
    const ratio=t.image.width/t.image.height
    t.center.set(.5,.5);t.repeat.set(Math.max(1,1.306/ratio),Math.max(1,ratio/1.306));draw()
   })
-  sceneRef.current={root,texture,draw,reset:()=>controls.reset()}
+  sceneRef.current={pivot,transform,view,root,texture,draw,reset:()=>controls.reset()}
   // Render the same meshes with one shared context, before sizing the workspace.
   const disposeModel=(group:T.Group)=>group.traverse(m=>{
    if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}
@@ -299,7 +403,7 @@ export default function Lab3D(p:Props){
    }
    const v=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())
    if(!v)return
-   const n=interaction.current.route||equipment[k]?10:2
+   const n=args.current.snap?100/args.current.snap:10000
    return {x:Math.round(v.x*n)/n,z:Math.round(v.z*n)/n,y:0,r:0}
   }
   function cast(e:PointerEvent){
@@ -336,12 +440,13 @@ export default function Lab3D(p:Props){
   guide.visible=false;guide.renderOrder=25;guide.frustumCulled=false;sc.add(guide)
   const anchor=new T.Vector3()
   const socketHit=(ray:T.Raycaster)=>ray.intersectObjects(root.children,true).find(h=>h.object.userData.pin)
-  const stopPull=()=>{wireStart='';guide.visible=false;controls.enabled=true;draw()}
+  const stopPull=()=>{transform.enabled=!!transform.object;wireStart='';guide.visible=false;controls.enabled=true;draw()}
   const down=(e:PointerEvent)=>{
+   ignoreClick=false
    start=[e.clientX,e.clientY]
    const port=socketHit(cast(e)),s=interaction.current
    if(port&&!s.route&&!s.placing&&e.button===0){
-    wireStart=port.object.userData.pin;anchor.copy(port.object.position)
+    transform.enabled=false;wireStart=port.object.userData.pin;anchor.copy(port.object.position)
     controls.enabled=false;canvas.setPointerCapture(e.pointerId);return
    }
    const hit=cast(e).intersectObjects(root.children,true).find(h=>h.object.userData.bend!==undefined)
@@ -359,8 +464,11 @@ export default function Lab3D(p:Props){
    const s=interaction.current
    if(pt)s.change(s.via.map((v,i)=>i===handle?pt:v))
   }
-  canvas.onpointercancel=()=>{handle=-1;stopPull()}
+  canvas.onpointercancel=()=>{
+   handle=-1;editing=false;display(null);transform.reset();transform.dragging=false;display(null);stopPull()
+  }
   canvas.onpointerup=e=>{
+   if(ignoreClick){ignoreClick=false;return}
    if(wireStart){
     const from=wireStart,to=socketHit(cast(e))?.object.userData.pin
     stopPull()
@@ -376,20 +484,57 @@ export default function Lab3D(p:Props){
    const hit=hits.find(h=>h.object.parent?.userData.id)
    if(pt)click.current(hit?.object.parent?.userData.id||'',pt.x,pt.z,undefined,pt)
   }
-  return ()=>{active=false;guide.geometry.dispose();guide.material.dispose();clearGhost();preview.current=()=>undefined;resize.disconnect();controls.dispose();grid.dispose();texture.dispose();renderer.dispose();canvas.remove();sceneRef.current=undefined}
+  return ()=>{active=false;transform.detach();transform.dispose();guide.geometry.dispose();guide.material.dispose();clearGhost();preview.current=()=>undefined;resize.disconnect();controls.dispose();grid.dispose();texture.dispose();renderer.dispose();canvas.remove();sceneRef.current=undefined}
  },[p.light,p.asset])
- const layout=JSON.stringify([visible,runs,route,routes,origin,show,[...wiring.live],wiring.short])
+ const editable=!!obj&&!active&&!moving&&!tool&&!origin&&mode!=='off'
  useEffect(()=>{
   const ctx=sceneRef.current;if(!ctx)return
-  for(const o of visible){
-   const g=model(o.k,ctx.texture);g.position.set(o.x,o.y,o.z);g.rotation.y=o.r*Math.PI/2;g.userData.id=o.id
+  const {transform,pivot}=ctx
+  if(!editable||!obj){transform.detach();transform.enabled=false;ctx.draw();return}
+  if(transform.dragging)return
+  pivot.position.set(obj.x,obj.y,obj.z);pivot.rotation.copy(rotationOf(obj));pivot.scale.copy(scaleOf(obj))
+  pivot.updateMatrixWorld()
+  transform.enabled=true
+  transform.setMode(mode==='off'?'translate':mode)
+  transform.setSpace(mode==='scale'?'local':'world')
+  transform.setTranslationSnap(snap?snap/100:null)
+  transform.setRotationSnap(snap?Math.PI/12:null)
+  transform.attach(pivot);ctx.draw()
+ },[editable,mode,snap,sel,JSON.stringify(obj),p.asset,p.light])
+ const layout=JSON.stringify([displayItems,runs,route,routes,origin,show,[...wiring.live],wiring.short,refId])
+ const cache=useRef(new Map<string,T.Group>())
+ useEffect(()=>()=>{for(const g of cache.current.values())g.traverse((m:any)=>{m.geometry?.dispose();m.material?.dispose()});cache.current.clear()},[p.asset,p.light])
+ useEffect(()=>{
+  const ctx=sceneRef.current;if(!ctx)return
+  const next:Record<string,T.Box3>={}
+  const ids=new Set(displayItems.map(o=>o.id))
+  for(const [id,g] of cache.current)if(!ids.has(id)){
+   g.traverse((m:any)=>{m.geometry?.dispose();m.material?.dispose()});cache.current.delete(id)
+  }
+  for(const o of displayItems){
+   let g=cache.current.get(o.id)
+   if(!g){
+    g=model(o.k,ctx.texture)
+    next[o.k]=new T.Box3().setFromObject(g)
+    cache.current.set(o.id,g)
+   }
+   g.position.set(o.x,o.y,o.z);g.rotation.copy(rotationOf(o));g.scale.copy(scaleOf(o));g.userData.id=o.id
    g.userData.surface=['wall','glass','brick','mesh','door','frame','beam','window','rack','bench','cabinet','flat','slope','duct','roof','bed'].includes(o.k)
    ctx.root.add(g)
    if(o.id===sel)ctx.root.add(new T.BoxHelper(g,0xff9922))
   }
+  if(Object.keys(next).length)measure(old=>({...old,...next}))
+  if(other&&current&&open){
+   const ac=new T.Vector3(current.x,current.y,current.z),bc=new T.Vector3(other.x,other.y,other.z)
+   const ruler=new T.Line(new T.BufferGeometry().setFromPoints([ac,bc]),new T.LineDashedMaterial({color:0x14b8a6,dashSize:.085,gapSize:.035,depthTest:false}))
+   ruler.computeLineDistances();ruler.renderOrder=18;ctx.root.add(ruler)
+   const target=cache.current.get(other.id)
+   if(target)ctx.root.add(new T.BoxHelper(target,0x14b8a6))
+  }
   for(const o of units){
    const g=ctx.root.children.find(c=>c.userData.id===o.id)!
    const led=g.getObjectByName('state') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+   if(led)led.material.emissive.set(0x000000)
    if(led&&((o.k==='supply'&&!wiring.short)||wiring.live.has(o.id)))led.material.emissive.set(o.k==='grow'?'#ffdb8e':'#14ee88')
    terminals(o.k).forEach((pin,i)=>{
     const id=contact(o.id,pin)
@@ -415,8 +560,8 @@ export default function Lab3D(p:Props){
   const spin=(t:number)=>{for(const r of rotors)r!.rotation.z=t*.012;ctx.draw();frame=requestAnimationFrame(spin)}
   if(rotors.length)frame=requestAnimationFrame(spin)
   ctx.draw()
-  return ()=>{cancelAnimationFrame(frame);ctx.root.traverse((m:any)=>{m.geometry?.dispose();m.material?.dispose()});ctx.root.clear()}
- },[layout,sel,p.light,p.asset])
+  return ()=>{cancelAnimationFrame(frame);for(const g of cache.current.values())ctx.root.remove(g);ctx.root.traverse((m:any)=>{m.geometry?.dispose();m.material?.dispose()});ctx.root.clear()}
+ },[layout,sel,p.light,p.asset,open])
  useEffect(()=>{
   const ctx=sceneRef.current;if(!ctx)return
   for(const d of p.devices){
@@ -521,16 +666,71 @@ export default function Lab3D(p:Props){
  <button onClick={()=>reroute([])}>Luruskan</button>
  <button onClick={()=>edit('')}>Selesai</button></>}
  </div>
- {error||<div ref={host} style={{flex:1,minHeight:150,overflow:'hidden',cursor:tool||moving?'crosshair':'grab'}}/>}
+ <style>{`
+ .rl-builder{container-type:inline-size}
+ .rl-builder .rl-stage{display:flex;min-height:295px;flex:1;gap:6px}
+ .rl-builder .rl-inspector{display:flex;flex-direction:column;padding:10px;gap:9px;width:264px;overflow:auto;font-size:12px;border-radius:14px;background:rgba(127,150,175,.13)}
+ .rl-builder .rl-values{display:grid;grid-template-columns:52px repeat(3,minmax(0,1fr));gap:4px;align-items:center;text-align:center;font-size:11px}
+ .rl-builder .rl-values input{width:100%;min-width:0;background:transparent!important;color:inherit!important;border-radius:6px;border:1px solid #8493a7;padding:6px 1px;text-align:center;appearance:textfield;font-variant-numeric:tabular-nums}
+ .rl-builder .rl-values input::-webkit-inner-spin-button{appearance:none}
+ .rl-builder .rl-inspector input[type=checkbox]{width:auto}
+ .rl-builder .rl-row button[aria-pressed=true]{outline:2px solid #14b8a6}
+ .rl-builder .rl-row button:disabled{opacity:.45}
+ @container(max-width:680px){.rl-builder .rl-stage{flex-direction:column;min-height:380px}.rl-builder .rl-inspector{max-height:162px;width:100%}}
+ `}</style>
+ <div className="rl-row">
+ {(['translate','scale','rotate','off'] as const).map((m,i)=><button key={m} aria-pressed={mode===m} onClick={()=>{changeMode(m);move(false);choose('');edit('');startWire('')}}>{['Geser','Ukuran','Rotasi','Pilih'][i]}</button>)}
+ <label>Langkah <select value={snap} onChange={e=>setSnap(+e.target.value)}>{[0,1,5,10,25,50,100].map(n=><option key={n} value={n}>{n?n+' cm':'Bebas'}</option>)}</select></label>
+ <button disabled={!past.length} onClick={()=>restore(past,true)}>Urungkan</button>
+ <button disabled={!future.length} onClick={()=>restore(future,false)}>Ulangi</button>
+ {['Atas','Depan','Kanan'].map(v=><button key={v} onClick={()=>sceneRef.current?.view(v)}>{v}</button>)}
+ {obj&&editable&&<button onClick={()=>sceneRef.current?.view('Fokus')}>Fokus objek</button>}
+ {obj&&<button onClick={()=>inspect(!open)}>{open?'Tutup properti':'Properti'}</button>}
+ </div>
+ <div className="rl-stage">
+ <div style={{position:'relative',flex:1,minWidth:0,minHeight:200}}>
+ {error||<div ref={host} style={{position:'absolute',inset:0,overflow:'hidden',cursor:tool||moving?'crosshair':'grab'}}/>}
+ {dims&&<span style={{position:'absolute',left:8,bottom:8,background:'#0f243bdd',color:'white',borderRadius:8,fontSize:11,padding:'5px 9px',pointerEvents:'none'}}>X {tidy(dims.x*100)} · Y {tidy(dims.y*100)} · Z {tidy(dims.z*100)} cm</span>}
+ </div>
+ {current&&open&&<aside key={current.id} className="rl-inspector">
+ <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>{label(current)}</strong><button onClick={()=>inspect(false)} aria-label="Tutup properti">×</button></div>
+ <div className="rl-values"><small>cm / °</small>{axes.map((a,i)=><b key={a} style={{color:(p.light?['#b91c1c','#06714e','#1245ac']:['#ff9292','#6af3bb','#8dc4ff'])[i]}}>{a.toUpperCase()}</b>)}
+ <span>Posisi</span>{axes.map(a=><Numeric key={'p'+a} name={'Posisi '+a} n={current[a]*100} step={snap||.1} apply={v=>editItem({[a]:v/100})}/>)}
+ {dims&&<><span>Ukuran</span>{axes.map(a=><Numeric key={'s'+a} name={'Ukuran lokal '+a} n={dims[a]*100} step={snap||.1} apply={v=>resizeAxis(a,v)}/>)}</>}
+ <span>Rotasi</span>{axes.map(a=><Numeric key={'r'+a} name={'Rotasi '+a} n={a==='y'?current.r*90:current[a==='x'?'rx':'rz']??0} step={snap?15:1} apply={v=>editItem(a==='y'?{r:v/90}:a==='x'?{rx:v}:{rz:v})}/>)}
+ </div>
+ <label><input type="checkbox" checked={lock} onChange={e=>keepRatio(e.target.checked)}/> Kunci proporsi</label>
+ <small>Y vertikal · Ukuran sumbu lokal · Kisi 50 cm</small>
+ <small>{mode==='scale'?'Tarik kotak sumbu atau pusat untuk mengubah ukuran.':mode==='translate'?'Tarik panah atau bidang di antara dua sumbu.':mode==='rotate'?(snap?'Putar cincin per 15° atau ketik sudut.':'Tarik cincin untuk memutar bebas.'):'Pilih objek lain atau ubah angka.'}</small>
+ <b>Penggaris</b>
+ <select aria-label="Objek acuan" value={other?.id||''} onChange={e=>reference(e.target.value)}>
+ <option value="">Pilih objek acuan</option>
+ {visible.map((o,i)=>o.id!==sel&&<option key={o.id} value={o.id}>{i+1} · {label(o)} ({tidy(o.x*100)}, {tidy(o.y*100)}, {tidy(o.z*100)})</option>)}
+ </select>
+ {boxA&&boxB&&other&&<>
+ <div className="rl-values"><span>cm</span>{axes.map(a=><b key={a}>{a.toUpperCase()}</b>)}
+ <span>Selisih</span>{axes.map(a=><Numeric name={'Selisih '+a} key={'d'+a} n={(current[a]-other[a])*100} step={snap||.1} apply={v=>editItem({[a]:other[a]+v/100})}/>)}
+ <span>Celah</span>{axes.map(a=><Numeric name={'Celah '+a} key={'g'+a} n={gap(a)*100} step={snap||.1} apply={v=>editItem({[a]:current[a]+shiftGap(boxA.min[a],boxA.max[a],boxB.min[a],boxB.max[a],Math.max(0,v/100))})}/>)}</div>
+ <small>Jarak kotak pembatas · {tidy(100*Math.hypot(...axes.map(gap)))} cm</small>
+ <div style={{display:'flex',gap:3}}>Sejajar {axes.map(a=><button key={a} onClick={()=>editItem({[a]:current[a]+(boxB.min[a]+boxB.max[a]-boxA.min[a]-boxA.max[a])/2})}>{a.toUpperCase()}</button>)}</div>
+ </>}
+ {boxA&&<button onClick={()=>editItem({y:current.y-boxA.min.y})}>Letakkan di lantai</button>}
+ </aside>}
+ </div>
  <div style={{maxHeight:'34%',overflow:'auto'}}>
  <div className="rl-row"><select aria-label="Objek terpasang" value={obj?.id||''} onChange={e=>{select(e.target.value);move(false);choose('')}}>
- <option value="">Objek ({visible.length})</option>{visible.map(o=><option key={o.id} value={o.id}>{label(o)} ({o.x}, {o.z})</option>)}</select>
+ <option value="">Objek ({visible.length})</option>{visible.map(o=><option key={o.id} value={o.id}>{label(o)} ({tidy(o.x*100)}, {tidy(o.z*100)} cm)</option>)}</select>
  {obj&&<>
+ {(structure[obj.k]||equipment[obj.k])&&<button onClick={()=>{
+  const id='piece-'+crypto.randomUUID()
+  const step=(snap||1)/100
+  const width=boxA?boxA.max.x-boxA.min.x:1
+  set([...items,{...obj,id,test:false,x:obj.x+Math.ceil(width/step)*step}])
+  select(id);reference(obj.id);edit('');startWire('');choose('');move(false);inspect(true)
+ }}>Duplikat</button>}
  <button onClick={()=>{edit('');startWire('');move(true);choose('')}}>Pindah</button>
- <button onClick={()=>patch({r:(obj.r+1)%4})}>Putar 90°</button>
- {range('X',Number(obj.x.toFixed(2)),7.5,x=>patch({x}),-7.5,.05)}
- {range('Z',Number(obj.z.toFixed(2)),7.5,z=>patch({z}),-7.5,.05)}
- {range('Tinggi',Number(obj.y.toFixed(2)),6,y=>patch({y}),0,.05)}
+ <button onClick={()=>editItem({r:(obj.r+1)%4})}>Putar 90°</button>
+ <button onClick={()=>editItem({sx:1,sy:1,sz:1,rx:0,rz:0,r:0})}>Pulihkan bentuk</button>
  <button onClick={()=>{saveDC(dc.filter(w=>![w.from,w.to].some(v=>v.startsWith(sel+'|'))));edit('');startWire('');set(visible.filter(o=>o.id!==sel));select('');move(false)}}>{dev?'Lepas dari 3D':'Hapus'}</button>
  </>}</div>
  {obj&&equipment[obj.k]&&<div className="rl-row">
