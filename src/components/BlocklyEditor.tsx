@@ -126,8 +126,8 @@ const registerRobotPlanBlocks = () => {
   Blockly.Blocks['robot_plan_container'] = {
     init: function (this: Blockly.Block) {
       const planOpts: [string, string][] = Array.from({ length: 10 }, (_, i) => ['Program ' + (i + 1), String(i + 1)]);
-      this.appendDummyInput().appendField('Strategi').appendField(new Blockly.FieldDropdown(planOpts), 'PLAN_ID');
-      this.appendStatementInput('STEPS').setCheck(null).appendField('Lakukan berurutan');
+      this.appendDummyInput().appendField('Mulai').appendField(new Blockly.FieldDropdown(planOpts), 'PLAN_ID');
+      this.appendStatementInput('STEPS').setCheck(null);
       this.setColour('#334155');
       this.setTooltip('Susun langkah dari atas ke bawah. Setiap langkah dijalankan sesuai urutan.');
     },
@@ -136,7 +136,7 @@ const registerRobotPlanBlocks = () => {
   Blockly.Blocks['robot_run_plan'] = {
     init: function (this: Blockly.Block) {
       const planOpts: [string, string][] = Array.from({ length: 10 }, (_, i) => ['Program ' + (i + 1), String(i + 1)]);
-      this.appendDummyInput().appendField('Jalankan').appendField(new Blockly.FieldDropdown(planOpts), 'PLAN_ID');
+      this.appendDummyInput().appendField('Saat Start ditekan, jalankan').appendField(new Blockly.FieldDropdown(planOpts), 'PLAN_ID');
       this.setPreviousStatement(true, null);
       this.setNextStatement(true, null);
       this.setColour('#0f766e');
@@ -144,8 +144,7 @@ const registerRobotPlanBlocks = () => {
     },
   };
 
-  Blockly.Blocks['robot_plan_step'] = {
-    init: function (this: Blockly.Block) {
+  const sensorMenu = () => {
       // Include saved custom masks in the dropdown before Blockly validates XML.
       let incomingMask = '';
       class SensorMenu extends Blockly.FieldDropdown {
@@ -157,7 +156,7 @@ const registerRobotPlanBlocks = () => {
           return super.doClassValidation_(value);
         }
       }
-      const presetDropdown = new SensorMenu(function (this: Blockly.FieldDropdown) {
+      return new SensorMenu(function (this: Blockly.FieldDropdown) {
         const count = activeRobotHwConfig?.sensorCount || 6;
         const opts = getSensorPresetOptions(count);
         const labels: Record<string, string> = {
@@ -178,6 +177,52 @@ const registerRobotPlanBlocks = () => {
         return list;
       });
 
+  };
+
+  for (const kind of ['robot_drive','robot_drive_sensor','robot_rest','robot_follow_time','robot_follow_sensor']) {
+    Blockly.Blocks[kind] = {
+      init: function (this: Blockly.Block) {
+        const line = this.appendDummyInput();
+        const duration = () => new Blockly.FieldNumber(500, 0, 20000, 1);
+        const speed = () => new Blockly.FieldNumber(150, 0, 255, 1);
+        if (kind === 'robot_rest') {
+          line.appendField('Jeda selama').appendField(duration(), 'TRIG_VAL').appendField('ms');
+          this.setColour('#9d3265');
+        } else if (kind.startsWith('robot_drive')) {
+          if (kind === 'robot_drive_sensor') {
+            line.appendField('Saat sensor').appendField(sensorMenu(), 'SENSOR_PRESET').appendField('membaca hitam');
+          }
+          const move = kind === 'robot_drive_sensor' ? this.appendDummyInput() : line;
+          move.appendField(new Blockly.FieldDropdown([['Maju','MAJU'],['Mundur','MUNDUR'],['Putar kiri','LEFT'],['Putar kanan','RIGHT']]), 'ACTION')
+            .appendField('kecepatan').appendField(speed(), 'POWER')
+            .appendField('selama').appendField(duration(), 'TRIG_VAL')
+            .appendField(new Blockly.FieldDropdown(getDurationUnitOptions), 'TRIG_UNIT');
+          this.setColour('#087260');
+        } else {
+          line.appendField('Ikuti garis').appendField(new Blockly.FieldDropdown([['hitam','HITAM'],['putih','PUTIH']]), 'LINE_COLOR')
+            .appendField('kecepatan').appendField(new Blockly.FieldNumber(150, 1, 255, 1), 'SPEED_A');
+          if (kind === 'robot_follow_time') {
+            line.appendField('selama').appendField(new Blockly.FieldNumber(1000, 1, 10000, 1), 'TIMER_VAL')
+              .appendField(new Blockly.FieldDropdown(getDurationUnitOptions), 'TIMER_UNIT');
+          } else {
+            this.appendDummyInput().appendField('sampai sensor').appendField(sensorMenu(), 'SENSOR_PRESET').appendField('membaca garis');
+          }
+          this.setColour('#175997');
+        }
+        this.setPreviousStatement(true);
+        this.setNextStatement(true);
+        this.setTooltip(kind === 'robot_rest' ? 'Robot berhenti sementara. 1.000 ms = 1 detik.' :
+          'Kecepatan motor 0–255. Gunakan ms untuk waktu atau pulsa encoder untuk jarak. Satu sensor yang dipilih cukup untuk memicu aksi.');
+        queueMicrotask(() => {
+          if (this instanceof Blockly.BlockSvg && this.workspace) this.getSvgRoot()?.classList.add('route-' + kind);
+        });
+      },
+    };
+  }
+
+  Blockly.Blocks['robot_plan_step'] = {
+    init: function (this: Blockly.Block) {
+      const presetDropdown = sensorMenu();
       this.appendDummyInput().appendField('Langkah')
         .appendField(new Blockly.FieldNumber(0, 0, 99, 1), 'INDEX')
         .appendField(new Blockly.FieldDropdown([
@@ -2773,6 +2818,11 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       style.id = 'robolab-running-block-glow-css';
       style.textContent = `
         /* Subtle, calm IDE debugger indicator (no flashing/pulsing glare distracting from the 3D robot) */
+        :is(.route-robot_drive,.route-robot_drive_sensor,.route-robot_follow_time,.route-robot_follow_sensor,.route-robot_rest):not(.robolab-block-running-active):not(.robolab-block-stopped-active) > .blocklyPath {
+          fill: color-mix(in srgb, var(--accent-primary,#2563eb) 34%, var(--route-hue,#064438));
+        }
+        .route-robot_follow_time,.route-robot_follow_sensor { --route-hue: #102f67; }
+        .route-robot_rest { --route-hue: #69143d; }
         .robot-route-block:not(.robolab-block-running-active):not(.robolab-block-stopped-active) > .blocklyPath {
           fill: color-mix(in srgb, var(--accent-primary, #2563eb) 55%, #101827);
         }
@@ -2817,8 +2867,8 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       targetBlock =
         allBlocks.find(
           (b) =>
-            b.type === 'robot_plan_step' &&
-            Number(b.getFieldValue('INDEX')) === activeRobotHighlight.stepIndex
+            (b.type === 'robot_plan_step' && Number(b.getFieldValue('INDEX')) === activeRobotHighlight.stepIndex) ||
+            (/^robot_(drive|rest|follow_)/.test(b.type) && b.data != null && Number(b.data) === activeRobotHighlight.stepIndex)
         ) || null;
     }
 
@@ -2840,15 +2890,15 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     activeRobotHwConfig = robotHardwareConfig;
     const ws = workspaceRef.current;
     if (!ws) return;
-    const stepBlocks = ws.getBlocksByType('robot_plan_step', false);
+    const stepBlocks = ['robot_plan_step','robot_follow_sensor','robot_drive_sensor'].flatMap(type => ws.getBlocksByType(type, false));
     stepBlocks.forEach((b) => {
       const curPat = b.getFieldValue('SENSOR_PRESET') || b.getFieldValue('PATTERN') || '';
       const norm = normalizeSensorPattern(curPat, robotHardwareConfig.sensorCount);
       const target = norm;
       b.setFieldValue(target, 'SENSOR_PRESET');
       if (!robotHardwareConfig.hasEncoder) {
-        if (b.getFieldValue('TRIG_UNIT') !== 'ms') b.setFieldValue('ms', 'TRIG_UNIT');
-        if (b.getFieldValue('TIMER_UNIT') !== 'ms') b.setFieldValue('ms', 'TIMER_UNIT');
+        if (b.getField('TRIG_UNIT') && b.getFieldValue('TRIG_UNIT') !== 'ms') b.setFieldValue('ms', 'TRIG_UNIT');
+        if (b.getField('TIMER_UNIT') && b.getFieldValue('TIMER_UNIT') !== 'ms') b.setFieldValue('ms', 'TIMER_UNIT');
       }
     });
     if (isSyncWithBlocksRef.current && updateCodeRef.current) {
@@ -3286,14 +3336,43 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
         const items: RobotPlanItem[] = [];
         let cur = startBlock;
         let autoIndex = 0;
+        const reserved = new Set<number>();
+        for (let block = startBlock; block; block = block.getNextBlock()) {
+          if (block.type === 'robot_plan_step') reserved.add(Number(block.getFieldValue('INDEX')));
+          else if (block.data != null && /^\d+$/.test(block.data)) reserved.add(Number(block.data));
+        }
         while (cur) {
           if (cur.disabled || (typeof cur.isEnabled === 'function' && !cur.isEnabled())) {
             cur = cur.getNextBlock();
             continue;
           }
-          if (cur.type === 'robot_plan_step') {
+          if (['robot_drive','robot_drive_sensor','robot_rest','robot_follow_time','robot_follow_sensor'].includes(cur.type)) {
+            const drive = cur.type.startsWith('robot_drive');
+            const follow = cur.type.startsWith('robot_follow');
+            const timed = cur.type === 'robot_follow_time';
+            const action = drive ? cur.getFieldValue('ACTION') : follow ? 'MAJU' : 'PAUSE';
+            const power = drive ? Number(cur.getFieldValue('POWER')) : 0;
+            const saved = cur.data == null ? NaN : Number(cur.data);
+            const taken = (idx: number) => items.some(it => it.type === 'step' && it.index === idx);
+            while (taken(autoIndex) || reserved.has(autoIndex)) autoIndex++;
+            const index = Number.isInteger(saved) && saved >= 0 && !taken(saved) ? saved : autoIndex;
+            items.push({
+              type: 'step', blockId: cur.id, index, action,
+              triggerMode: cur.type.endsWith('_sensor') ? 'SENSOR' : 'MOTION',
+              sensorPattern: normalizeSensorPattern(cur.getFieldValue('SENSOR_PRESET') || '',hw.sensorCount),
+              logicOp: 'OR', brake: 0, speedL: action === 'LEFT' ? -power : power, speedR: action === 'RIGHT' ? -power : power,
+              triggerValue: follow ? 0 : Number(cur.getFieldValue('TRIG_VAL')),
+              triggerUnit: drive ? cur.getFieldValue('TRIG_UNIT') : 'ms',
+              lineColor: follow ? cur.getFieldValue('LINE_COLOR') : 'HITAM',
+              pidId: follow ? 2 : 0, speedA: follow ? Number(cur.getFieldValue('SPEED_A')) : 0,
+              timerValue: timed ? Number(cur.getFieldValue('TIMER_VAL')) : 0,
+              timerUnit: timed ? cur.getFieldValue('TIMER_UNIT') : 'ms',
+            });
+            autoIndex = 0;
+          } else if (cur.type === 'robot_plan_step') {
             const rawIdx = Number(cur.getFieldValue('INDEX'));
-            const idxVal = Number.isFinite(rawIdx) ? rawIdx : autoIndex;
+            while (reserved.has(autoIndex) || items.some(it => it.type === 'step' && it.index === autoIndex)) autoIndex++;
+            const idxVal = Number.isFinite(rawIdx) && !items.some(it => it.type === 'step' && it.index === rawIdx) ? rawIdx : autoIndex;
             items.push({
               type: 'step',
               blockId: cur.id,
@@ -4384,134 +4463,24 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     const curSc = activeRobotHwConfig?.sensorCount || 6;
     const presets = getSensorPresetOptions(curSc);
     const centerPreset = presets.find((p) => p.category === 'center') || presets[0] || { pattern: getDefaultSensorPattern(curSc) };
-    const leftPreset =
-      presets.find((p) => p.category === 'left' && p.id === 'left_2') ||
-      presets.find((p) => p.category === 'left') ||
-      presets[0] ||
-      centerPreset;
-    const rightPreset =
-      presets.find((p) => p.category === 'right' && p.id === 'right_2') ||
-      presets.find((p) => p.category === 'right') ||
-      presets[0] ||
-      centerPreset;
-    const wingPreset = presets.find((p) => p.category === 'wings') || centerPreset;
-    const crossPreset = presets.find((p) => p.category === 'all') || centerPreset;
-
     let xml = `
     <xml xmlns="https://developers.google.com/blockly/xml" id="toolbox" style="display: none">
       ${showRobotPlan ? `<category name="Strategi Robot" colour="#0284c7" css-container="cat-robot-plan" css-row="cat-robot-plan">
-        <block type="robot_hw_setup"></block>
-        <block type="robot_plan_container">
-          <field name="PLAN_ID">1</field>
-        </block>
-        <block type="robot_plan_step">
-          <field name="INDEX">0</field>
-          <field name="TRIG_MODE">SENSOR</field>
-          <field name="SENSOR_PRESET">${centerPreset.pattern}</field>
-          <field name="LOGIC_OP">OR</field>
-          <field name="ACTION">MAJU</field>
-          <field name="TRIG_VAL">100</field>
-          <field name="TRIG_UNIT">ms</field>
-          <field name="BRAKE">0</field>
-          <field name="SPEED_L">160</field>
-          <field name="SPEED_R">160</field>
-          <field name="PID_ID">2</field>
-          <field name="SPEED_A">140</field>
-          <field name="TIMER_VAL">200</field>
-          <field name="TIMER_UNIT">ms</field>
-          <field name="LINE_COLOR">HITAM</field>
-        </block>
-        <block type="robot_plan_step">
-          <field name="INDEX">1</field>
-          <field name="TRIG_MODE">SENSOR</field>
-          <field name="SENSOR_PRESET">${leftPreset.pattern}</field>
-          <field name="LOGIC_OP">OR</field>
-          <field name="ACTION">LEFT</field>
-          <field name="TRIG_VAL">80</field>
-          <field name="TRIG_UNIT">ms</field>
-          <field name="BRAKE">15</field>
-          <field name="SPEED_L">140</field>
-          <field name="SPEED_R">140</field>
-          <field name="PID_ID">3</field>
-          <field name="SPEED_A">130</field>
-          <field name="TIMER_VAL">120</field>
-          <field name="TIMER_UNIT">ms</field>
-          <field name="LINE_COLOR">HITAM</field>
-        </block>
-        <block type="robot_plan_step">
-          <field name="INDEX">2</field>
-          <field name="TRIG_MODE">SENSOR</field>
-          <field name="SENSOR_PRESET">${rightPreset.pattern}</field>
-          <field name="LOGIC_OP">OR</field>
-          <field name="ACTION">RIGHT</field>
-          <field name="TRIG_VAL">80</field>
-          <field name="TRIG_UNIT">ms</field>
-          <field name="BRAKE">15</field>
-          <field name="SPEED_L">140</field>
-          <field name="SPEED_R">140</field>
-          <field name="PID_ID">3</field>
-          <field name="SPEED_A">130</field>
-          <field name="TIMER_VAL">120</field>
-          <field name="TIMER_UNIT">ms</field>
-          <field name="LINE_COLOR">HITAM</field>
-        </block>
-        <block type="robot_plan_step">
-          <field name="INDEX">3</field>
-          <field name="TRIG_MODE">SENSOR</field>
-          <field name="SENSOR_PRESET">${wingPreset.pattern}</field>
-          <field name="LOGIC_OP">OR</field>
-          <field name="ACTION">MAJU</field>
-          <field name="TRIG_VAL">80</field>
-          <field name="TRIG_UNIT">ms</field>
-          <field name="BRAKE">20</field>
-          <field name="SPEED_L">150</field>
-          <field name="SPEED_R">150</field>
-          <field name="PID_ID">2</field>
-          <field name="SPEED_A">120</field>
-          <field name="TIMER_VAL">150</field>
-          <field name="TIMER_UNIT">ms</field>
-          <field name="LINE_COLOR">HITAM</field>
-        </block>
-        <block type="robot_plan_step">
-          <field name="INDEX">4</field>
-          <field name="TRIG_MODE">SENSOR</field>
-          <field name="SENSOR_PRESET">${crossPreset.pattern}</field>
-          <field name="LOGIC_OP">EQUAL</field>
-          <field name="ACTION">MAJU</field>
-          <field name="TRIG_VAL">100</field>
-          <field name="TRIG_UNIT">ms</field>
-          <field name="BRAKE">25</field>
-          <field name="SPEED_L">160</field>
-          <field name="SPEED_R">160</field>
-          <field name="PID_ID">5</field>
-          <field name="SPEED_A">120</field>
-          <field name="TIMER_VAL">150</field>
-          <field name="TIMER_UNIT">ms</field>
-          <field name="LINE_COLOR">HITAM</field>
-        </block>
-        <block type="robot_plan_step">
-          <field name="INDEX">5</field>
-          <field name="TRIG_MODE">MOTION</field>
-          <field name="SENSOR_PRESET">CUSTOM</field>
-          <field name="LOGIC_OP">OR</field>
-          <field name="ACTION">MAJU</field>
-          <field name="TRIG_VAL">500</field>
-          <field name="TRIG_UNIT">ms</field>
-          <field name="BRAKE">0</field>
-          <field name="SPEED_L">180</field>
-          <field name="SPEED_R">180</field>
-          <field name="PID_ID">0</field>
-          <field name="SPEED_A">0</field>
-          <field name="TIMER_VAL">0</field>
-          <field name="TIMER_UNIT">ms</field>
-          <field name="LINE_COLOR">HITAM</field>
-        </block>
-        <block type="robot_plan_stop">
-          <field name="STOP_STAGE">SPEED_A</field>
-        </block>
-        <block type="robot_run_plan">
-          <field name="PLAN_ID">1</field>
-        </block>
+        <label text="Gerakan · kecepatan 0–255"/>
+        <block type="robot_drive"/>
+        <block type="robot_drive"><field name="ACTION">LEFT</field><field name="TRIG_VAL">180</field></block>
+        <block type="robot_drive"><field name="ACTION">RIGHT</field><field name="TRIG_VAL">180</field></block>
+        <block type="robot_rest"/>
+        <label text="Garis dan sensor"/>
+        <block type="robot_follow_time"/>
+        <block type="robot_follow_sensor"><field name="SENSOR_PRESET">${centerPreset.pattern}</field></block>
+        <block type="robot_drive_sensor"><field name="SENSOR_PRESET">${centerPreset.pattern}</field></block>
+        <block type="robot_plan_stop"/>
+        <label text="Program dan pengaturan lanjutan"/>
+        <block type="robot_plan_container"/>
+        <block type="robot_run_plan"/>
+        <block type="robot_hw_setup"/>
+        <block type="robot_plan_step"><field name="DETAIL">FULL</field></block>
       </category>` : ''}
       <category name="Logic" colour="#4C97FF" css-container="cat-logic" css-row="cat-logic">
         <block type="controls_if"></block>
