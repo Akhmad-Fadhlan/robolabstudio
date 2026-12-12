@@ -334,6 +334,29 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     }
   }, [activeFile, files, isSyncWithBlocks, isEditorReady]);
 
+  const routeSource = files[activeFile] ?? '';
+  const robotProgram = Boolean(onRunSimulator && /^(?:void plan|def plan_)\d+\(\)/m.test(routeSource));
+  const [pendingSync, setPendingSync] = useState<string | null>(null);
+  useEffect(() => {
+    if (pendingSync === null) return;
+    setPendingSync(null);
+    if (activeFile === pendingSync && !isSyncWithBlocks) onSyncToggle(true);
+  }, [pendingSync, activeFile, isSyncWithBlocks, onSyncToggle]);
+
+  // Open the actual route above the fold, keeping manual cursor positions intact.
+  useEffect(() => {
+    if (!isEditorReady || !robotProgram || !isSyncWithBlocks) return;
+    const editor = editorRef.current;
+    const source = editor?.getValue() ?? '';
+    const active = source.match(/^\s*plan_?(\d+)\(\);?\s*$/m)?.[1];
+    const lines = source.split('\n');
+    const line = lines.findIndex((value: string) => {
+      const id = value.match(/^(?:void plan|def plan_)(\d+)\(\)/)?.[1];
+      return id && (!active || id === active);
+    });
+    if (line >= 0) editor.setScrollTop(Math.max(0, editor.getTopForLineNumber(line + 1) - 16));
+  }, [activeFile, isEditorReady, robotProgram, isSyncWithBlocks]);
+
   return (
     <div className={`w-full h-full flex flex-col p-2 gap-2 ${themeMode === 'light' ? 'bg-slate-50/50' : 'bg-[#08090d]/50'}`}>
       {/* ✨ Premium Glassmorphism Tab Bar */}
@@ -387,14 +410,14 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                 <>
                   <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold ${themeMode === 'light' ? 'text-emerald-700 bg-emerald-100/50' : 'text-emerald-400 bg-emerald-500/10'}`}>
                     <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse shadow-[0_0_6px_rgba(16,185,129,0.6)]" />
-                    <span className="hidden sm:inline">Sync On</span>
+                    <span className="hidden sm:inline">{robotProgram ? 'Tersinkron' : 'Sync On'}</span>
                   </div>
                   <button
                     onClick={() => onSyncToggle(false)}
                     className={`flex items-center gap-1 px-3 py-1 ml-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${themeMode === 'light' ? 'text-slate-500 hover:bg-white hover:text-slate-800 hover:shadow-sm' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}
                     title="Putuskan sinkronisasi untuk mengedit kode manual"
                   >
-                    <Unplug className="w-3 h-3" /> Manual
+                    <Unplug className="w-3 h-3" /> {robotProgram ? 'Edit teks' : 'Manual'}
                   </button>
                 </>
               ) : (
@@ -405,14 +428,18 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                   </div>
                   <button
                     onClick={() => {
-                      if (confirm("Mengaktifkan sinkronisasi akan menimpa kode manual Anda. Lanjutkan?")) {
+                      if (robotProgram) {
+                        if (!confirm('Terapkan rute dari teks ke blok? Kode Arduino dan Python akan dibuat ulang. Perubahan manual di luar rute akan hilang.')) return;
+                        flushPendingChanges();
+                        setPendingSync(activeFile);
+                      } else if (confirm("Mengaktifkan sinkronisasi akan menimpa kode manual Anda. Lanjutkan?")) {
                         onSyncToggle(true);
                       }
                     }}
                     className={`flex items-center gap-1 px-3 py-1 ml-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${themeMode === 'light' ? 'text-slate-500 hover:bg-white hover:text-slate-800 hover:shadow-sm' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}
                     title="Hubungkan kembali dengan Blockly"
                   >
-                    <Link className="w-3 h-3" /> Sync
+                    <Link className="w-3 h-3" /> {robotProgram ? 'Terapkan ke blok' : 'Sync'}
                   </button>
                 </>
               )}
