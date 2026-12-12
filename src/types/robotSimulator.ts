@@ -881,6 +881,50 @@ export function getRobotActionSpeeds(step: Pick<RobotPlanStep, 'action' | 'speed
   return { left: speedL, right: speedR };
 }
 
+// Compact instructions are used only when all other settings can be reconstructed.
+export function robotInstruction(step: RobotPlanStep) {
+  const s = step;
+  if (s.brake || s.logicOp !== 'OR') return 'robot_plan_step';
+  if (s.action === 'PAUSE' && s.triggerMode === 'MOTION' && s.triggerUnit === 'ms' &&
+      !s.speedL && !s.speedR && !s.pidId && !s.speedA && !s.timerValue && s.timerUnit === 'ms' && s.lineColor === 'HITAM') return 'robot_rest';
+  if (!s.triggerValue && s.triggerUnit === 'ms' && s.action === 'MAJU' && !s.speedL && !s.speedR &&
+      s.pidId === 2 && s.speedA > 0) {
+    if (s.triggerMode === 'MOTION' && s.timerValue > 0) return 'robot_follow_time';
+    if (s.triggerMode === 'SENSOR' && !s.timerValue && s.timerUnit === 'ms') return 'robot_follow_sensor';
+  }
+  const pwm = Math.abs(s.speedL);
+  if (s.action !== 'PAUSE' && !s.timerValue && s.timerUnit === 'ms' && !s.speedA && !s.pidId &&
+      s.lineColor === 'HITAM' && s.speedL === (s.action === 'LEFT' ? -pwm : pwm) &&
+      s.speedR === (s.action === 'RIGHT' ? -pwm : pwm)) {
+    return s.triggerMode === 'SENSOR' ? 'robot_drive_sensor' : 'robot_drive';
+  }
+  return 'robot_plan_step';
+}
+
+function shortCommand(s: RobotPlanStep, python: boolean): string | null {
+  const kind = robotInstruction(s);
+  const unit = (u: PlanDurationUnit) => python ? '"' + u + '"' : 'UNIT_' + u.toUpperCase();
+  const color = python ? '"' + s.lineColor + '"' : 'LINE_' + s.lineColor;
+  const action = python ? '"' + s.action + '"' : 'ACT_' + s.action;
+  const mask = '"' + (s.triggerMode === 'MOTION' ? 'MOTION' : s.sensorPattern) + '"';
+  if (kind.startsWith('robot_drive')) return `gerak(${s.index}, ${action}, ${Math.abs(s.speedL)}, ${s.triggerValue}, ${unit(s.triggerUnit)}, ${mask})`;
+  if (kind === 'robot_rest') return `jeda(${s.index}, ${s.triggerValue})`;
+  if (kind.startsWith('robot_follow')) return `ikuti_garis(${s.index}, ${color}, ${s.speedA}, ${s.timerValue}, ${unit(s.timerUnit)}, ${mask})`;
+  return null;
+}
+
+function describeInstruction(s: RobotPlanStep) {
+  const duration = (n: number, u: PlanDurationUnit) => n + ' ' + ({ ms:'ms',enc_l:'pulsa kiri',enc_r:'pulsa kanan' }[u]);
+  const move = {MAJU:'Maju', MUNDUR:'Mundur', LEFT:'Putar kiri', RIGHT:'Putar kanan', PAUSE:'Jeda'}[s.action];
+  const parts: string[] = [];
+  if (s.triggerMode === 'SENSOR') parts.push((s.speedA > 0 ? 'Ikuti garis sampai sensor ' : 'Tunggu sensor ') +
+    [...s.sensorPattern].flatMap((v,i) => v === '0' ? [i] : []).join('/') + ' membaca ' + s.lineColor.toLowerCase());
+  if (s.triggerValue) parts.push(move + ' ' + duration(s.triggerValue,s.triggerUnit));
+  if (s.brake) parts.push('Rem ' + s.brake + ' ms');
+  if (s.timerValue) parts.push('Ikuti garis ' + s.lineColor.toLowerCase() + ' ' + duration(s.timerValue,s.timerUnit));
+  return parts.join(' → ');
+}
+
 export function generateRobotPlanArduinoCode(
   hw: RobotHardwareConfig,
   plans: RobotPlan[],
@@ -947,9 +991,10 @@ long readUltrasonicCm() {
           const trigVal = item.triggerValue ?? 100;
 
           bodyLines.push(
-            `  // Index ${item.index}: ${item.action} (${trigVal} ${item.triggerUnit}) | Jika ${item.triggerMode === 'MOTION' ? 'MOTION' : `${item.sensorPattern} (${item.logicOp})`} | PID ${item.pidId} | Garis ${item.lineColor}`
+            `  // ${item.index} · ${describeInstruction(item)}`
           );
           bodyLines.push(
+            !stopAtAction && !stopAtSpeedA && shortCommand(item, false) ? '  ' + shortCommand(item, false) + ';' :
             `  runStep(${item.index}, ACT_${item.action}, ${trigVal}, UNIT_${item.triggerUnit.toUpperCase()}, "${item.triggerMode === 'MOTION' ? 'MOTION' : normalizeSensorPattern(item.sensorPattern, hw.sensorCount)}", OP_${item.logicOp}, ${item.brake}, ${item.speedL}, ${item.speedR}, ${item.pidId}, ${item.speedA}, ${item.timerValue}, UNIT_${item.timerUnit.toUpperCase()}, LINE_${item.lineColor}${stopAtAction ? ', STOP_AT_ACTION' : stopAtSpeedA ? ', STOP_AT_SPEED_A' : ', STOP_NONE'});`
           );
           if (stopAtAction || stopAtSpeedA) {
@@ -1179,6 +1224,17 @@ void runStep(
   stopMotors();
 }
 
+void gerak(int no, ActionType arah, int pwm, long durasi, DurationUnit unit, const char* sensor) {
+  runStep(no, arah, durasi, unit, sensor, OP_OR, 0, arah == ACT_LEFT ? -pwm : pwm,
+          arah == ACT_RIGHT ? -pwm : pwm, 0, 0, 0, UNIT_MS, LINE_HITAM, STOP_NONE);
+}
+void jeda(int no, long ms) {
+  runStep(no, ACT_PAUSE, ms, UNIT_MS, "MOTION", OP_OR, 0, 0, 0, 0, 0, 0, UNIT_MS, LINE_HITAM, STOP_NONE);
+}
+void ikuti_garis(int no, LineColor warna, int pwm, long durasi, DurationUnit unit, const char* sensor) {
+  runStep(no, ACT_MAJU, 0, UNIT_MS, sensor, OP_OR, 0, 0, 0, 2, pwm, durasi, unit, warna, STOP_NONE);
+}
+
 ${planFunctions}
 
 void setup() {
@@ -1208,7 +1264,8 @@ ${isMux16 ? '  pinMode(MUX_S3, OUTPUT);\n' : ''}`
       ? `  pinMode(ULTRA_TRIG, OUTPUT);
   pinMode(ULTRA_ECHO, INPUT);\n`
       : ''
-  }  ${plans.some(plan => plan.planId === activePlanToRun) ? `plan${activePlanToRun}();` : '// No active plan'}
+  }
+  ${plans.some(plan => plan.planId === activePlanToRun) ? `plan${activePlanToRun}();` : '// No active plan'}
   stopMotors();
 }
 
@@ -1254,9 +1311,10 @@ export function generateRobotPlanPythonCode(
             nextItem && nextItem.type === 'stop_here' ? nextItem.stage : 'NONE';
           const trigVal = item.triggerValue ?? 100;
           lines.push(
-            `    # Index ${item.index}: ${item.action} (${trigVal} ${item.triggerUnit}) | Jika ${item.triggerMode === 'MOTION' ? 'MOTION' : item.sensorPattern} (${item.logicOp})`
+            `    # ${item.index} · ${describeInstruction(item)}`
           );
           lines.push(
+            stopStage === 'NONE' && shortCommand(item, true) ? '    ' + shortCommand(item, true) :
             `    run_step(${item.index}, "${item.action}", ${trigVal}, "${item.triggerUnit}", "${item.triggerMode === 'MOTION' ? 'MOTION' : normalizeSensorPattern(item.sensorPattern, hw.sensorCount)}", "${item.logicOp}", ${item.brake}, ${item.speedL}, ${item.speedR}, ${item.pidId}, ${item.speedA}, ${item.timerValue}, "${item.timerUnit}", "${item.lineColor}", "${stopStage}")`
           );
           if (stopStage !== 'NONE') {
@@ -1423,6 +1481,15 @@ def run_step(idx, action, trig_val, trig_unit, pattern, logic_op, brake_ms, spee
 
     stop_motors()
 
+def gerak(no, arah, pwm, durasi, unit, sensor):
+    run_step(no, arah, durasi, unit, sensor, "OR", 0, -pwm if arah == "LEFT" else pwm, -pwm if arah == "RIGHT" else pwm, 0, 0, 0, "ms", "HITAM")
+
+def jeda(no, ms):
+    run_step(no, "PAUSE", ms, "ms", "MOTION", "OR", 0, 0, 0, 0, 0, 0, "ms", "HITAM")
+
+def ikuti_garis(no, warna, pwm, durasi, unit, sensor):
+    run_step(no, "MAJU", 0, "ms", sensor, "OR", 0, 0, 0, 2, pwm, durasi, unit, warna)
+
 ${planDefs}
 
 # Run Plan ${activePlanToRun}
@@ -1440,11 +1507,42 @@ export function parseRobotPlansFromCode(
   code: string,
   sensorCount: SensorCount
 ): { plans: RobotPlan[]; activePlanId: number } | null {
-  if (!code || (!code.includes('runStep(') && !code.includes('run_step('))) {
+  // Expand only complete instruction lines. Never import a half-edited route.
+  if (!code) return null;
+  const python = /^def plan_\d+\(/m.test(code);
+  let invalid = false;
+  code = code.replace(/^([ \t]*)(gerak|jeda|ikuti_garis)\b([^\n]*)/gm, (_, space, name, tail) => {
+    const match = tail.match(/^\s*\(([^()]*)\)\s*;?\s*(?:(?:#|\/\/).*)?$/);
+    const args = match?.[1].split(',').map((v: string) => v.trim()) ?? [];
+    const [id, arg, power, length, unit, mask] = args;
+    const fail = () => { invalid = true; return ''; };
+    if (!/^\d+$/.test(id)) return fail();
+    const pause = name === 'jeda', drive = name === 'gerak';
+    const strip = (v: string, prefix: string) => python ? v.replace(/^["'](\w+)["']$/, '$1') : v.replace(prefix, '');
+    if (pause ? args.length !== 2 || !/^\d+$/.test(arg) :
+        args.length !== 6 || !/^\d+$/.test(power) || +power > 255 || !/^\d+$/.test(length) ||
+        !/^"(MOTION|[0x]+)"$/.test(mask) || (mask !== '"MOTION"' && mask.length !== sensorCount + 2)) return fail();
+    const action = pause ? 'PAUSE' : drive ? strip(arg,'ACT_') : 'MAJU';
+    const color = pause || drive ? 'HITAM' : strip(arg,'LINE_');
+    const u = pause ? 'ms' : strip(unit,'UNIT_').toLowerCase();
+    if (!/^(MAJU|MUNDUR|LEFT|RIGHT|PAUSE)$/.test(action) || !/^(HITAM|PUTIH)$/.test(color) ||
+        !/^(ms|enc_l|enc_r)$/.test(u)) return fail();
+    const trig = pause ? arg : drive ? length : 0;
+    const trigUnit = drive ? u : 'ms', timerUnit = drive || pause ? 'ms' : u;
+    const pattern = pause ? '"MOTION"' : mask;
+    const l = drive ? (action === 'LEFT' ? -power : +power) : 0;
+    const r = drive ? (action === 'RIGHT' ? -power : +power) : 0;
+    const follow = pause || drive ? '0, 0, 0' : '2, ' + power + ', ' + length;
+    return space + (python
+      ? `run_step(${id}, "${action}", ${trig}, "${trigUnit}", ${pattern}, "OR", 0, ${l}, ${r}, ${follow}, "${timerUnit}", "${color}", "NONE")`
+      : `runStep(${id}, ACT_${action}, ${trig}, UNIT_${trigUnit.toUpperCase()}, ${pattern}, OP_OR, 0, ${l}, ${r}, ${follow}, UNIT_${timerUnit.toUpperCase()}, LINE_${color}, STOP_NONE);`);
+  });
+  if (invalid) return null;
+  if (!code.includes('runStep(') && !code.includes('run_step(')) {
     return null;
   }
 
-  const cppCode = code.includes('run_step(') && !code.includes('runStep(')
+  const cppCode = python
     ? Array.from(code.matchAll(/^def plan_(\d+)\(\):\s*\n((?:[ \t]+[^\n]*\n?)*)/gm), ([, id, body]) => {
         const calls = Array.from(body.matchAll(/^\s*run_step\(\s*(\d+)\s*,\s*"(\w+)"\s*,\s*(-?\d+)\s*,\s*"(\w+)"\s*,\s*"([^"]*)"\s*,\s*"(\w+)"\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(\d+)\s*,\s*(-?\d+)\s*,\s*(\d+)\s*,\s*"(\w+)"\s*,\s*"(\w+)"\s*,\s*"(\w+)"\s*\)/gm),
           ([, index, action, trigger, units, pattern, logic, brake, left, right, pid, speed, timer, timerUnit, line, stop]) =>
@@ -1541,6 +1639,8 @@ export function parseRobotPlansFromCode(
     }
   }
 
+  const expected = code.match(/^[ \t]*(?:runStep|run_step)\s*\(\s*\d/gm)?.length ?? 0;
+  if (plans.reduce((n, plan) => n + plan.items.filter(item => item.type === 'step').length, 0) < expected) return null;
   const callMatch = code.match(/^\s*plan_?(\d+)\s*\(\s*\)\s*;?[^\S\r\n]*$/m);
   const activePlanId = callMatch ? parseInt(callMatch[1], 10) : plans[0]?.planId || 1;
   return plans.length > 0 ? { plans, activePlanId } : null;
@@ -1578,6 +1678,27 @@ export function buildRobotPlanBlocklyXml(
       const pat = normalizeSensorPattern(item.sensorPattern, hw.sensorCount);
       const matched = findMatchingSensorPreset(pat, hw.sensorCount);
       const presetVal = matched ? pat : pat;
+      const kind = robotInstruction(item);
+      if (kind !== 'robot_plan_step') {
+        const fields: Record<string, string | number> = {};
+        if (kind.endsWith('_sensor')) fields.SENSOR_PRESET = pat;
+        if (kind.startsWith('robot_drive')) {
+          fields.ACTION = item.action;
+          fields.POWER = Math.abs(item.speedL);
+          fields.TRIG_VAL = item.triggerValue;
+          fields.TRIG_UNIT = item.triggerUnit;
+        } else if (kind === 'robot_rest') fields.TRIG_VAL = item.triggerValue;
+        else {
+          fields.LINE_COLOR = item.lineColor;
+          fields.SPEED_A = item.speedA;
+          if (kind === 'robot_follow_time') {
+            fields.TIMER_VAL = item.timerValue;
+            fields.TIMER_UNIT = item.timerUnit;
+          }
+        }
+        return `<block type="${kind}" id="${bid}"><data>${item.index}</data>${Object.entries(fields).map(([name,value]) =>
+          `<field name="${name}">${value}</field>`).join('')}${nextXml}</block>`;
+      }
       return `<block type="robot_plan_step" id="${bid}">
         <field name="INDEX">${item.index}</field>
         <field name="TRIG_MODE">${item.triggerMode}</field>
@@ -1604,7 +1725,7 @@ export function buildRobotPlanBlocklyXml(
     }
   };
 
-  let yPos = 300;
+  let yPos = 152;
   const planBlocksXml = plansWithBlockIds
     .map((plan) => {
       const chain = buildChainXml(plan.items, 0);
@@ -1620,7 +1741,7 @@ export function buildRobotPlanBlocklyXml(
   const xml = `<xml xmlns="https://developers.google.com/blockly/xml">
   <block type="arduino_setup" id="block_arduino_setup" x="30" y="20">
     <statement name="STACK">
-      <block type="robot_hw_setup" id="block_robot_hw_setup">
+      <block type="robot_hw_setup" id="block_robot_hw_setup" collapsed="true">
         <field name="PWM_L">${hw.pins.pwmL}</field>
         <field name="PWM_R">${hw.pins.pwmR}</field>
         <field name="MOTOR_RPM">${hw.motorRpm}</field>
