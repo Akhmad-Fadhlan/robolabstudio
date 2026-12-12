@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle, Power } from 'lucide-react';
+import { ArrowRight, Bot, CircuitBoard, House, Moon, Sun, LoaderCircle, ChevronLeft, ChevronRight, Droplets, Layers, Power } from 'lucide-react';
 import { RoboLabMark } from './icons/RoboLabLogo';
-import mascot from '../assets/login/mascot.webp';
-import lowBlock from '../assets/login/write-LOW.png';
-import highBlock from '../assets/login/write-HIGH.png';
 import './LoginPage.css';
 
 interface LoginPageProps {
@@ -41,74 +38,86 @@ const GoogleIcon: React.FC<{ size?: number }> = ({ size = 24 }) => (
 );
 
 export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
-  const host = useRef<HTMLDivElement>(null);
-  const model = useRef<ReturnType<typeof import('./loginShowcaseScene').mountLoginShowcase> | null>(null);
-  const [lit, setLit] = useState(false);
-  const [view, setView] = useState<'Blok' | 'Kode' | 'Simulasi'>('Blok');
-  const toggleLed = () => {
-    setLit(value => !value);
-    setView('Kode');
-  };
-  const [ready, setReady] = useState(false);
-  const latest = useRef(false);
-  useEffect(() => {
-    latest.current = lit;
-    model.current?.setLed(lit);
-  }, [lit]);
-  useEffect(() => {
-    let active = true;
-    void import('./loginShowcaseScene').then(({ mountLoginShowcase }) => {
-      if (!active || !host.current) return;
-      model.current = mountLoginShowcase(host.current, setReady, toggleLed);
-      model.current.setLed(latest.current);
-    }).catch(() => { if (active) setReady(false); });
-    return () => { active = false; model.current?.dispose(); model.current = null; };
-  }, []);
+  const [tab,setTab]=useState(1);
+  const [en,setEn]=useState(()=>localStorage.getItem('robolab_language')==='en');
+  const [dark,setDark]=useState(()=>localStorage.getItem('robolab_theme_mode')==='dark');
+  const [active,setActive]=useState(true);
+  const [state,setState]=useState<'loading'|'ready'|'simple'>('loading');
+  const host=useRef<HTMLDivElement>(null);
+  const scene=useRef<ReturnType<typeof import('./LandingModels').mountLanding>|null>(null);
+  const colors:Record<string,string>={sky:'#163ff0',red:'#c42135',cyan:'#006f89',emerald:'#007855',pink:'#c01b67',purple:'#7235d6',amber:'#aa5104'};
+  const accent=colors[localStorage.getItem('robolab_theme_color')||'sky']||colors.sky;
+  const t=(id:string,english:string)=>en?english:id;
+  const items=[
+    [t('Robot','Robot'),t('Program robot.','Code a robot.'),t('Taklukkan lintasan.','Master the track.'),t('Susun logika pemrograman, atur sensor dan motor, lalu uji strategi melalui simulator robot 3D.','Program the sensors and motors, then test your strategy in the 3D robot simulator.'),t('Urai robot','Explode view'),t('Rakit kembali','Reassemble')],
+    [t('Rangkaian','Circuit'),t('Rakit sirkuit.','Build a circuit.'),t('Tulis kode.','Write code.'),t('Unggah kode langsung ke perangkat fisik atau simulasikan rangkaian.','Upload code directly to your device or simulate your circuit.'),t('Nyalakan LED','Turn LED on'),t('Matikan LED','Turn LED off')],
+    ['Greenhouse',t('Bangun sistem.','Build a system.'),t('Wujudkan otomasi.','Automate it.'),t('Pantau suhu, atur kipas, dan jalankan penyiraman otomatis di rumah kaca virtual.','Monitor temperature, control the fan and automate watering in a virtual greenhouse.'),t('Mulai penyiraman','Start watering'),t('Matikan penyiraman','Stop watering')]
+  ];
+  const item=items[tab];
+  const Action=[Layers,Power,Droplets][tab];
+  const toggle=()=>setActive(v=>!v);
+  useEffect(()=>{
+    let mounted=true;
+    setState('loading');
+    void import('./LandingModels').then(({mountLanding})=>{
+      if(!mounted||!host.current)return;
+      scene.current=mountLanding(host.current,tab,accent,toggle,()=>{if(mounted)setState('simple')});
+      setState('ready');
+    }).catch(()=>{if(mounted)setState('simple')});
+    return ()=>{mounted=false;scene.current?.dispose();scene.current=null};
+  },[tab,accent]);
+  useEffect(()=>{scene.current?.setActive(active)},[active,state]);
   return (
-    <main className="rl-login">
-      <div className="rl-login__layout">
-        <header className="rl-login__brand">
-          <RoboLabMark badge theme="light" className="rl-login__mark" />
-          <strong>RoboLab <span>Studio</span></strong>
-        </header>
-        <section className="rl-login__demo" aria-label="Coba LED pada papan ESP32">
-          <div className="rl-login__tableau">
-          <div className="rl-login__mascot" aria-hidden="true">
-            <img src={mascot} alt="" fetchPriority="high" />
-            <RoboLabMark theme="light" className="rl-login__crest" />
+    <main className="rl-front" data-theme={dark?'dark':'light'} data-tab={tab} lang={en?'en':'id'} dir="ltr"
+      style={{'--brand':accent} as React.CSSProperties}>
+      <header>
+        <div className="rl-word"><RoboLabMark badge theme={dark?'dark':'light'} className="rl-mark"/>RoboLab Studio</div>
+        <button className="rl-mode" aria-label={t('Ganti tema','Toggle theme')} aria-pressed={dark}
+          onClick={()=>{setDark(!dark);localStorage.setItem('robolab_theme_mode',dark?'light':'dark')}}>
+          {dark?<Moon/>:<Sun/>}
+        </button>
+        <div className="rl-lang">{['ID','EN'].map((label,i)=>
+          <button key={label} aria-pressed={en===!!i} onClick={()=>{setEn(!!i);localStorage.setItem('robolab_language',label.toLowerCase())}}>{label}</button>
+        )}</div>
+      </header>
+      <section className="rl-copy" aria-labelledby="rl-title">
+        <div className="rl-overline">Robotics &amp; IoT Development Platform</div>
+        <div className="rl-message" aria-live="polite">
+          <div key={tab} className="rl-reveal">
+            <h1 id="rl-title">{item[1]}<span>{item[2]}</span></h1>
+            <p>{item[3]}</p>
           </div>
-          <div className="rl-login__stage" role="img" aria-label={`Robot melambaikan tangan sambil memegang breadboard berisi ESP32, tombol, dan LED. LED ${lit ? 'menyala' : 'padam'}.`}>
-            {!ready && <img src={`${import.meta.env.BASE_URL}login/robot-${lit ? 'on' : 'off'}.webp`} alt="" />}
-            <div className="rl-login__scene" ref={host} />
-          </div>
-
-            <img className="rl-login__fingers" src={mascot} alt="" />
-            <div className="rl-login__monitor">
-              <div className="rl-login__modes" role="group" aria-label="Tampilan meja praktik">
-                {(['Blok', 'Kode', 'Simulasi'] as const).map(mode =>
-                  <button key={mode} aria-pressed={view === mode} onClick={() => setView(mode)}>{mode}</button>)}
-              </div>
-              <div className="rl-login__readout" aria-live="polite">
-                {view === 'Blok' && <img src={lit ? highBlock : lowBlock} alt={`digitalWrite pin 23 ke ${lit ? 'HIGH' : 'LOW'}`} />}
-                {view === 'Kode' && <code>digitalWrite(23, {lit ? 'HIGH' : 'LOW'});</code>}
-                {view === 'Simulasi' && <span>GPIO 23 · LED {lit ? 'menyala' : 'padam'}</span>}
-              </div>
-            </div>
-          <button className="rl-login__power" type="button" aria-label="Daya LED" aria-pressed={lit}
-            onClick={toggleLed}><Power size={17} />{lit ? 'Matikan LED' : 'Coba nyalakan'}</button>
-          </div>
-        </section>
-        <section className="rl-login__card" aria-labelledby="rl-login-title">
-          <h1 id="rl-login-title">Selamat datang!</h1>
-          <p>Susun blok, lihat kode, coba rangkaian.</p>
-          <button id="btn-google-signin" className="rl-login__signin" type="button"
-            disabled={loading} aria-busy={!!loading} onClick={() => void onSignIn()}>
-            {loading ? <LoaderCircle className="rl-login__spinner" size={22} /> : <GoogleIcon size={22} />}
-            {loading ? 'Menghubungkan ke Google…' : 'Masuk dengan Google'}
-          </button>
-          {error && <p className="rl-login__error" role="alert">{error}</p>}
-        </section>
-      </div>
+        </div>
+        <button id="btn-google-signin" className="rl-google" disabled={loading} aria-busy={!!loading} onClick={()=>void onSignIn()}>
+          <span>{loading?<LoaderCircle className="rl-busy"/>:<GoogleIcon/>}</span>
+          {loading?t('Menghubungkan…','Connecting…'):t('Masuk dengan Google','Sign in with Google')}<ArrowRight/>
+        </button>
+        {error&&<div className="rl-alert" role="alert">{error}</div>}
+      </section>
+      <section className="rl-object" aria-label={item[0]}>
+        <div className="rl-ground"/>
+        <div ref={host} key={tab} className="rl-model rl-reveal" title={t('Seret untuk memutar','Drag to rotate')}/>
+        {state!=='ready'&&<svg viewBox="0 0 400 240" className="rl-static" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="6" strokeLinejoin="round">
+          {tab===1?<g><rect x="30" y="54" width="220" height="137" rx="12"/><rect x="65" y="105" width="135" height="38" rx="5"/>
+          <path d="M48 76H230 M48 168H230" strokeDasharray="9 5"/><path d="M168 76V25H310V125M202 76V43H338V125"/>
+          <path d="M298 158V124a26 26 0 0 1 52 0V158Z" fill={active?'#ff5348':'none'}/><path d="M310 159V200M338 159V200"/></g>
+          :tab===0?<g><rect x="95" y={active?15:62} width="210" height="103" rx="28"/><circle cx="155" cy={active?65:112} r="21"/><circle cx="245" cy={active?65:112} r="21"/>
+          <path d="M70 181H330M130 205H270"/><rect x="42" y="122" width="43" height="85" rx="12"/><rect x="315" y="122" width="43" height="85" rx="12"/></g>
+          :<g><path d="M58 215V90L200 19L342 90V215ZM58 90H342M90 180H310M115 180q-45 -38 0 -19q44 -28 0 19M200 180q-45 -38 0 -19q44 -28 0 19M285 180q-45 -38 0 -19q44 -28 0 19"/>
+          {active&&<path d="M115 95V143M200 95V143M285 95V143" strokeDasharray="6 7"/>}</g>}
+        </svg>}
+        <div className="rl-actions">
+          {state==='ready'&&<button aria-label={t('Putar kiri','Rotate left')} onClick={()=>scene.current?.rotate(-1)}><ChevronLeft/></button>}
+          <button aria-pressed={active} onClick={toggle}><Action/>{item[active?5:4]}</button>
+          {state==='ready'&&<button aria-label={t('Putar kanan','Rotate right')} onClick={()=>scene.current?.rotate(1)}><ChevronRight/></button>}
+        </div>
+      </section>
+      <footer>
+        <nav aria-label={t('Pratinjau simulator','Simulator preview')}>{[Bot,CircuitBoard,House].map((Icon,i)=>
+          <button key={i} aria-pressed={tab===i} onClick={()=>{if(tab!==i){setState('loading');setActive(i!==0);setTab(i)}}}><Icon/>{items[i][0]}</button>
+        )}</nav>
+        <span>0{tab+1} <b>/ 03</b></span>
+      </footer>
     </main>
   );
 }
