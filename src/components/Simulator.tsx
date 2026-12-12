@@ -2557,7 +2557,11 @@ export const Simulator: React.FC<SimulatorProps> = ({
         {labOpen && <span>{board} · {isRunning?'Berjalan':'Siap'}</span>}
       </div>
       {labOpen ? <React.Suspense fallback={<span>Memuat lab 3D…</span>}>
-        <Lab3D contacts={boardContacts.map(b=>b.id)} connect={wireLab} openCircuit={()=>setLabOpen(false)}
+        <Lab3D running={isRunning} power={boardContacts.filter(b=>powerPins.includes(b.id)).map(b=>b.id)}
+          ground={boardContacts.filter(b=>gndPins.includes(b.id)).map(b=>b.id)}
+          signals={boardContacts.filter(b=>checkLedPinMatch(b)).map(b=>b.id)}
+          high={boardContacts.filter(b=>isRunning&&checkLedPinMatch(b)&&getPinBrightness(b)>=.5).map(b=>b.id)}
+          contacts={boardContacts.map(b=>b.id)} connect={wireLab} openCircuit={()=>setLabOpen(false)}
           catalog={Object.fromEntries(wokwiParts.map(tag=>[tag,wokwiPartName(tag)]))}
           adjust={(id,value)=>setCatalogInputLevels(old=>({...old,[id]:value}))}
           auto={boardGeometry.asset?undefined:()=>runAutoWire(activeComponents)}
