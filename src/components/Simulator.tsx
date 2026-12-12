@@ -2483,6 +2483,32 @@ export const Simulator: React.FC<SimulatorProps> = ({
     );
   }
 
+  const labTerminals:Record<string,string>={
+    led:'LED_A LED_K',servo:'SERVO_SIG SERVO_VCC SERVO_GND',pot:'POT_SIG POT_VCC POT_GND',
+    button:'BTN_SIG BTN_GND',dht11:'DHT11_DATA DHT11_VCC DHT11_GND',
+    ultrasonic:'SR04_TRIG SR04_ECHO SR04_VCC SR04_GND',motor:'MOTOR_POS MOTOR_NEG',
+    lcd:'LCD_SDA LCD_SCL LCD_VCC LCD_GND',rfid:'RFID_SDA RFID_SCK RFID_MOSI RFID_MISO RFID_RST RFID_GND RFID_3V3'
+  };
+  const boardContacts=pins.filter(pin=>pin.type==='mcu');
+  const labConnections=(id:string)=>{
+    const kind=getBaseComponentType(id);
+    const terminals=isWokwiPart(id)?(wokwiPins[id]||[]).map((pin,i)=>({key:wokwiPartPinId(id,i),name:pin.name})):
+      (labTerminals[kind]||'').split(' ').filter(Boolean).map(t=>({key:getInstancePinId(id,t),name:t.split('_')[1]}));
+    return terminals.map(t=>{
+      const link=wires.find(w=>(w.from===t.key||w.to===t.key)&&boardContacts.some(b=>b.id===(w.from===t.key?w.to:w.from)));
+      const target=link?(link.from===t.key?link.to:link.from):'';
+      const ground=/^(GND|VSS)$/.test(t.name),power=/^(VCC|3V3|5V|VDD|VIN)$/.test(t.name);
+      const bad=target&&(ground?!gndPins.includes(target):power?!powerPins.includes(target)||t.name==='3V3'&&target.startsWith('5V'):false);
+      return {...t,target,bad:!!bad,color:link?.color||(ground?'#475569':power?'#ef4444':'#14b8a6')};
+    });
+  };
+  const wireLab=(terminal:string,target:string,color:string)=>{
+    if(!pins.some(p=>p.type==='component'&&p.id===terminal)||target&&!boardContacts.some(b=>b.id===target))return;
+    setWires(prev=>{
+      const next=prev.filter(w=>!((w.from===terminal||w.to===terminal)&&boardContacts.some(b=>b.id===(w.from===terminal?w.to:w.from))));
+      return target?[...next,{from:target,to:terminal,color,bendPoints:[]}]:next;
+    });
+  };
   const readLed = (id:string) => {
     const pinA = getInstancePinId(id, 'LED_A');
     const pinK = getInstancePinId(id, 'LED_K');
@@ -2531,12 +2557,21 @@ export const Simulator: React.FC<SimulatorProps> = ({
         {labOpen && <span>{board} · {isRunning?'Berjalan':'Siap'}</span>}
       </div>
       {labOpen ? <React.Suspense fallback={<span>Memuat lab 3D…</span>}>
-        <Lab3D key={board} board={board} light={isLight}
+        <Lab3D contacts={boardContacts.map(b=>b.id)} connect={wireLab} openCircuit={()=>setLabOpen(false)}
+          catalog={Object.fromEntries(wokwiParts.map(tag=>[tag,wokwiPartName(tag)]))}
+          adjust={(id,value)=>setCatalogInputLevels(old=>({...old,[id]:value}))}
+          auto={boardGeometry.asset?undefined:()=>runAutoWire(activeComponents)}
+          key={board} board={board} light={isLight}
           asset={boardGeometry.asset || (board==='Arduino Uno'?'./Arduino-Fixed.svg':board==='BBC micro:bit'?'./microbit.svg':isEsp8266?'./nodemcu.png':'./1666364456Esp32_devkitc_v4.svg')}
           add={handleAddComponent} sensors={sensorData} change={onSensorDataChange}
           press={pressLabButton} pot={(id,n)=>{if(id==='pot')setPotValue(n);setExtraPotValues(prev=>({...prev,[id]:n}))}}
-          devices={activeComponents.filter(id=>/^(led|servo|pot|button|dht11|ultrasonic)(_[0-9]+)?$/.test(id)).map(id=>{
+          devices={activeComponents.filter(id=>isWokwiPart(id)||/^(led|servo|pot|button|dht11|ultrasonic|rfid|lcd|motor)(_[0-9]+)?$/.test(id)).map(id=>{
             const k=id.split('_')[0];
+            if(isWokwiPart(id)){
+              const sensor=wokwiInputs[k];
+              return {id,k,input:sensor?.label,value:catalogInputLevels[id]??0,status:sensor?'Input simulator':'Model modul · cek dukungan di Rangkaian'};
+            }
+            if(['lcd','motor','rfid'].includes(k))return {id,k,status:'Lihat respons di Rangkaian'};
             if(k==='led'){
               const {brightness,isWired,targetLed}=readLed(id);
               return {id,k,value:brightness,color:getComponentColor(id,'#ef4444'),status:isWired?targetLed?.id+' · '+Math.round(brightness*100)+'%':'Periksa kabel'};
@@ -2549,8 +2584,9 @@ export const Simulator: React.FC<SimulatorProps> = ({
             const pins=k==='pot'?['POT_SIG']:k==='button'?['BTN_SIG']:k==='dht11'?['DHT11_DATA']:['SR04_TRIG','SR04_ECHO'];
             const status=wired?pins.map(pin=>getConnectedMcuPin(getInstancePinId(id,pin))?.id).join(' / '):'Periksa kabel';
             return {id,k,status,value:k==='pot'?(id==='pot'?potValue:extraPotValues[id]??potValue):Number(id==='button'?buttonPressed:!!pressedButtons[id])};
-          })}/>
-      </React.Suspense> : (
+          }).map(d=>({...d,links:labConnections(d.id)}))}/>
+      </React.Suspense> : null}
+      <div style={labOpen?{position:'absolute',visibility:'hidden',pointerEvents:'none',width:900,height:600,overflow:'hidden',left:-10000}:{display:'contents'}}>
       <div className={`flex-1 min-h-0 w-full flex flex-col ${isExpanded ? 'lg:flex-row' : ''} gap-3 p-2 lg:p-3 overflow-hidden`}>
       {/* ── 1. MAIN HERO CANVAS (SVG 3D) ── */}
       <div className={`simulator-canvas flex-1 min-h-[400px] ${isExpanded ? 'lg:min-h-full order-2 lg:order-1' : 'order-1'} ${isLight ? 'bg-white border-slate-200/90 shadow-sm' : 'bg-[#0b0d14] border-slate-800/80 shadow-inner'} border rounded-xl relative overflow-hidden flex items-center justify-center group transition-colors`}>
@@ -4920,7 +4956,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
       )}
       </div>
 
-      )}
+      </div>
     </div>
   );
 };
