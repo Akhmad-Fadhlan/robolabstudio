@@ -101,7 +101,7 @@ export default function Lab3D(p:Props){
  useEffect(()=>{
   const el=host.current!
   let renderer:T.WebGLRenderer
-  try{renderer=new T.WebGLRenderer({antialias:true})}catch{fail('WebGL tidak tersedia. Gunakan tampilan Rangkaian.');return}
+  try{renderer=new T.WebGLRenderer({antialias:true,alpha:true})}catch{fail('WebGL tidak tersedia. Gunakan tampilan Rangkaian.');return}
   const sc=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.05,150),canvas=renderer.domElement
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));el.append(canvas)
   sc.background=new T.Color(p.light?'#e6eff3':'#101d2d')
@@ -127,7 +127,7 @@ export default function Lab3D(p:Props){
   })
   const studio=new T.Scene(),lens=new T.OrthographicCamera(-1,1,.75,-.75,.01,50)
   studio.add(sun.clone(),new T.HemisphereLight(0xffffff,0xcaddec,2))
-  studio.background=sc.background
+  renderer.setClearColor(0x000000,0)
   const images:Record<string,string>={}
   renderer.setSize(128,96,false)
   for(const k of Object.keys({...structure,...electronics})){
@@ -218,10 +218,47 @@ export default function Lab3D(p:Props){
  <button onClick={()=>sceneRef.current?.reset()}>Reset kamera</button>
  {(tool||moving)?<><b>Klik titik pada grid</b><button onClick={()=>{choose('');move(false)}}>Batal</button></>:<span>Seret kartu ke grid atau klik lalu tempatkan</span>}
  </div>
- {!folded&&<div style={{display:'flex',gap:7,overflowX:'auto',padding:'4px 7px 8px',flexShrink:0}}>
+ <style>{`
+ .rl-builder .rl-shelf{
+  --ink:#19304b;--base:#edf3fb;--shine:#ffffffd9;--shade:#526c962c;
+  --lift:#33496d30;--tint:18%;--ring:#135c84;
+  display:flex;flex-shrink:0;gap:12px;overflow-x:auto;padding:11px 12px 15px;
+  scrollbar-width:thin;scroll-snap-type:x proximity;scroll-padding:12px;
+ }
+ .rl-builder .rl-shelf[data-dark=true]{
+  --ink:#f5f9ff;--base:#24364c;--shine:#ffffff29;--shade:#06172e59;
+  --lift:#0005;--tint:13%;--ring:#a1ebff;
+ }
+ .rl-builder .rl-shelf button.rl-clay{
+  --hue:var(--accent-primary,#35a5ed);
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  flex:0 0 122px;min-height:100px;gap:4px;padding:8px 6px 12px;
+  border:1px solid var(--shine);border-radius:23px;scroll-snap-align:start;
+  background:var(--base)!important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--hue) var(--tint),var(--base)),var(--base))!important;
+  color:var(--ink)!important;font-size:12px;font-weight:700;line-height:1.2;
+  touch-action:pan-x;cursor:grab;transition:transform .16s ease,box-shadow .16s ease;
+  box-shadow:0 6px 10px -3px var(--lift),inset 3px 4px 6px var(--shine),inset -4px -6px 9px var(--shade);
+ }
+ .rl-shelf button.rl-clay:nth-child(4n+2){--hue:#aa8df4}
+ .rl-shelf button.rl-clay:nth-child(4n+3){--hue:#30c6a4}
+ .rl-shelf button.rl-clay:nth-child(4n+4){--hue:#ffac5e}
+ .rl-builder .rl-clay img{width:100%;height:60px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 5px 3px #12254438)}
+ .rl-builder .rl-clay .rl-name{color:var(--ink)!important;overflow-wrap:anywhere}
+ .rl-builder .rl-clay:before{content:"";position:absolute;left:11px;top:12px;width:8px;height:12px;
+ background:radial-gradient(circle,currentColor 1px,transparent 1.4px) 0 0/4px 4px;opacity:.52}
+ .rl-builder .rl-clay[aria-pressed=true]{outline:2px solid var(--ring);outline-offset:1px}
+ .rl-builder .rl-clay[aria-pressed=true]:after{content:"✓";position:absolute;right:7px;top:7px;display:grid;place-items:center;
+ width:18px;height:18px;border-radius:50%;color:var(--base);background:var(--ring)}
+ .rl-builder .rl-clay:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+ @media(hover:hover){.rl-builder .rl-clay:hover{transform:translateY(-3px)}}
+ .rl-builder .rl-shelf .rl-clay:active{cursor:grabbing;transform:scale(.97);box-shadow:inset 3px 5px 9px var(--shade),inset -2px -3px 5px var(--shine)}
+ @media(prefers-reduced-motion:reduce){.rl-builder .rl-shelf button.rl-clay{transition:none;transform:none}}
+ `}</style>
+ {!folded&&<div className="rl-shelf" data-dark={!p.light} role="group" aria-label="Katalog objek 3D">
  {cards.length===0&&<small>Semua komponen rangkaian sudah terpasang. Tambah melalui Elektronik.</small>}
  {cards.map(({id,k})=><button type="button" key={id} aria-pressed={tool===id}
-  style={{flex:'0 0 104px',fontSize:11,fontWeight:600,touchAction:'pan-x',cursor:'grab',outline:tool===id?'2px solid #14b8a6':'none'}}
+  className="rl-clay"
   onPointerDown={e=>{
    if(!e.isPrimary||e.button!==0)return
    e.currentTarget.setPointerCapture(e.pointerId)
@@ -244,8 +281,8 @@ export default function Lab3D(p:Props){
   }}
   onLostPointerCapture={e=>{if(drag.current?.pointer===e.pointerId){drag.current=undefined;preview.current()}}}
   onClick={e=>{if(e.detail===0){choose(id);move(false)}}}>
-  <img draggable={false} src={k==='board'?p.asset:pictures[k]} alt="" style={{width:'100%',height:54,objectFit:'contain',pointerEvents:'none',borderRadius:5}}/>
-  {label({id,k})}
+  <img draggable={false} src={k==='board'?p.asset:pictures[k]} alt=""/>
+  <span className="rl-name">{label({id,k})}</span>
  </button>)}
  </div>}
  {error||<div ref={host} style={{flex:1,minHeight:150,overflow:'hidden',cursor:tool||moving?'crosshair':'grab'}}/>}
