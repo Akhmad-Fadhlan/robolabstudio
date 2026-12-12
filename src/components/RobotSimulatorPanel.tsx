@@ -29,6 +29,7 @@ import {
   type MotorPresetId,
   MOTOR_PRESETS,
   getBoardPinOptions,
+  normalizeSensorPattern,
   getSensorPresetOptions,
   computeAutoPidProfiles,
 } from '../types/robotSimulator';
@@ -61,7 +62,7 @@ interface RobotSimulatorPanelProps {
   expandedStep: number | null;
   setExpandedStep: React.Dispatch<React.SetStateAction<number | null>>;
   newStepIndex: number | undefined;
-  addStep: () => void;
+  addStep: (preset?: Partial<Omit<RobotPlanStep, 'type' | 'blockId' | 'index'>>) => void;
   editStep: (position: number, patch: Partial<Omit<RobotPlanStep, 'type' | 'blockId'>>) => void;
   changeStop: (position: number, stage: '' | 'ACTION' | 'SPEED_A') => void;
   replacePlanItems: (items: RobotPlan['items']) => void;
@@ -103,11 +104,11 @@ interface RobotSimulatorPanelProps {
 }
 
 const ACTION_TEXT: Record<RobotPlanStep['action'], string> = {
-  MAJU: 'Follow Straight',
-  MUNDUR: 'Reverse',
-  LEFT: 'Turn Left',
-  RIGHT: 'Turn Right',
-  PAUSE: 'Hold / Pause',
+  MAJU: 'Maju',
+  MUNDUR: 'Mundur',
+  LEFT: 'Putar kiri',
+  RIGHT: 'Putar kanan',
+  PAUSE: 'Jeda',
 };
 
 export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
@@ -163,6 +164,8 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
   setAutoFinish,
   onStartDrawTrack,
 }) => {
+  const dragged = React.useRef<{plan: number; from: number} | null>(null);
+  const [advanced, setAdvanced] = React.useState(false);
   const boardPins = getBoardPinOptions(hardwareConfig.mcu);
   const sensorPresets = getSensorPresetOptions(hardwareConfig.sensorCount);
 
@@ -247,8 +250,8 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
         >
           {(
             [
-              { id: 'gui', label: 'GUI', Icon: Monitor },
-              { id: 'plan', label: `Plan (${steps.length})`, Icon: ListOrdered },
+              { id: 'gui', label: 'Panel', Icon: Monitor },
+              { id: 'plan', label: `Rute (${steps.length})`, Icon: ListOrdered },
               { id: 'pid', label: 'PID', Icon: Sliders },
               { id: 'hardware', label: 'Robot', Icon: Cpu },
             ] as const
@@ -261,9 +264,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                 onClick={() => setRightTab(id)}
                 className={`py-1.5 px-1.5 rounded-md text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
                   active
-                    ? isLight
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'bg-slate-800 text-white'
+                    ? 'sim-solid-accent shadow-sm'
                     : isLight
                     ? 'text-slate-600 hover:text-slate-900'
                     : 'text-slate-400 hover:text-slate-200'
@@ -672,13 +673,13 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h4 className="text-xs font-bold">
-                  {currentPlan ? `Langkah Plan ${currentPlan.planId}` : 'Langkah Plan'}
+                  {currentPlan ? `Program ${currentPlan.planId}` : 'Rute'}
                 </h4>
-                <p className="text-[11px] opacity-65">Klik langkah untuk edit sensor, PWM, rem, &amp; PID.</p>
+                <p className="text-[11px] opacity-65">Pilih langkah untuk mengatur gerakan.</p>
               </div>
               <button
                 type="button"
-                onClick={addStep}
+                onClick={() => addStep()}
                 disabled={!currentPlan || isRunning || newStepIndex === undefined}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sim-600 sim-solid-accent hover:bg-sim-500 text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-45 shrink-0"
               >
@@ -687,6 +688,29 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
               </button>
             </div>
 
+            <div className="flex gap-1 p-1 rounded-xl border border-current/10 mb-2">
+              {['Ringkas', 'Lanjutan'].map((label, i) => (
+                <button type="button" key={label} aria-pressed={advanced === !!i}
+                  className={`flex-1 text-xs py-1.5 rounded-lg font-semibold ${advanced === !!i ? 'sim-solid-accent' : 'hover:bg-slate-500/10'}`}
+                  onClick={() => setAdvanced(!!i)}>{label}</button>
+              ))}
+            </div>
+            {!advanced && currentPlan && (
+              <fieldset disabled={isRunning || !plans.length || newStepIndex === undefined} className="grid grid-cols-2 gap-1.5">
+                <legend className="mb-1.5 text-[11px] font-semibold">Tambah langkah cepat</legend>
+                {(['left','right','follow','pause'] as const).map((kind,i) => (
+                  <button key={kind} type="button" className="rounded-lg border border-slate-500/25 py-2 px-1 text-[11px] font-medium hover:bg-slate-500/10 disabled:opacity-40"
+                    onClick={() => {
+                      if (kind === 'pause') return addStep({action:'PAUSE',speedL:0,speedR:0});
+                      if (kind === 'follow') return addStep({action:'PAUSE',triggerValue:0,pidId:2,speedA:150,timerValue:1000});
+                      addStep({triggerMode:'SENSOR',sensorPattern:sensorPresets.find(p => p.category === kind)?.pattern ?? (kind === 'left' ? '0' + 'x'.repeat(hardwareConfig.sensorCount-1) : 'x'.repeat(hardwareConfig.sensorCount-1) + '0'),
+                        action:kind === 'left' ? 'LEFT' : 'RIGHT',triggerValue:180,speedL:150,speedR:150,pidId:2,speedA:120,timerValue:100});
+                    }}>
+                    {['Sensor kiri → putar kiri','Sensor kanan → putar kanan','Ikuti garis 1 detik','Jeda 500 ms'][i]}
+                  </button>
+                ))}
+              </fieldset>
+            )}
             {currentPlan?.items.length ? (
               <ol className="space-y-1.5">
                 {currentPlan.items.map((item, position) => {
@@ -696,20 +720,42 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                         key={position}
                         className="py-1.5 px-2.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-500 font-semibold text-[11px]"
                       >
-                        Stop Disini · {item.stage}
+                        Berhenti di sini · {item.stage}
                       </li>
                     ) : null;
                   }
                   const active = isRunning && execStatus.stepIndex === item.index;
                   const nextItem = currentPlan.items[position + 1];
                   const isOpen = expandedStep === position;
+                  const mask = normalizeSensorPattern(item.sensorPattern, hardwareConfig.sensorCount);
+                  const selected = [...mask].flatMap((bit, i) => bit === '0' ? [i] : []);
+                  const target = sensorPresets.find(p => p.pattern === mask)?.label ?? 'S' + selected.join(', S');
+                  const duration = item.triggerUnit === 'ms' ? 'ms' : item.triggerUnit === 'enc_l' ? 'pulsa kiri' : 'pulsa kanan';
+                  const reorder = (direction: -1 | 0 | 1) => {
+                    const items = [...currentPlan.items];
+                    const size = nextItem?.type === 'stop_here' ? 2 : 1;
+                    let dest = position;
+                    if (direction === 0) {
+                      if (newStepIndex === undefined) return;
+                      dest += size;
+                      items.splice(dest, 0, { ...item, blockId: crypto.randomUUID(), index: newStepIndex });
+                    } else {
+                      const group = items.splice(position, size);
+                      if (direction < 0) dest -= items[position - 1]?.type === 'stop_here' ? 2 : 1;
+                      else dest += items[position + 1]?.type === 'stop_here' ? 2 : 1;
+                      if (dest < 0 || dest > items.length) return;
+                      items.splice(dest, 0, ...group);
+                    }
+                    replacePlanItems(items);
+                    setExpandedStep(dest);
+                  };
                   const numericFields = [
                     ['index', 'Langkah', 0, 99],
                     ['triggerValue', 'Durasi', 0, 20000],
                     ['speedL', 'PWM Kiri', -255, 255],
                     ['speedR', 'PWM Kanan', -255, 255],
                     ['brake', 'Rem (ms)', 0, 1000],
-                    ['speedA', 'PWM jelajah', -255, 255],
+                    ['speedA', 'PWM garis (±255)', -255, 255],
                     ['timerValue', 'Durasi jelajah', 0, 10000],
                   ] as const;
                   const unitOptions = [
@@ -743,8 +789,8 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                       [
                         ...(sensorPresets.some((p) => p.pattern === item.sensorPattern)
                           ? []
-                          : [[item.sensorPattern, item.sensorPattern]]),
-                        ...sensorPresets.map((p) => [p.pattern, `${p.label} (${p.pattern})`]),
+                          : [[item.sensorPattern, 'Pilihan sendiri']]),
+                        ...sensorPresets.map((p) => [p.pattern, p.label]),
                       ],
                     ],
                     [
@@ -780,6 +826,20 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                   return (
                     <li
                       key={item.blockId ?? position}
+                      onDragOver={e => { if (dragged.current && !isRunning) e.preventDefault(); }}
+                      onDrop={e => {
+                        const origin = dragged.current;
+                        dragged.current = null;
+                        if (!origin || origin.plan !== currentPlan.planId || isRunning || position === origin.from) return;
+                        e.preventDefault();
+                        const items = [...currentPlan.items];
+                        const size = items[origin.from+1]?.type === 'stop_here' ? 2 : 1;
+                        const group = items.splice(origin.from,size);
+                        const to = origin.from < position ? position - size + (nextItem?.type === 'stop_here' ? 2 : 1) : position;
+                        items.splice(to,0,...group);
+                        replacePlanItems(items);
+                        setExpandedStep(to);
+                      }}
                       className={`rounded-xl border transition overflow-hidden ${
                         active
                           ? 'border-sim-500 bg-sim-500/10'
@@ -790,6 +850,14 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                     >
                       <button
                         type="button"
+                        draggable={!isRunning && !!plans.length}
+                        title="Klik untuk mengedit atau seret untuk memindahkan langkah"
+                        onDragStart={e => {
+                          dragged.current = {plan: currentPlan.planId, from: position};
+                          e.dataTransfer.setData('text/plain', String(item.index));
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragEnd={() => { dragged.current = null; }}
                         onClick={() => setExpandedStep((v) => (v === position ? null : position))}
                         className="w-full px-2.5 py-2 flex items-center justify-between gap-2 text-left text-xs cursor-pointer"
                       >
@@ -798,13 +866,17 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                             <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-slate-500/15">
                               #{item.index}
                             </span>
-                            <span className="font-semibold truncate">{item.action}</span>
+                            <span className="font-semibold truncate">{item.triggerValue === 0 && item.timerValue > 0 ? 'Ikuti garis' : ACTION_TEXT[item.action] + ' · ' + item.triggerValue + ' ' + duration}</span>
                             {nextItem?.type === 'stop_here' && (
                               <span className="text-[10px] font-bold text-rose-500">STOP</span>
                             )}
                           </div>
-                          <div className="text-[10px] font-mono opacity-65 mt-0.5 truncate">
-                            {item.triggerMode === 'SENSOR' ? item.sensorPattern : 'Langsung'} · PWM {item.speedL}/{item.speedR}
+                          <div className="text-[11px] leading-relaxed opacity-85 mt-1 break-words">
+                            {item.triggerMode === 'SENSOR' && selected.length
+                              ? (item.speedA > 0 ? 'Ikuti garis sampai ' : 'Tunggu ') + target
+                              : 'Mulai langsung'}
+                            {item.timerValue > 0 && ' · Ikuti garis ' + item.timerValue + ' ' + (item.timerUnit === 'ms' ? 'ms' : 'pulsa')}
+                            {item.brake > 0 && ' · Rem ' + item.brake + ' ms'}
                           </div>
                         </div>
                         {isOpen ? (
@@ -821,7 +893,44 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                             isLight ? 'border-slate-100' : 'border-slate-800'
                           }`}
                         >
-                          {choices.map(([field, label, options]) => (
+                          <div className="col-span-2 flex gap-1">
+                            {(['Naik', 'Salin', 'Turun'] as const).map((label, i) => (
+                              <button key={label} type="button" className="flex-1 rounded-lg border border-slate-500/30 py-1.5 hover:bg-slate-500/10 disabled:opacity-40"
+                                disabled={i === 0 ? position === 0 : i === 1 ? newStepIndex === undefined : !currentPlan.items.slice(position + 1).some(x => x.type === 'step')}
+                                onClick={() => reorder(i === 0 ? -1 : i === 1 ? 0 : 1)}>{label}</button>
+                            ))}
+                          </div>
+                          {item.triggerMode === 'SENSOR' && (
+                            <div className="col-span-2 rounded-xl p-2 bg-slate-500/10 space-y-2">
+                              <div className="flex justify-between font-semibold"><span>Sensor kiri → kanan</span><span>{selected.length} dipilih</span></div>
+                              <div className="grid gap-1" style={{gridTemplateColumns: 'repeat(' + Math.min(8, mask.length) + ', minmax(0,1fr))'}}>
+                                {[...mask].map((bit, i) => (
+                                  <button type="button" key={i} aria-label={'Sensor ' + i} aria-pressed={bit === '0'}
+                                    className={`h-8 rounded-lg font-semibold tabular-nums border border-slate-500/30 ${bit === '0' ? 'sim-solid-accent' : 'hover:bg-slate-500/15'}`}
+                                    onClick={() => editStep(position, {sensorPattern: mask.slice(0,i) + (bit === '0' ? 'x' : '0') + mask.slice(i+1)})}>
+                                    {i}
+                                  </button>
+                                ))}
+                              </div>
+                              <p>{!selected.length ? 'Tanpa sensor, aksi langsung dimulai.' :
+                                item.logicOp === 'OR' ? 'Cukup satu sensor terpilih membaca garis.' :
+                                item.logicOp === 'XOR' ? 'Jumlah sensor terpilih yang membaca garis harus ganjil.' : 'Semua sensor terpilih harus membaca garis.'}</p>
+                            </div>
+                          )}
+                          {!advanced && item.action !== 'PAUSE' && (
+                            <label className="col-span-2">Kecepatan motor · {Math.round(Math.max(Math.abs(item.speedL), Math.abs(item.speedR)) * 100 / 255)}%
+                              <input className="w-full block my-1" style={{accentColor:'var(--accent-primary)'}} type="range" min="0" max="100"
+                                value={Math.round(Math.max(Math.abs(item.speedL), Math.abs(item.speedR)) * 100 / 255)}
+                                onChange={e => {
+                                  const pwm = Math.round(e.target.valueAsNumber * 255 / 100);
+                                  const peak = Math.max(Math.abs(item.speedL), Math.abs(item.speedR));
+                                  const scale = (v: number) => peak ? Math.round(v * pwm / peak) : pwm;
+                                  editStep(position, {speedL: scale(item.speedL), speedR: scale(item.speedR)});
+                                }} />
+                            </label>
+                          )}
+                          {choices.filter(([key]) => (item.triggerMode === 'SENSOR' || !['sensorPattern','logicOp'].includes(key)) &&
+                            (advanced || key !== 'pidId')).map(([field, label, options]) => (
                             <label key={field} className="space-y-0.5">
                               <span className="text-[10px] opacity-65 block">{label}</span>
                               <select
@@ -841,7 +950,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
                               </select>
                             </label>
                           ))}
-                          {numericFields.map(([field, label, min, max]) => (
+                          {numericFields.filter(([key]) => advanced || !['speedL','speedR','index','brake'].includes(key)).map(([field, label, min, max]) => (
                             <label key={field} className="space-y-0.5">
                               <span className="text-[10px] opacity-65 block">{label}</span>
                               <input
@@ -904,7 +1013,7 @@ export const RobotSimulatorPanel: React.FC<RobotSimulatorPanelProps> = ({
               </ol>
             ) : (
               <p className="text-xs opacity-65 py-4 text-center">
-                Belum ada langkah pada Plan ini. Klik Tambah untuk mulai menyusun.
+                Belum ada langkah pada program ini. Klik Tambah untuk mulai menyusun.
               </p>
             )}
           </div>
