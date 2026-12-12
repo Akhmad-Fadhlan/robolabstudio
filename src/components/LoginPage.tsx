@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bot, CircuitBoard, House, Moon, Sun, LoaderCircle, ChevronLeft, ChevronRight, Droplets, Layers, Power } from 'lucide-react';
 import { RoboLabMark } from './icons/RoboLabLogo';
 import './LoginPage.css';
+import './LandingPoster.css';
 
 interface LoginPageProps {
   onSignIn: () => Promise<void>;
@@ -97,18 +98,18 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
       <section className="rl-object" aria-label={item[0]}>
         <div className="rl-ground"/>
         <div ref={host} key={tab} className="rl-model rl-reveal" title={t('Seret untuk memutar','Drag to rotate')}/>
-        {state!=='ready'&&<svg viewBox="0 0 400 240" className="rl-static" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="6" strokeLinejoin="round">
-          {tab===1?<g><rect x="30" y="54" width="220" height="137" rx="12"/><rect x="65" y="105" width="135" height="38" rx="5"/>
-          <path d="M48 76H230 M48 168H230" strokeDasharray="9 5"/><path d="M168 76V25H310V125M202 76V43H338V125"/>
-          <path d="M298 158V124a26 26 0 0 1 52 0V158Z" fill={active?'#ff5348':'none'}/><path d="M310 159V200M338 159V200"/></g>
-          :tab===0?<g><rect x="95" y={active?15:62} width="210" height="103" rx="28"/><circle cx="155" cy={active?65:112} r="21"/><circle cx="245" cy={active?65:112} r="21"/>
-          <path d="M70 181H330M130 205H270"/><rect x="42" y="122" width="43" height="85" rx="12"/><rect x="315" y="122" width="43" height="85" rx="12"/></g>
-          :<g><path d="M58 215V90L200 19L342 90V215ZM58 90H342M90 180H310M115 180q-45 -38 0 -19q44 -28 0 19M200 180q-45 -38 0 -19q44 -28 0 19M285 180q-45 -38 0 -19q44 -28 0 19"/>
-          {active&&<path d="M115 95V143M200 95V143M285 95V143" strokeDasharray="6 7"/>}</g>}
-        </svg>}
+        {state!=='ready'&&<div className="rl-poster rl-reveal" aria-hidden="true">
+          <div className="rl-photo" data-on={active} style={{backgroundPosition: (tab*50)+'% center'}}>
+            {tab===0&&active&&<>
+              <span style={{top:'16%',left:'9%'}}>{t('Kontroler','Controller')}</span>
+              <span style={{top:'48%',left:'4%'}}>{t('Sensor jarak','Distance sensor')}</span>
+              <span style={{top:'87%',left:'19%'}}>{t('Sensor garis','Line sensors')}</span>
+            </>}
+          </div>
+        </div>}
         <div className="rl-actions">
           {state==='ready'&&<button aria-label={t('Putar kiri','Rotate left')} onClick={()=>scene.current?.rotate(-1)}><ChevronLeft/></button>}
-          <button aria-pressed={active} onClick={toggle}><Action/>{item[active?5:4]}</button>
+          <button aria-pressed={active} onClick={toggle}><Action/>{tab===0&&state!=='ready' ? active?t('Tutup label','Hide labels'):t('Lihat komponen','Show parts') : item[active?5:4]}</button>
           {state==='ready'&&<button aria-label={t('Putar kanan','Rotate right')} onClick={()=>scene.current?.rotate(1)}><ChevronRight/></button>}
         </div>
       </section>
