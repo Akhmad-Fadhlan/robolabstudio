@@ -260,10 +260,15 @@ if (
   } catch (_) {}
 }
 
+import {lazy,Suspense} from 'react'
+const Film=lazy(()=>import('./components/GreenhouseFilm'))
+function GreenhouseFilm(){return <Suspense fallback={<div>RoboLab Studio · Greenhouse</div>}><Film/></Suspense>}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthGuard />
+    {new URLSearchParams(location.search).get('film')==='greenhouse' ? <GreenhouseFilm/> : <AuthGuard />}
   </StrictMode>,
 )
+
 
 
