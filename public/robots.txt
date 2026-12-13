@@ -6,3 +6,5 @@ Disallow: /
 
 User-agent: *
 Disallow:
+
+Sitemap: https://robolabstudios.vercel.app/sitemap.xml
