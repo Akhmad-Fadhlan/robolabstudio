@@ -105,7 +105,7 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
     <main className="rl-front" data-theme={dark?'dark':'light'} data-tab={tab} lang={en?'en':'id'} dir="ltr"
       style={{'--brand':accent} as React.CSSProperties}>
       <header>
-        <a className="rl-word" href="./panduan.html" aria-label={t('Panduan RoboLab Studio','RoboLab Studio guide')} title={t('Buka panduan','Open guide')} style={{color:'inherit',textDecoration:'none'}}><RoboLabMark badge theme={dark?'dark':'light'} className="rl-mark"/>RoboLab Studio<sup style={{fontSize:'.52em',color:'var(--pop)'}}>↗</sup></a>
+        <div className="rl-word"><RoboLabMark badge theme={dark?'dark':'light'} className="rl-mark"/>RoboLab Studio</div>
         <button className="rl-mode" aria-label={t('Ganti tema','Toggle theme')} aria-pressed={dark}
           onClick={()=>{setDark(!dark);localStorage.setItem('robolab_theme_mode',dark?'light':'dark')}}>
           {dark?<Moon/>:<Sun/>}
