@@ -23,6 +23,7 @@
     {
       "source": "/api/(.*)",
       "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex" },
         { "key": "Access-Control-Allow-Origin", "value": "*" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, POST, OPTIONS" },
         { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization" }
@@ -38,6 +39,6 @@
   ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
-    { "source": "/((?!api/|downloads/|robots\\.txt$).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|downloads/|robots\\.txt$|sitemap\\.xml$|panduan\\.html$).*)", "destination": "/index.html" }
   ]
 }
