@@ -105,7 +105,7 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
     <main className="rl-front" data-theme={dark?'dark':'light'} data-tab={tab} lang={en?'en':'id'} dir="ltr"
       style={{'--brand':accent} as React.CSSProperties}>
       <header>
-        <div className="rl-word"><RoboLabMark badge theme={dark?'dark':'light'} className="rl-mark"/>RoboLab Studio</div>
+        <a className="rl-word" href="./panduan.html" aria-label={t('Panduan RoboLab Studio','RoboLab Studio guide')} title={t('Buka panduan','Open guide')} style={{color:'inherit',textDecoration:'none'}}><RoboLabMark badge theme={dark?'dark':'light'} className="rl-mark"/>RoboLab Studio<sup style={{fontSize:'.52em',color:'var(--pop)'}}>↗</sup></a>
         <button className="rl-mode" aria-label={t('Ganti tema','Toggle theme')} aria-pressed={dark}
           onClick={()=>{setDark(!dark);localStorage.setItem('robolab_theme_mode',dark?'light':'dark')}}>
           {dark?<Moon/>:<Sun/>}
@@ -115,7 +115,7 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
         )}</div>
       </header>
       <section className="rl-copy" aria-labelledby="rl-title">
-        <div className="rl-overline"><a href="./panduan.html" style={{color:'inherit',textDecoration:'none'}}>{t('Panduan Robotika & IoT','Robotics & IoT Guide')} ↗</a></div>
+        <div className="rl-overline">Robotics &amp; IoT Development Platform</div>
         <div className="rl-message" aria-live="polite">
           <div key={tab} className="rl-reveal">
             <h1 id="rl-title">{item[1]}<span>{item[2]}</span></h1>
