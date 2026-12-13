@@ -115,7 +115,7 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
         )}</div>
       </header>
       <section className="rl-copy" aria-labelledby="rl-title">
-        <div className="rl-overline">Robotics &amp; IoT Development Platform</div>
+        <div className="rl-overline"><a href="./panduan.html" style={{color:'inherit',textDecoration:'none'}}>{t('Panduan Robotika & IoT','Robotics & IoT Guide')} ↗</a></div>
         <div className="rl-message" aria-live="polite">
           <div key={tab} className="rl-reveal">
             <h1 id="rl-title">{item[1]}<span>{item[2]}</span></h1>
