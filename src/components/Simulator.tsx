@@ -198,6 +198,7 @@ interface SimulatorProps {
   themeMode?: 'dark' | 'light';
 
   // 3D Robot Simulator props
+  initialLabOpen?: boolean;
   simulatorMode?: 'robot' | 'circuit';
   onSimulatorModeChange?: (mode: 'robot' | 'circuit') => void;
   robotHardwareConfig?: RobotHardwareConfig;
@@ -360,6 +361,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   wifiPassword = '',
   onWifiPasswordChange,
   themeMode = 'dark',
+  initialLabOpen = false,
   simulatorMode: simulatorModeProp,
   onSimulatorModeChange,
   robotHardwareConfig: robotHwProp,
@@ -374,7 +376,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
 }) => {
   const isLight = themeMode === 'light';
   const [localSimMode, setLocalSimMode] = useState<'robot' | 'circuit'>('circuit');
-  const [labOpen,setLabOpen] = useState(false);
+  const [labOpen,setLabOpen] = useState(initialLabOpen);
   const activeSimMode = simulatorModeProp ?? localSimMode;
   const setSimMode = (m: 'robot' | 'circuit') => {
     if (onSimulatorModeChange) onSimulatorModeChange(m);
