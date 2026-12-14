@@ -1,5 +1,6 @@
 import { MicrobitPxtWorkspace } from './components/MicrobitPxtWorkspace';
 import { uploadPxtHex } from './services/microbitPxtFirmware';
+import HomeWorkspace from './components/HomeWorkspace';
 import HomeRobot from './components/HomeRobot';
 import { RobotPlanTable } from './components/RobotPlanTable';
 import { SimulatorDivider } from './components/layout/SimulatorDivider';
@@ -3500,9 +3501,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     localStorage.setItem('robolab_show_explorer', JSON.stringify(showExplorer));
   }, [showExplorer]);
 
-  const [activeCardIndex, setActiveCardIndex] = useState(0);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('Semua');
+  const [startInLab,setStartInLab] = useState(false);
+  useEffect(() => { if (currentTab !== 'simulator') setStartInLab(false) },[currentTab]);
   const [customLibProjects, setCustomLibProjects] = useState<any[]>([]);
   const allProjectsList = useMemo(() => [...PROJECTS_LIST, ...customLibProjects], [customLibProjects]);
   const [showLoading, setShowLoading] = useState(true);
@@ -4827,17 +4827,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     });
   }, [simulatorActiveComponents]);
 
-  // Auto-play for 3D Carousel dinonaktifkan (perbaikan bug geser saat dipilih)
-  /*
-  useEffect(() => {
-    if (currentTab !== 'home') return;
-    const interval = setInterval(() => {
-      setActiveCardIndex((prev) => (prev + 1) % allProjectsList.length);
-    }, 3800);
-    return () => clearInterval(interval);
-  }, [currentTab]);
-  */
-
   // Loading Screen Timer
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -5817,13 +5806,11 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   
   // Responsive screen checker across Mobile, Tablet, 13"/14" Laptop, and Desktop
   const [windowWidth, setWindowWidth] = useState(() => typeof window !== 'undefined' ? window.innerWidth : 1200);
-  const [windowHeight, setWindowHeight] = useState(() => typeof window !== 'undefined' ? window.innerHeight : 800);
   const [mobileProjectFiles, setMobileProjectFiles] = useState(false);
 
   useEffect(() => {
     const handleResize = () => {
       setWindowWidth(window.innerWidth);
-      setWindowHeight(window.innerHeight);
     };
     window.addEventListener('resize', handleResize);
     handleResize();
@@ -5831,8 +5818,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   }, []);
 
   const isMobile = windowWidth <= 640;
-  const isTablet = windowWidth > 640 && windowWidth <= 1024;
-  const isCompactLaptop = (windowWidth > 1024 && windowWidth <= 1440) || (windowWidth > 1024 && windowHeight <= 820);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -10098,503 +10083,19 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         <div className="flex-1 flex min-w-0 relative gap-3 bg-transparent">
           
           {currentTab === 'home' && (
-            <div className={`absolute inset-0 flex flex-col justify-between overflow-x-hidden overflow-y-auto home-carousel-bg ${themeMode === 'light' ? 'text-slate-800' : 'text-slate-100'}`}>
-              {/* Header title */}
-              <div className="pt-4 lg:pt-8 px-4 sm:px-8 text-center space-y-1.5 sm:space-y-2 select-none relative z-10">
-                <h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight home-carousel-title" style={{fontFamily: 'Outfit, Inter, sans-serif'}}>
-                  {t(language, 'home', 'carouselTitle')}
-                </h2>
-                <p className={`text-xs max-w-md mx-auto ${themeMode === 'light' ? 'text-slate-600' : 'text-slate-400'}`}>
-                  {t(language, 'home', 'carouselSubtitle')}
-                </p>
-              </div>
-
-              {/* 3D Circular Carousel Viewport */}
-              <div className="relative flex-1 w-full flex items-center justify-center py-3 sm:py-6 select-none" style={{ perspective: 1200, minHeight: isCompactLaptop ? '330px' : (isMobile ? '290px' : '420px') }}>
-                
-                {/* 3D Stack Container */}
-                <div className={`relative w-full max-w-none ${isCompactLaptop ? 'h-[310px]' : (isMobile ? 'h-[280px]' : 'h-[370px]')} flex items-center justify-center overflow-visible`}>
-                  {allProjectsList.map((proj, index) => {
-                    const totalCards = allProjectsList.length;
-                    let diff = index - activeCardIndex;
-                    
-                    // Wrap-around for circular math
-                    if (diff < -totalCards / 2) diff += totalCards;
-                    if (diff > totalCards / 2) diff -= totalCards;
-
-                    // Only render or animate cards that are within visible range (-2 to 2)
-                    const isVisible = Math.abs(diff) <= 2;
-                    if (!isVisible) return null;
-
-                    // Calculate 3D transforms based on relative offset (diff)
-                    let xOffset = 0;
-                    let rotateYAngle = 0;
-                    let scaleValue = 1;
-                    let zIndexValue = 1;
-                    let opacityValue = 1;
-
-                    if (diff === 0) {
-                      xOffset = 0;
-                      rotateYAngle = 0;
-                      scaleValue = isMobile ? 1 : (isCompactLaptop ? 1.04 : 1.08);
-                      zIndexValue = 10;
-                      opacityValue = 1;
-                    } else if (diff === -1) {
-                      xOffset = isMobile ? -130 : (isTablet ? -175 : (isCompactLaptop ? -210 : -280));
-                      rotateYAngle = isCompactLaptop ? 32 : 38;
-                      scaleValue = isCompactLaptop ? 0.88 : 0.9;
-                      zIndexValue = 5;
-                      opacityValue = 0.8;
-                    } else if (diff === 1) {
-                      xOffset = isMobile ? 130 : (isTablet ? 175 : (isCompactLaptop ? 210 : 280));
-                      rotateYAngle = isCompactLaptop ? -32 : -38;
-                      scaleValue = isCompactLaptop ? 0.88 : 0.9;
-                      zIndexValue = 5;
-                      opacityValue = 0.8;
-                    } else if (diff === -2) {
-                      xOffset = isMobile ? -250 : (isTablet ? -330 : (isCompactLaptop ? -385 : -540));
-                      rotateYAngle = 55;
-                      scaleValue = isCompactLaptop ? 0.72 : 0.75;
-                      zIndexValue = 2;
-                      opacityValue = isTablet || isMobile ? 0 : 0.45;
-                    } else if (diff === 2) {
-                      xOffset = isMobile ? 250 : (isTablet ? 330 : (isCompactLaptop ? 385 : 540));
-                      rotateYAngle = -55;
-                      scaleValue = isCompactLaptop ? 0.72 : 0.75;
-                      zIndexValue = 2;
-                      opacityValue = isTablet || isMobile ? 0 : 0.45;
-                    }
-
-                    let IconComponent = Bot;
-                    let accentColor = "#10b981"; // Emerald
-                    let bgGlow = "rgba(16,185,129,0.15)";
-                    
-                    if (proj.board === 'Arduino Uno') {
-                      IconComponent = Bot;
-                      accentColor = "#10b981";
-                      bgGlow = "rgba(16,185,129,0.12)";
-                    } else if (proj.board === 'BBC micro:bit') {
-                      IconComponent = Activity;
-                      accentColor = "#f59e0b";
-                      bgGlow = "rgba(245,158,11,0.12)";
-                    } else {
-                      IconComponent = Compass;
-                      accentColor = "#a855f7";
-                      bgGlow = "rgba(168,85,247,0.12)";
-                    }
-
-                    return (
-                      <motion.div
-                        key={proj.name}
-                        animate={{
-                          x: xOffset,
-                          scale: scaleValue,
-                          rotateY: rotateYAngle,
-                          opacity: opacityValue,
-                        }}
-                        transition={{
-                          type: 'spring',
-                          stiffness: 260,
-                          damping: 24,
-                        }}
-                        onClick={() => {
-                          if (diff !== 0) {
-                            setActiveCardIndex(index);
-                            return;
-                          }
-                          handleOpenTemplate(proj.name || "");
-                        }}
-                        className={`w-[min(82vw,${isCompactLaptop ? "265px" : (isMobile ? "250px" : "305px")})] ${isCompactLaptop ? "h-[315px] p-5" : (isMobile ? "h-[295px] p-4" : "h-[350px] p-6")} rounded-3xl cursor-pointer relative flex flex-col justify-between overflow-hidden group/card`}
-                        style={{
-                          position: 'absolute',
-                          zIndex: zIndexValue,
-                          transformStyle: 'preserve-3d',
-                          background: themeMode === 'light'
-                             ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(248,250,252,0.94) 100%)'
-                             : 'linear-gradient(155deg, rgba(19,23,36,0.96) 0%, rgba(10,12,20,0.98) 100%)',
-                          border: `1.5px solid ${diff === 0 ? 'var(--accent-primary, #0284c7)' : themeMode === 'light' ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)'}`,
-                          boxShadow: diff === 0 
-                            ? themeMode === 'light'
-                              ? '0 22px 45px -10px rgba(var(--accent-rgb, 14, 165, 233), 0.22), 0 0 0 1px rgba(var(--accent-rgb, 14, 165, 233), 0.28), 0 12px 24px -10px rgba(15,23,42,0.1)'
-                              : '0 22px 48px -8px rgba(var(--accent-rgb, 56, 189, 248), 0.24), 0 0 0 1px rgba(var(--accent-rgb, 56, 189, 248), 0.3), 0 16px 32px -12px rgba(0,0,0,0.7)'
-                            : themeMode === 'light'
-                              ? '0 10px 28px -10px rgba(15,23,42,0.07)'
-                              : '0 10px 28px -10px rgba(0,0,0,0.5)',
-                        }}
-                      >
-                        {/* Top Accent Gradient Strip */}
-                        <div
-                          className="absolute top-0 inset-x-0 h-1.5 transition-opacity"
-                          style={{
-                            background: 'var(--accent-gradient, #0284c7)',
-                            opacity: diff === 0 ? 1 : 0.35,
-                          }}
-                        />
-
-                        {/* Accent top glow (GPU-lightweight radial gradient instead of heavy blur filter) */}
-                        {diff === 0 && (
-                          <div 
-                            className="absolute -top-20 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full pointer-events-none"
-                            style={{
-                              background: `radial-gradient(circle, ${accentColor} 0%, transparent 70%)`,
-                              opacity: themeMode === 'light' ? 0.14 : 0.22,
-                            }}
-                          />
-                        )}
-
-                        {/* Card body */}
-                        <div className="relative z-10 flex flex-col h-full justify-between">
-                          <div>
-                            <div className="flex items-start justify-between gap-2 mb-3">
-                              {diff === 0 ? (
-                                <div className="-mt-1"><HomeRobot /></div>
-                              ) : (
-                                <div
-                                  className={`${isCompactLaptop ? "w-10 h-10 rounded-xl" : "w-12 h-12 rounded-2xl"} flex items-center justify-center border shadow-xs transition-transform group-hover/card:scale-105`}
-                                  style={{ 
-                                    color: accentColor, 
-                                    backgroundColor: `${accentColor}14`,
-                                    borderColor: `${accentColor}30`
-                                  }}
-                                >
-                                  <IconComponent className={isCompactLaptop ? "w-5 h-5" : "w-6 h-6"} />
-                                </div>
-                              )}
-                              <span
-                                className="text-[9.5px] font-extrabold px-2.5 py-1 rounded-full border tracking-wide shrink-0"
-                                style={{
-                                  color: accentColor,
-                                  backgroundColor: `${accentColor}12`,
-                                  borderColor: `${accentColor}28`,
-                                }}
-                              >
-                                {proj.board}
-                              </span>
-                            </div>
-                            
-                            <h3 className={`${isCompactLaptop ? "text-sm font-extrabold mb-1.5" : "text-base font-extrabold mb-2"} leading-snug font-display tracking-tight ${themeMode === 'light' ? 'text-slate-900' : 'text-white'}`}>
-                              {proj.name}
-                            </h3>
-                            <p className={`${isCompactLaptop ? "text-[10.5px] line-clamp-3" : "text-xs line-clamp-3"} leading-relaxed font-sans ${themeMode === 'light' ? 'text-slate-600' : 'text-slate-400'}`}>
-                              {proj.description}
-                            </p>
-                          </div>
-
-                          <div className="pt-2">
-                            {/* Component list badge preview if present */}
-                            {proj.components && proj.components.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5 mb-3">
-                                {proj.components.map((comp: string) => (
-                                  <span
-                                    key={comp}
-                                    className={`text-[8.5px] font-bold border px-2 py-0.5 rounded-md uppercase tracking-wider flex items-center gap-1 ${
-                                      themeMode === 'light'
-                                        ? 'bg-slate-100/90 border-slate-200/90 text-slate-700'
-                                        : 'bg-white/[0.06] border-white/10 text-slate-300'
-                                    }`}
-                                  >
-                                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: accentColor }} />
-                                    {comp}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-
-                            <div className={`flex items-center justify-between gap-1.5 border-t pt-3 ${themeMode === 'light' ? 'border-slate-200/70' : 'border-white/10'}`}>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenTemplate(proj.name || "", 'simulator');
-                                  setActiveCardIndex(index);
-                                }}
-                                title="Buka langsung di Arena Simulator Rangkaian lengkap dengan pengkabelan otomatis"
-                                className={`inline-flex items-center gap-1 text-[9.5px] font-bold px-2.5 py-1 rounded-full border transition cursor-pointer ${
-                                  themeMode === 'light'
-                                    ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                                    : 'bg-white/[0.06] hover:bg-white/15 text-slate-200 border-white/10'
-                                }`}
-                              >
-                                <Cpu className="w-3 h-3" />
-                                <span>Uji Simulator</span>
-                              </button>
-                              <span 
-                                className="inline-flex items-center gap-1 text-[10px] font-extrabold px-3 py-1 rounded-full transition-transform group-hover/card:translate-x-0.5"
-                                style={{
-                                  color: diff === 0 ? '#ffffff' : 'var(--accent-primary, #0284c7)',
-                                  background: diff === 0 ? 'var(--accent-gradient, #0284c7)' : 'rgba(var(--accent-rgb, 14, 165, 233), 0.12)',
-                                  boxShadow: diff === 0 ? '0 4px 12px rgba(var(--accent-rgb, 14, 165, 233), 0.35)' : 'none',
-                                }}
-                              >
-                                <span>{t(language, 'home', 'openProject')}</span>
-                                <ArrowRight className="w-3 h-3" />
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </div>
-
-                {/* Left navigation arrow */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveCardIndex((prev) => (prev - 1 + allProjectsList.length) % allProjectsList.length);
-                  }}
-                  className="absolute left-6 w-10 h-10 rounded-full flex items-center justify-center bg-slate-900/60 hover:bg-slate-800 border border-white/10 text-white/70 hover:text-white transition duration-200 cursor-pointer z-20"
-                >
-                  <ChevronLeft className="w-5 h-5 -translate-x-0.5" />
-                </button>
-
-                {/* Right navigation arrow */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveCardIndex((prev) => (prev + 1) % allProjectsList.length);
-                  }}
-                  className="absolute right-6 w-10 h-10 rounded-full flex items-center justify-center bg-slate-900/60 hover:bg-slate-800 border border-white/10 text-white/70 hover:text-white transition duration-200 cursor-pointer z-20"
-                >
-                  <ChevronRight className="w-5 h-5 translate-x-0.5" />
-                </button>
-              </div>
-
-              {/* Progress Indicator dots */}
-              <div className="pb-4 lg:pb-8 w-full flex items-center justify-center gap-1.5 select-none relative z-10">
-                {allProjectsList.map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setActiveCardIndex(i)}
-                    className={`h-1.5 rounded-full transition-all duration-300 ${
-                      i === activeCardIndex ? 'w-6 bg-blue-500' : 'w-1.5 bg-slate-700 hover:bg-slate-500'
-                    }`}
-                  />
-                ))}
-              </div>
-
-              {/* PROJECT GRID SECTION (Card 2) */}
-              <div className="w-full max-w-6xl mx-auto px-8 pb-20 select-none relative z-10">
-                <div className="flex flex-col md:flex-row items-center justify-between mb-8 gap-4">
-                  <h3 className="text-2xl font-bold tracking-tight" style={{fontFamily: 'Outfit, Inter, sans-serif'}}>
-                    {t(language, 'home', 'allProjects')}
-                  </h3>
-                  
-                  <div className="flex items-center gap-3 w-full md:w-auto">
-                    {/* Search */}
-                    <div className="relative flex-1 md:w-64">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Search className={`w-4 h-4 ${themeMode === 'light' ? 'text-slate-400' : 'text-slate-500'}`} />
-                      </div>
-                      <input 
-                        type="text" 
-                        placeholder={t(language, 'home', 'searchPlaceholder')} 
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className={`w-full pl-10 pr-4 py-2 rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 transition-all ${
-                          themeMode === 'light' 
-                            ? 'bg-white border-slate-200 text-slate-800 placeholder-slate-400' 
-                            : 'bg-slate-900 border-slate-800 text-slate-200 placeholder-slate-500 focus:border-slate-700'
-                        }`}
-                      />
-                    </div>
-                    
-                    {/* Category Filter */}
-                    <select
-                      value={categoryFilter}
-                      onChange={(e) => setCategoryFilter(e.target.value)}
-                      className={`px-4 py-2 rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 transition-all cursor-pointer ${
-                        themeMode === 'light' 
-                          ? 'bg-white border-slate-200 text-slate-800' 
-                          : 'bg-slate-900 border-slate-800 text-slate-200'
-                      }`}
-                    >
-                      <option value="Semua">{t(language, 'home', 'allBoards')}</option>
-                      <option value="Arduino Uno">Arduino Uno</option>
-                      <option value="ESP32 DevKit V1">ESP32 DevKit V1</option>
-                      <option value="BBC micro:bit">BBC micro:bit</option>
-                    
-                      <option value="Library Examples">📚 Library Examples</option>
-                      <option value="GitHub Libraries">🐙 GitHub Libraries</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Grid — Optimized with content-visibility and lightweight radial glow for smooth 60fps scrolling */}
-                {(() => {
-                  const qLower = searchQuery.trim().toLowerCase();
-                  const filteredHomeProjects = allProjectsList.filter(p => {
-                    const matchesSearch = !qLower ||
-                      (p.name || '').toLowerCase().includes(qLower) || 
-                      (p.description || '').toLowerCase().includes(qLower) ||
-                      ((p as any).libraryName || '').toLowerCase().includes(qLower);
-                    const matchesCategory = categoryFilter === 'Semua'
-                      ? true
-                      : categoryFilter === 'Library Examples'
-                        ? (p.isLibraryExample || (p as any).category === 'Library Example')
-                        : categoryFilter === 'GitHub Libraries'
-                          ? (p.isCustom || (p as any).isGitHubLib)
-                          : p.board === categoryFilter;
-                    return matchesSearch && matchesCategory;
-                  });
-
-                  return (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-                      {filteredHomeProjects.map((proj, idx) => {
-                        let IconComponent = Bot;
-                        let accentColor = "#10b981"; // Emerald
-                        
-                        if (proj.board === 'Arduino Uno') {
-                          IconComponent = Bot;
-                          accentColor = "#10b981";
-                        } else if (proj.board === 'BBC micro:bit') {
-                          IconComponent = Activity;
-                          accentColor = "#f59e0b";
-                        } else {
-                          IconComponent = Compass;
-                          accentColor = "#a855f7";
-                        }
-
-                        return (
-                          <div
-                            key={`grid-${proj.name}-${idx}`}
-                            onClick={() => handleOpenTemplate(proj.name || "")}
-                            style={{
-                              contentVisibility: 'auto',
-                              containIntrinsicSize: '0 244px',
-                            }}
-                            className={`relative overflow-hidden rounded-3xl p-5 sm:p-6 cursor-pointer transition-[transform,border-color] duration-200 hover:-translate-y-1 border flex flex-col justify-between group min-h-[240px] ${
-                              themeMode === 'light'
-                                ? 'bg-white border-slate-200/90 hover:border-slate-300 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.08)]'
-                                : 'bg-[#10131e] border-white/[0.08] hover:border-white/20 shadow-[0_10px_24px_-10px_rgba(0,0,0,0.55)]'
-                            }`}
-                          >
-                            {/* Top Accent Strip */}
-                            <div
-                              className="absolute top-0 inset-x-0 h-1 opacity-80 group-hover:opacity-100 transition-opacity"
-                              style={{ background: `linear-gradient(90deg, ${accentColor}, var(--accent-primary))` }}
-                            />
-
-                            {/* Subtle Corner Glow on Hover (Zero-blur radial gradient for fast scrolling) */}
-                            <div
-                              className="absolute -top-16 -right-16 w-44 h-44 rounded-full opacity-0 group-hover:opacity-25 transition-opacity pointer-events-none"
-                              style={{ background: `radial-gradient(circle, ${accentColor} 0%, transparent 70%)` }}
-                            />
-
-                            <div>
-                              <div className="flex items-start justify-between gap-2 mb-3.5">
-                                <div 
-                                  className="w-11 h-11 rounded-2xl flex items-center justify-center transition-transform duration-200 group-hover:scale-105 border shadow-xs"
-                                  style={{ 
-                                    color: accentColor, 
-                                    backgroundColor: `${accentColor}14`,
-                                    borderColor: `${accentColor}30`,
-                                  }}
-                                >
-                                  <IconComponent className="w-5 h-5" />
-                                </div>
-                                <div className="flex flex-wrap items-center justify-end gap-1.5">
-                                  {(proj as any).libraryName && (
-                                    <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-400 border border-purple-500/30">
-                                      📚 {(proj as any).libraryName}
-                                    </span>
-                                  )}
-                                  {(proj as any).isCustom && (
-                                    <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                      🐙 GitHub
-                                    </span>
-                                  )}
-                                  <span
-                                    className="text-[9.5px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full border"
-                                    style={{
-                                      color: accentColor,
-                                      backgroundColor: `${accentColor}12`,
-                                      borderColor: `${accentColor}28`,
-                                    }}
-                                  >
-                                    {proj.board}
-                                  </span>
-                                </div>
-                              </div>
-
-                              <h4 className={`font-extrabold text-base sm:text-lg mb-1.5 line-clamp-1 tracking-tight transition-colors ${
-                                themeMode === 'light' ? 'text-slate-900 group-hover:text-slate-950' : 'text-white'
-                              }`}>
-                                {proj.name}
-                              </h4>
-                              <p className={`text-xs line-clamp-2 sm:line-clamp-3 leading-relaxed ${
-                                themeMode === 'light' ? 'text-slate-600' : 'text-slate-400'
-                              }`}>
-                                {proj.description}
-                              </p>
-                            </div>
-
-                            <div className="pt-4 mt-3 border-t flex items-center justify-between gap-2" style={{ borderColor: themeMode === 'light' ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)' }}>
-                              <div className="flex flex-wrap items-center gap-1 min-w-0">
-                                {proj.components && proj.components.length > 0 ? (
-                                  proj.components.slice(0, 3).map((comp: string) => (
-                                    <span
-                                      key={comp}
-                                      className={`text-[8.5px] font-bold px-2 py-0.5 rounded-md border uppercase ${
-                                        themeMode === 'light'
-                                          ? 'bg-slate-100 border-slate-200 text-slate-600'
-                                          : 'bg-white/5 border-white/10 text-slate-300'
-                                      }`}
-                                    >
-                                      {comp}
-                                    </span>
-                                  ))
-                                ) : (
-                                  <span className={`text-[10px] font-semibold ${themeMode === 'light' ? 'text-slate-400' : 'text-slate-500'}`}>
-                                    Template Siap Pakai
-                                  </span>
-                                )}
-                              </div>
-
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleOpenTemplate(proj.name || "", 'simulator');
-                                  }}
-                                  title="Uji langsung di Arena Simulator dengan rangkaian siap pakai"
-                                  className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-full border transition cursor-pointer ${
-                                    themeMode === 'light'
-                                      ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                                      : 'bg-white/[0.06] hover:bg-white/15 text-slate-200 border-white/10'
-                                  }`}
-                                >
-                                  <Cpu className="w-3 h-3" />
-                                  <span>Simulator</span>
-                                </button>
-                                <span
-                                  className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold px-3 py-1.5 rounded-full transition-transform group-hover:translate-x-0.5 shrink-0"
-                                  style={{
-                                    color: accentColor,
-                                    backgroundColor: `${accentColor}14`,
-                                  }}
-                                >
-                                  <span>{t(language, 'home', 'openProject')}</span>
-                                  <ArrowRight className="w-3.5 h-3.5" />
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                      
-                      {filteredHomeProjects.length === 0 && (
-                        <div className={`col-span-full text-center py-12 rounded-2xl border border-dashed ${themeMode === 'light' ? 'border-slate-300 text-slate-500' : 'border-slate-800 text-slate-400'}`}>
-                          <Search className="w-8 h-8 mx-auto mb-3 opacity-20" />
-                          <p>{t(language, 'home', 'noResults')}</p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
+            <HomeWorkspace key={authUser?.id || 'local'} projects={allProjectsList}
+              language={language} dark={themeMode !== 'light'} color={themeColor}
+              user={authUser?.name} account={authUser?.id} current={projectName}
+              commands={() => setShowCommandPalette(true)}
+              resume={() => setCurrentTab('ide')}
+              folder={() => { setCurrentTab('ide'); void handleNativeOpenFolder() }}
+              open={(name,target) => { setStartInLab(false); handleOpenTemplate(name,target) }}
+              launch={mode => {
+                setStartInLab(mode === 'greenhouse')
+                handleSimulatorModeChange(mode === 'robot' ? 'robot' : 'circuit')
+                setCurrentTab('simulator')
+              }}
+            />
           )}
 
           {/* TAB 2: IDE WORKSPACE SCREEN */}
@@ -11606,6 +11107,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       onWifiPasswordChange={setWifiPassword}
                       onSensorDataChange={(newData) => setSensorData(prev => ({ ...prev, ...newData }))}
                       themeMode={themeMode}
+                      initialLabOpen={startInLab}
                       simulatorMode={simulatorMode}
                       onSimulatorModeChange={handleSimulatorModeChange}
                       robotHardwareConfig={robotHardwareConfig}
