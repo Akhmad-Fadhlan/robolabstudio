@@ -163,13 +163,14 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
     function escape(e:KeyboardEvent){
       if(e.key!=='Escape') return;
       if(account) accountRef.current?.querySelector('button')?.focus();
+      else if(toolsOpen && !showBoardSelector) setToolsOpen(false);
       else if(!showLangMenu && !showMoreMenu && !showBoardSelector) setFocus(false);
       setAccount(false);setShowLangMenu(false);setShowMoreMenu(false);
     }
     document.addEventListener('pointerdown',outside);
     document.addEventListener('keydown',escape);
     return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape)};
-  },[account,showLangMenu,showMoreMenu,showBoardSelector]);
+  },[toolsOpen,account,showLangMenu,showMoreMenu,showBoardSelector]);
   const focusLabel = focus ? (id?'Keluar mode fokus':'Exit focus mode') : (id?'Mode fokus':'Focus mode');
 
   // Helper: get translation for topBar section
@@ -202,7 +203,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           {/* Primary Action Buttons */}
           {isIdeTab && <div className="rl-actions flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
             <button
-              onClick={handleNativeOpenFile}
+              aria-label={tb("open")} onClick={handleNativeOpenFile}
               className={`flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-sm ${
                 isDark ? 'hover:bg-white/10 text-slate-200' : 'bg-amber-100/70 hover:bg-amber-200/80 text-amber-900 border border-amber-200/90'
               }`}
@@ -213,7 +214,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
             </button>
 
             <button
-              onClick={handleSaveFile}
+              aria-label={tb("save")} onClick={handleSaveFile}
               className={`flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer relative flex-shrink-0 shadow-sm ${
                 isDark ? 'hover:bg-white/10 text-slate-200' : 'bg-sky-100/70 hover:bg-sky-200/80 text-sky-900 border border-sky-200/90'
               }`}
@@ -234,12 +235,12 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                 {isMicrobit ? (
                   <button type="button" onClick={() => handleArduinoHardwareAction('upload')}
                     className="flex items-center gap-1.5 rounded-lg bg-sky-800 px-3 py-1 text-xs font-bold text-white"
-                    title="Upload MicroPython ke BBC micro:bit">
+                    data-upload title="Upload MicroPython ke BBC micro:bit">
                     <Upload className="h-4 w-4" /> Upload
                   </button>
                 ) : isPythonSourceFile(activeFile) ? (
                   <button
-                    onClick={handleRunPython}
+                    data-upload onClick={handleRunPython}
                     className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-md ${
                       isDark ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold shadow-amber-400/30 border border-amber-400'
                     }`}
@@ -255,7 +256,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                       className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-sm ${
                         isDark ? 'hover:bg-white/10 text-emerald-300' : 'bg-emerald-100/70 hover:bg-emerald-200/80 text-emerald-900 border border-emerald-200/90'
                       }`}
-                      title="Verify / Compile Firmware"
+                      aria-label={id?'Verifikasi':'Verify'} title="Verify / Compile Firmware"
                     >
                       <Check className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
                       <span className="hidden xl:inline">{tb('verify')}</span>
@@ -277,7 +278,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                     {!isLocalBridgeOnline ? (
                       <button
                         type="button"
-                        onClick={onOpenCompilerBridge}
+                        data-bridge onClick={onOpenCompilerBridge}
                         className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer flex-shrink-0 border ${
                           isDark
                             ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/35'
@@ -293,7 +294,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                     ) : (
                       <button
                         type="button"
-                        onClick={onOpenCompilerBridge}
+                        data-bridge onClick={onOpenCompilerBridge}
                         className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer flex-shrink-0"
                         title="RoboLab Compiler Bridge aktif di komputer lokal"
                       >
@@ -330,7 +331,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                   ref={moreDropdownRef}
                   style={{
                     position: 'fixed',
-                    top: moreMenuPos.top,
+                    maxHeight: `calc(100dvh - ${moreMenuPos.top + 10}px)`, overflowY:"auto", top: moreMenuPos.top,
                     left: moreMenuPos.left,
                     zIndex: 999999,
                   }}
@@ -402,11 +403,16 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           </div>}
         </div>
 
-        {isIdeTab && <button className="studio-disclosure" aria-expanded={toolsOpen} aria-controls="studio-tools" onClick={() => setToolsOpen(!toolsOpen)}>{language === "id" ? "Alat proyek" : "Project tools"} {toolsOpen ? "−" : "+"}</button>}
+        {isIdeTab && <button className="studio-disclosure" aria-label={id?'Alat proyek':'Project tools'} title={id?'Alat proyek':'Project tools'} aria-expanded={toolsOpen} aria-controls="studio-tools" onClick={() => setToolsOpen(!toolsOpen)}><Sliders size={18}/><span>{id?'Alat proyek':'Project tools'}</span></button>}
+        {isIdeTab && toolsOpen && <button className="rl-shade" aria-label={id?'Tutup panel':'Close panel'} onClick={()=>setToolsOpen(false)}/>}
         {/* Right: Mode Switchers, Selectors & Command Palette Trigger */}
         {isIdeTab && <div id="studio-tools" data-open={toolsOpen} className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0">
           {isIdeTab && (
             <>
+              <div className="rl-sheet-heading">
+                <strong>{id?'Alat proyek':'Project tools'}</strong>
+                <button onClick={()=>setToolsOpen(false)}>{id?'Selesai':'Done'}</button>
+              </div>
               {/* Mode Switcher: Student Mode vs Professional Mode */}
               <div
                 className={`flex items-center p-0.5 rounded-xl border flex-shrink-0 ${
@@ -521,7 +527,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                       + Pilih USB (Web Serial)...
                     </option>
                   )}
-                  <option value="none" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>None</option>
+                  <option value="none" className={isDark ? 'bg-[#0e0f16]' : 'bg-white'}>{id?'Pilih port':'Select port'}</option>
                 </select>
                 {onRefreshPorts && (
                   <button
@@ -562,6 +568,9 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
             </>
           )}
 
+          {onOpenCompilerBridge && <button className="rl-sheet-bridge" onClick={()=>{setToolsOpen(false);onOpenCompilerBridge()}}>
+            <Cpu size={17}/> Compiler Bridge {isLocalBridgeOnline && (id?'· Aktif':'· Online')}
+          </button>}
         </div>}
         <div className="rl-global">
           {(isIdeTab || currentTab==='simulator') &&

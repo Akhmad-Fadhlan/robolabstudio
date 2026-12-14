@@ -10086,7 +10086,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         />
 
         {/* B. MAIN INTERFACE TABS CONTROLLER */}
-        <div className="flex-1 flex min-w-0 relative gap-3 bg-transparent">
+        <div className="flex-1 flex min-w-0 min-h-0 relative gap-3 bg-transparent">
           
           {currentTab === 'home' && (
             <HomeWorkspace key={authUser?.id || 'local'} projects={allProjectsList}
@@ -10131,10 +10131,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
               {/* CENTRAL WORKSPACE & TELEMETRY */}
               <div className="flex-1 flex flex-col min-w-0 gap-0 bg-transparent relative">
                 
-                <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-400/30 px-3 py-2">
+                <div className="rl-views flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-400/30 px-3 py-2">
                   {isMobile ? <>
                     <button type="button" className="lab-control rounded-lg px-2.5 py-2 text-xs" aria-expanded={mobileProjectFiles} onClick={() => setMobileProjectFiles(open => !open)}>Berkas</button>
-                    {(['blockly', 'code', 'split'] as const).map(view => <button key={view} type="button" className="lab-control rounded-lg px-2.5 py-2 text-xs" aria-pressed={workspaceMode === view}
+                    {(['blockly', 'code', 'split'] as const).map(view => <button key={view} type="button" className="lab-control rounded-lg px-2.5 py-2 text-xs" aria-pressed={uiMode === 'student' ? view === (studentSubMode === 'block' ? 'blockly' : 'code') : workspaceMode === view}
                       onClick={() => { setUiMode('pro'); setWorkspaceMode(view); setIsBlocklyCollapsed(false); setIsEditorCollapsed(false); }}>
                       {view === 'blockly' ? 'Blok' : view === 'code' ? 'Kode' : 'Keduanya'}
                     </button>)}
@@ -10153,7 +10153,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     <span className="text-xs font-semibold">Tampilan proyek</span>
                   </>}
                   {(board === 'BBC micro:bit' ? ['.py'] : ['.ino', '.py']).map(extension => (
-                    <button key={extension} type="button"
+                    <button key={extension} type="button" aria-label={extension === ".ino" ? "Arduino + Blok" : "Python + Blok"}
                       aria-pressed={uiMode === 'pro' && workspaceMode === 'split' && activeFile.endsWith(extension) && !isBlocklyCollapsed && !isEditorCollapsed}
                       className="lab-control rounded-lg px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
                       onClick={() => {
@@ -11301,7 +11301,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       </div>
 
       {/* 4. MOCK STATUS BAR (At bottom of application matching design) */}
-      <div className="h-6 glass-header border-t px-4 flex items-center justify-between font-mono text-[9px] text-slate-500 select-none flex-shrink-0">
+      <div className="rl-status h-6 glass-header border-t px-4 flex items-center justify-between font-mono text-[9px] text-slate-500 select-none flex-shrink-0">
         <div className="flex items-center gap-4">
           <span className="text-blue-500 font-bold">RoboLab Studio v1.0.0</span>
           <span>Bound: {currentTab === 'simulator' ? `${simBoard} (Sim)` : board}</span>

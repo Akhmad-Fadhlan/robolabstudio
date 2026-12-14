@@ -90,3 +90,60 @@
 @media(prefers-reduced-motion:reduce) {
   :is(.rl-nav,.studio-topbar) * { transition:none!important; animation:none!important }
 }
+
+.studio-strip :is(.rl-sheet-heading,.rl-sheet-bridge,.rl-shade,.studio-disclosure>svg) { display:none }
+@media(max-width:767px) {
+  .app-root { height:100dvh!important; min-height:0!important; max-height:100dvh }
+  .app-root>.rl-status { display:none!important }
+  .app-root .studio-strip {
+    display:flex; flex-flow:row wrap; padding:4px 8px; gap:2px 4px;
+    align-items:center; min-height:52px;
+  }
+  .studio-strip .rl-title { max-width:calc(100vw - 244px); font-weight:650; font-size:13px }
+  .studio-strip .rl-global { gap:1px; margin-left:auto }
+  .app-root .rl-global>button,.app-root .rl-global>div>button,
+  .app-root .rl-actions button:not([data-upload]),.app-root .studio-disclosure {
+    background:transparent!important; border:0!important; color:var(--nav-ink)!important;
+    box-shadow:none!important; padding:0!important; justify-content:center;
+  }
+  .app-root .rl-global .rl-account>button,.app-root .studio-disclosure[aria-expanded=true] { background:var(--nav-tint)!important }
+  .app-root .rl-global>div>button,.app-root .rl-global>button { width:44px }
+  .app-root .rl-global>div>button :is(span,svg:not(:first-of-type)),.rl-global>button span { display:none }
+  .app-root .rl-actions {
+    flex:1 1 calc(100% - 48px); min-width:0; gap:2px; flex-wrap:nowrap;
+    justify-content:space-between; border-top:1px solid var(--nav-line); padding-top:2px;
+  }
+  .app-root .rl-actions>button:not([data-upload]) span:not(.absolute),
+  .app-root .rl-actions>[data-bridge],.rl-actions>.w-px,.app-root .studio-disclosure span { display:none }
+  .app-root .rl-actions button:not([data-upload]) { width:44px }
+  .app-root .rl-actions button svg { width:18px; height:18px; color:inherit!important }
+  .app-root .rl-actions button[data-upload] { flex:1 1 auto; min-width:44px; padding:0 6px; justify-content:center; gap:4px; max-width:160px; overflow:hidden }
+  .app-root .rl-actions button[data-upload] span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+  .app-root .studio-disclosure { display:grid; place-items:center; width:44px; margin-top:3px }
+  .studio-strip .studio-disclosure>svg { display:block }
+  .app-root .studio-strip .rl-shade { display:block; position:fixed; inset:0; background:#06112d52; border-radius:0; z-index:1 }
+  .app-root #studio-tools[data-open=true] {
+    display:flex; position:fixed; inset:auto 0 0; z-index:2; max-height:80dvh; overflow:auto;
+    background:var(--nav-paper); color:var(--nav-ink); padding:12px 16px max(18px,env(safe-area-inset-bottom));
+    border-radius:22px 22px 0 0; gap:12px; align-items:center; box-shadow:0 -6px 28px #08163315;
+  }
+  #studio-tools .rl-sheet-heading,#studio-tools .rl-sheet-bridge {
+    width:100%; display:flex; align-items:center; justify-content:space-between;
+    font-size:15px; border-bottom:1px solid var(--nav-line); padding-bottom:6px;
+  }
+  #studio-tools .rl-sheet-heading button,#studio-tools .rl-sheet-bridge { background:var(--nav-tint); color:var(--nav-ink); font-size:13px; padding:0 14px; font-weight:600 }
+  #studio-tools .rl-sheet-bridge { justify-content:center; gap:8px }
+  #studio-tools select { max-width:38vw }
+  #studio-tools button[style*="accent-gradient"],#studio-tools button[style*="accent-primary"] { background:color-mix(in srgb,var(--accent-primary) 48%,#142137)!important; color:white!important }
+  .app-root .rl-nav { background:var(--nav-paper); padding:4px 2px max(4px,env(safe-area-inset-bottom)); border-radius:16px }
+  .app-root .rl-nav>button { box-shadow:none; gap:3px; font-weight:550; border-radius:12px; background:transparent }
+  .app-root .rl-nav>button:is([aria-current],[data-selected=true],[aria-expanded=true]) { background:var(--nav-tint); font-weight:750 }
+  .app-root .rl-nav>button[aria-current] svg { stroke-width:2.5 }
+}
+@media(max-width:640px) {
+  .app-root .rl-views { display:flex; flex-wrap:nowrap; gap:2px; padding:3px; background:var(--lab-surface); border-radius:12px; overflow-x:auto }
+  .app-root .rl-views button { flex:1 0 auto; justify-content:center; padding:0 5px; min-width:40px; min-height:42px; font-size:12px; border:none; box-shadow:none }
+  .app-root .rl-views button[aria-label] span { display:none }
+  .app-root .rl-views button[aria-label] svg { width:18px; height:18px }
+  .app-root .rl-views button[aria-pressed=true] { background:color-mix(in srgb,var(--accent-primary) 46%,#122037)!important; color:#fff!important }
+}
