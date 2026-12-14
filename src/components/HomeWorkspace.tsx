@@ -67,8 +67,8 @@ export default function HomeWorkspace({projects,language,dark,color,user,account
   }
   const accent=colors[color]||colors.sky
   const modes=['circuit','robot','greenhouse'] as const
-  const labels=[tr('Rangkaian','Circuit'),'Robot','Greenhouse']
-  const tips=[tr('Rakit dan uji kode','Build and test code'),tr('Uji robot di lintasan','Test on the track'),tr('Bangun di lab 3D','Build in the 3D lab')]
+  const labels=[tr('Rangkaian','Circuit'),'Robot','3D Design']
+  const tips=[tr('Rakit dan uji kode','Build and test code'),tr('Uji robot di lintasan','Test on the track'),tr('Rancang objek dan otomasi','Design objects and automation')]
   const boards=[...new Set(projects.map(p=>p.board).filter((v):v is string=>!!v))]
   const q=query.trim().toLowerCase()
   const filtered=projects.filter(p=>(!board||p.board===board)&&(!origin||source(p)===origin)&&

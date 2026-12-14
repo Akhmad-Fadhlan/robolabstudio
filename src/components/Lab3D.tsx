@@ -1,3 +1,5 @@
+import {wireExample,booleanBox,climate,shapes,scene,scenes,copies,type Piece} from './designKit'
+import './Design.css'
 import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js'
 import {solve,equipment,terminals,contact,type Point,type Cable,type Unit} from './labPower'
 import React,{useEffect,useRef,useState} from 'react'
@@ -6,9 +8,9 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 
 import {WokwiPart} from './simulator/WokwiPart'
 const ignorePins=()=>{}
-const structure:Record<string,string>={floor:'Lantai',wall:'Dinding',glass:'Panel kaca',door:'Pintu',roof:'Atap pelana',plant:'Tanaman',tank:'Tandon',frame:'Tiang',beam:'Balok',bed:'Bak tanam',pipe:'Pipa irigasi',bench:'Meja kerja',window:'Jendela',fan:'Ventilasi pasif',path:'Jalur batu',panel:'Panel surya',spray:'Nosel air',brick:'Dinding bata',mesh:'Jaring serangga',shade:'Paranet',flat:'Atap datar',slope:'Atap miring',gutter:'Talang air',brace:'Pengaku silang',rack:'Rak tanam',stairs:'Tangga',tray:'Baki semai',elbow:'Siku pipa',tee:'Pipa T',cabinet:'Boks kontrol',duct:'Kanal kabel',rail:'Pagar',potplant:'Pot tanah'}
+const structure:Record<string,string>={...shapes,customMesh:'Model 3D',floor:'Lantai',wall:'Dinding',glass:'Panel kaca',door:'Pintu',roof:'Atap pelana',plant:'Tanaman',tank:'Tandon',frame:'Tiang',beam:'Balok',bed:'Bak tanam',pipe:'Pipa irigasi',bench:'Meja kerja',window:'Jendela',fan:'Ventilasi pasif',path:'Jalur batu',panel:'Panel surya',spray:'Nosel air',brick:'Dinding bata',mesh:'Jaring serangga',shade:'Paranet',flat:'Atap datar',slope:'Atap miring',gutter:'Talang air',brace:'Pengaku silang',rack:'Rak tanam',stairs:'Tangga',tray:'Baki semai',elbow:'Siku pipa',tee:'Pipa T',cabinet:'Boks kontrol',duct:'Kanal kabel',rail:'Pagar',potplant:'Pot tanah'}
 const electronics:Record<string,string>={led:'LED',servo:'Servo SG90',dht11:'DHT11',ultrasonic:'HC-SR04',pot:'Potensiometer',button:'Tombol',motor:'Motor DC',lcd:'LCD 16×2 I²C',rfid:'RFID RC522'}
-type Item=Unit & {sx?:number,sy?:number,sz?:number,rx?:number,rz?:number}
+type Item=Piece
 type Mode='translate'|'scale'|'rotate'|'off'
 const axes=['x','y','z'] as const
 type Axis=typeof axes[number]
@@ -32,7 +34,7 @@ function shiftGap(min:number,max:number,lo:number,hi:number,distance:number){
  return min+max>=lo+hi?hi+distance-min:lo-distance-max
 }
 type Device={id:string,k:string,value?:number,color?:string,status?:string,input?:string,links?:{key:string,name:string,target:string,bad:boolean,color:string}[]}
-type Props={running:boolean,power:string[],ground:string[],signals:string[],high:string[],contacts:string[],catalog:Record<string,string>,connect:(key:string,target:string,color:string)=>void,adjust:(id:string,value:number)=>void,openCircuit:()=>void,auto?:()=>void,devices:Device[],board:string,asset:string,light:boolean,add:(k:string)=>string|undefined,
+type Props={scope:string,running:boolean,power:string[],ground:string[],signals:string[],high:string[],contacts:string[],catalog:Record<string,string>,connect:(key:string,target:string,color:string)=>void,adjust:(id:string,value:number)=>void,openCircuit:()=>void,auto?:()=>void,devices:Device[],board:string,asset:string,light:boolean,add:(k:string)=>string|undefined,
  sensors:{temp:number,humidity?:number,distance:number},change?:(v:any)=>void,pot:(id:string,n:number)=>void,press:(id:string,b:boolean)=>void}
 export function model(k:string,texture:T.Texture){
  const g=new T.Group()
@@ -43,6 +45,39 @@ export function model(k:string,texture:T.Texture){
  const box=(w:number,h:number,d:number,c:string,x=0,y=h/2,z=0,a=1)=>part(new T.BoxGeometry(w,h,d),c,x,y,z,a)
  const round=(r:number,h:number,c:string,x=0,y=h/2,z=0)=>part(new T.CylinderGeometry(r,r,h,32),c,x,y,z)
  const steel='#b5c9d6',dark='#23364a',blue='#1464bb'
+ const clay='#119baf',wood='#cb9360'
+ if(k==='cube')box(1,1,1,clay)
+ if(k==='ball')part(new T.SphereGeometry(.5,32,24),clay,0,.5,0)
+ if(k==='cone')part(new T.ConeGeometry(.5,1,32),'#ec9256',0,.5,0)
+ if(k==='cylinder'||k==='hexagon')part(new T.CylinderGeometry(.5,.5,1,k==='hexagon'?6:40),clay,0,.5,0)
+ if(k==='ring')part(new T.TorusGeometry(.38,.12,16,48),'#8158cd',0,.12,0).rotation.x=Math.PI/2
+ if(k==='tube'||k==='plate'||k==='gear'){
+  const shape=new T.Shape()
+  if(k==='plate'){shape.moveTo(-.5,-.5);shape.lineTo(.5,-.5);shape.lineTo(.5,.5);shape.lineTo(-.5,.5);shape.closePath()}
+  else if(k==='tube')shape.absarc(0,0,.5,0,2*Math.PI,false)
+  else for(let i=0;i<=64;i++){const a=i*Math.PI/32,r=i%4<2?.5:.42;if(!i)shape.moveTo(r,0);else shape.lineTo(r*Math.cos(a),r*Math.sin(a))}
+  for(const [x,y] of k==='plate'?[[-.4,-.4],[.4,-.4],[-.4,.4],[.4,.4]]:[[0,0]]){
+    const h=new T.Path();h.absarc(x,y,k==='plate'?.045:k==='gear'?.11:.42,0,2*Math.PI,true);shape.holes.push(h)
+  }
+  part(new T.ExtrudeGeometry(shape,{depth:k==='tube'?1:.2,bevelEnabled:false}),clay,0,0,0).rotation.x=-Math.PI/2
+ }
+ if(k==='wedge'){
+  const s=new T.Shape();s.moveTo(-.5,0);s.lineTo(.5,0);s.lineTo(-.5,1);s.closePath()
+  part(new T.ExtrudeGeometry(s,{depth:1,bevelEnabled:false}),'#e8a541',0,0,-.5)
+ }
+ if(k==='chair'||k==='sofa'){
+  const w=k==='chair'?.55:2,c=k==='chair'?wood:'#5978af'
+  box(w,.15,.57,c,0,.4);box(w,.55,.12,c,0,.7,-.25)
+  for(const x of [-1,1])for(const z of [-.2,.2])box(.07,.34,.07,dark,x*(w/2-.065),.17,z)
+  if(k==='sofa')for(const x of [-.94,.94])box(.12,.26,.6,c,x,.56)
+ }
+ if(k==='shelf'){for(const x of [-.48,.48])box(.04,1.5,.34,wood,x);for(let i=0;i<5;i++)box(1,.04,.34,wood,0,.03+.36*i)}
+ if(k==='tree'){round(.09,1,wood);part(new T.IcosahedronGeometry(.53,1),'#409365',0,1.2,0)}
+ if(k==='street'){box(1,.06,1,'#455162');for(const x of [-.35,0,.35])box(.2,.005,.024,'white',x,.062)}
+ if(k==='pole'){round(.05,2,dark);box(.08,.08,.6,dark,0,2,.27);box(.24,.09,.35,'#ffdf83',0,1.94,.47)}
+ if(k==='barrier'){box(.27,1,.27,steel);box(2,.12,.12,'white',1,.9);for(let i=0;i<5;i++)box(.2,.123,.124,'#d54c46',.26+i*.38,.9)}
+ if(k==='belt'){box(2,.16,.78,dark,0,.7);for(let i=0;i<12;i++)round(.06,.81,steel,-.9+i*.16,.74).rotation.x=Math.PI/2;for(const x of [-.85,.85])box(.1,.64,.7,steel,x)}
+ if(k==='wheel'){round(.5,.24,dark,0,.5).rotation.z=Math.PI/2;round(.33,.26,steel,0,.5).rotation.z=Math.PI/2;round(.11,.28,clay,0,.5).rotation.z=Math.PI/2}
  if(k==='exhaust'){
   box(.78,.78,.12,dark,0,.39,0)
   round(.35,.07,steel,0,.39,.07).rotation.x=Math.PI/2
@@ -162,56 +197,54 @@ export function model(k:string,texture:T.Texture){
 export default function Lab3D(p:Props){
  const host=useRef<HTMLDivElement>(null)
  const [pictures,setPictures]=useState<Record<string,string>>({})
- const [category,tab]=useState(3)
- const [folded,fold]=useState(false)
+ const [category,tab]=useState(4)
+ const [folded,fold]=useState(()=>typeof window!=='undefined'&&window.innerWidth<680)
  const drag=useRef<{pointer:number,x:number,y:number,started:boolean}|undefined>(undefined)
  const preview=useRef<(k?:string,x?:number,y?:number)=>Point&{r:number}|undefined>(()=>undefined)
  const [query,search]=useState('')
  const catalog={...electronics,...p.catalog}
- const key='robolab.lab3d.v1.'+p.board
- const [items,set]=useState<Item[]>(()=>{try{
-  const data=JSON.parse(localStorage.getItem(key)||'[]')
-  return Array.isArray(data)?data.filter(o=>o&&typeof o.id==='string'&&[o.x,o.y,o.z,o.r].every(Number.isFinite)&&Object.hasOwn({...structure,...equipment,...catalog,board:''},o.k)):[]
- }catch{return []}})
+ const key='robolab.design.v2.'+JSON.stringify([p.scope,p.board])
+ const [initial]=useState(()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return {}}})
+ const [items,set]=useState<Item[]>(()=>Array.isArray(initial.items)?initial.items:[])
+
  const [sel,select]=useState(''),[tool,choose]=useState(''),[moving,move]=useState(false),[error,fail]=useState(''),[saved,save]=useState(true)
  const devices=[{id:'board',k:'board'},...p.devices] as Device[]
  const visible=items.filter(o=>structure[o.k]||equipment[o.k]||devices.some(d=>d.id===o.id&&d.k===o.k))
- const allCards:Device[]=category===0?Object.keys(structure).map(k=>({k,id:k})):
+ const allCards:Device[]=category===4?Object.keys(shapes).map(k=>({k,id:k})):category===0?Object.keys(structure).filter(k=>!shapes[k]&&k!=='customMesh').map(k=>({k,id:k})):
   category===1?Object.keys(catalog).map(k=>({k,id:'+'+k})):
   category===3?[...Object.keys(equipment).map(k=>({id:k,k})),...['dht11','wokwi-photoresistor-sensor','wokwi-ntc-temperature-sensor','ultrasonic','servo'].filter(k=>catalog[k]).map(k=>({id:'+'+k,k})),...(!visible.some(o=>o.k==='board')?[{id:'board',k:'board'}]:[])]:
   devices.filter(d=>!visible.some(o=>o.id===d.id))
  const obj=visible.find(o=>o.id===sel),dev=devices.find(d=>d.id===sel)
  const patch=(v:Partial<Item>)=>set(items.map(o=>o.id===sel?{...o,...v}:o))
  const [mode,changeMode]=useState<Mode>('translate')
+ const [plane,heightPlane]=useState(0)
  const [snap,setSnap]=useState(5)
  const [lock,keepRatio]=useState(false)
  const [refId,reference]=useState('')
  const [open,inspect]=useState(true)
  const [live,display]=useState<Partial<Item>|null>(null)
  const [bounds,measure]=useState<Record<string,T.Box3>>({})
- const [past,remember]=useState<Item[]>([])
- const [future,redo]=useState<Item[]>([])
+ const [marked,mark]=useState<string[]>([])
+ const [multi,multiMode]=useState(false)
+ const [axis,along]=useState<Axis>('x'),[count,times]=useState(3),[pitch,spacing]=useState(100),[pattern,repeat]=useState('Linear')
+ const subset=visible.filter(o=>o.id===sel||marked.includes(o.id)||!!obj?.group&&o.group===obj.group)
+ const selected=new Set(subset.map(o=>o.id))
+ const [past,remember]=useState<string[]>([]),[future,redo]=useState<string[]>([])
+ const last=useRef('')
  const editItem=(v:Partial<Item>)=>{
-  if(!obj)return
-  remember(a=>[...a.slice(-49),obj]);redo([]);patch(v)
+  if(!obj||obj.locked)return
+  const dx=(v.x??obj.x)-obj.x,dy=(v.y??obj.y)-obj.y,dz=(v.z??obj.z)-obj.z
+  set(items.map(o=>o.id===sel?{...o,...v}:selected.has(o.id)&&!o.locked?{...o,x:o.x+dx,y:o.y+dy,z:o.z+dz}:o))
  }
- const restore=(list:Item[],back:boolean)=>{
-  if(live)return
-  const previous=list[list.length-1]
-  if(!previous)return
-  const now=items.find(o=>o.id===previous.id)
-  if(back)remember(list.slice(0,-1));else redo(list.slice(0,-1))
-  if(!now)return
-  if(back)redo(a=>[...a,now]);else remember(a=>[...a,now])
-  set(items.map(o=>o.id===previous.id?previous:o));select(previous.id)
- }
- const args=useRef({snap,lock,editItem,mode})
- args.current={snap,lock,editItem,mode}
+
+ const args=useRef({snap,lock,editItem,mode,plane})
+ args.current={snap,lock,editItem,mode,plane}
  const current=obj?{...obj,...live}:undefined
  const other=visible.find(o=>o.id===refId&&o.id!==sel)
- const placedBox=(o:Item)=>bounds[o.k]?.clone().applyMatrix4(new T.Matrix4().compose(new T.Vector3(o.x,o.y,o.z),new T.Quaternion().setFromEuler(rotationOf(o)),scaleOf(o)))
+ const boundKey=(o:Item)=>o.k==='customMesh'?o.id:o.k
+ const placedBox=(o:Item)=>bounds[boundKey(o)]?.clone().applyMatrix4(new T.Matrix4().compose(new T.Vector3(o.x,o.y,o.z),new T.Quaternion().setFromEuler(rotationOf(o)),scaleOf(o)))
  const boxA=current&&placedBox(current),boxB=other&&placedBox(other)
- const dims=current&&bounds[current.k]?.getSize(new T.Vector3()).multiply(scaleOf(current))
+ const dims=current&&bounds[boundKey(current)]?.getSize(new T.Vector3()).multiply(scaleOf(current))
  const gap=(a:Axis)=>boxA&&boxB?intervalGap(boxA.min[a],boxA.max[a],boxB.min[a],boxB.max[a]):0
  const resizeAxis=(a:Axis,value:number)=>{
   if(!obj||!dims||value<=0||dims[a]<=0)return
@@ -221,19 +254,29 @@ export default function Lab3D(p:Props){
  }
  const label=(d:Device)=>d.k==='board'?p.board:structure[d.k]||equipment[d.k]||catalog[d.k]+(d.id.match(/_([0-9]+)$/)?.[0].replace('_',' #')||'')
  const cards=allCards.filter(d=>(label(d)+' '+d.k).toLowerCase().includes(query.trim().toLowerCase()))
- useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(items.map(({test,...item})=>item)));save(true)}catch{save(false)}},[items,key])
+
  const displayItems=visible.map(o=>o.id===sel&&current?current:o)
  const base=displayItems.find(o=>o.k==='board')
- const [dc,saveDC]=useState<Cable[]>(()=>{try{
-  const a=JSON.parse(localStorage.getItem(key+'.dc')||'[]')
-  return Array.isArray(a)?a.filter(c=>typeof c?.from==='string'&&typeof c.to==='string'&&Array.isArray(c.via)):[]
- }catch{return []}})
- const [routes,saveRoutes]=useState<Record<string,Point[]>>(()=>{try{return JSON.parse(localStorage.getItem(key+'.routes')||'{}')||{}}catch{return {}}})
+ const [dc,saveDC]=useState<Cable[]>(initial.dc||[])
+ const [routes,saveRoutes]=useState<Record<string,Point[]>>(initial.routes||{})
+
  const [route,edit]=useState(''),[origin,startWire]=useState(''),[mount,setMount]=useState(true)
  const [show,showAll]=useState(true)
  const units=displayItems.filter(o=>equipment[o.k])
  const unitsLabel=(o:Item)=>equipment[o.k]+' '+(units.filter(u=>u.k===o.k).findIndex(u=>u.id===o.id)+1)
  const wiring=solve(units,dc,p.high,p.power,p.ground,p.signals,p.running)
+ const [environment,simulateAir]=useState(false)
+ const feed=useRef({p,units,wiring})
+ feed.current={p,units,wiring}
+ useEffect(()=>{
+  if(!environment||!p.running)return
+  const timer=setInterval(()=>{
+    const {p,units,wiring}=feed.current
+    const on=(k:string)=>units.some(o=>o.k===k&&wiring.live.has(o.id))
+    p.change?.(climate(p.sensors.temp,p.sensors.humidity??60,on('exhaust'),on('pump'),on('grow')))
+  },1000)
+  return ()=>clearInterval(timer)
+ },[environment,p.running])
  const endName=(s:string)=>{
   const [id,pin]=s.split('|'),o=units.find(q=>q.id===id)
   return (o?unitsLabel(o):p.board)+' · '+pin
@@ -263,7 +306,116 @@ export default function Lab3D(p:Props){
  const active=runs.find(c=>c.id===route)
  const via=routes[route]||[]
  const reroute=(ps:Point[])=>saveRoutes(prev=>({...prev,[route]:ps}))
- useEffect(()=>{try{localStorage.setItem(key+'.dc',JSON.stringify(dc));localStorage.setItem(key+'.routes',JSON.stringify(routes))}catch{save(false)}},[dc,routes,key])
+ const [panel,showPanel]=useState(false)
+ const [message,notice]=useState('')
+ const snapshot3D=JSON.stringify({items:items.map(({test,...o})=>o),dc,routes})
+ useEffect(()=>{
+   if(last.current&&last.current!==snapshot3D){
+     const previous=last.current
+     remember(a=>[...a.slice(-29),previous]);redo([])
+   }
+   last.current=snapshot3D
+   try{localStorage.setItem(key,snapshot3D);save(true)}catch{save(false)}
+ },[key,snapshot3D])
+ function applyScene(data:{items:Item[],dc:Cable[],routes:Record<string,Point[]>}){
+   set(data.items);saveDC(data.dc);saveRoutes(data.routes)
+   edit('');startWire('');select('');mark([]);choose('');move(false);display(null);reference('');multiMode(false)
+   showPanel(false);notice('');heightPlane(0);simulateAir(false)
+ }
+ function restore(list:string[],back:boolean){
+   const value=list.at(-1)
+   if(!value||live)return
+   if(back){remember(list.slice(0,-1));redo(a=>[...a,snapshot3D])}
+   else{redo(list.slice(0,-1));remember(a=>[...a,snapshot3D])}
+   last.current=value;applyScene(JSON.parse(value))
+ }
+ function replaceDesign(name:string){
+   if(items.length&&!confirm('Ganti tata letak dan kabel 3D? Anda bisa mengurungkan selama editor terbuka.'))return
+   if(name==='legacy'){
+     try{
+       const read=(suffix:string,empty:string)=>JSON.parse(localStorage.getItem('robolab.lab3d.v1.'+p.board+suffix)||empty)
+       const old=read('','[]')
+       if(!Array.isArray(old)||!old.length){notice('Tidak ada desain lama untuk board ini.');return}
+       applyScene({items:old,dc:read('.dc','[]'),routes:read('.routes','{}')})
+     }catch{notice('Desain lama tidak dapat dibaca.')}
+   }else{
+     const objects=scene(name)
+     const cables=wireExample(objects,p.signals,p.power,p.ground)
+     applyScene({items:objects,dc:cables,routes:{}})
+     const relay=objects.find(o=>o.k==='relay')
+     if(relay){select(relay.id);inspect(true);fold(true)}
+   }
+ }
+ const download=(data:Blob,name:string)=>{
+   const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download='RoboLab-3D.'+name;a.click()
+   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ }
+ async function output(format:string){
+  try{
+   const ctx=sceneRef.current;if(!ctx)return
+   if(format==='JSON')download(new Blob([JSON.stringify({version:2,board:p.board,...JSON.parse(snapshot3D)})]),'json')
+   else if(format==='PNG'){
+     ctx.draw();host.current?.querySelector('canvas')?.toBlob(blob=>blob&&download(blob,'png'))
+   }else{
+     const group=new T.Group()
+     cache.current.forEach(g=>group.add(g.clone()))
+     if(format==='STL'){
+       const {STLExporter}=await import('three/examples/jsm/exporters/STLExporter.js')
+       group.scale.setScalar(1000);group.rotation.x=Math.PI/2;group.updateMatrixWorld(true)
+       download(new Blob([new STLExporter().parse(group)]),'stl')
+     }else{
+       const {GLTFExporter}=await import('three/examples/jsm/exporters/GLTFExporter.js')
+       group.updateMatrixWorld(true)
+       const binary=await new GLTFExporter().parseAsync(group,{binary:true})
+       download(new Blob([binary as ArrayBuffer]),'glb')
+     }
+   }
+   showPanel(false)
+  }catch{notice('Ekspor gagal. Coba simpan JSON.')}
+ }
+ async function importSTL(file:File){
+  try{
+    if(file.size>2000000)throw Error()
+    const {STLLoader}=await import('three/examples/jsm/loaders/STLLoader.js')
+    const data=await file.arrayBuffer()
+    if(data.byteLength>=84&&!new TextDecoder().decode(data.slice(0,12)).trimStart().startsWith('solid')&&new DataView(data).getUint32(80,true)>10000)throw Error()
+    const geo=new STLLoader().parse(data)
+    geo.rotateX(-Math.PI/2);geo.scale(.001,.001,.001);geo.computeBoundingBox()
+    const center=geo.boundingBox!.getCenter(new T.Vector3())
+    geo.translate(-center.x,-geo.boundingBox!.min.y,-center.z)
+    const vertices=Array.from(geo.getAttribute('position').array,Number)
+    geo.dispose()
+    if(vertices.length<9||vertices.length>90000||vertices.length%9||vertices.some(n=>!Number.isFinite(n)||Math.abs(n)>10000))throw Error()
+    const id='piece-'+crypto.randomUUID()
+    set(old=>[...old,{id,k:'customMesh',alias:file.name.slice(0,60),vertices,x:0,y:0,z:0,r:0}])
+    mark([]);select(id);inspect(true);showPanel(false)
+  }catch{notice('Gunakan STL dalam mm, maksimal 2 MB dan 10.000 segitiga.')}
+ }
+ async function loadFile(file:File){
+   try{
+     if(file.size>3000000)throw Error()
+     const data=JSON.parse(await file.text())
+     const valid=(p:Point)=>p&&[p.x,p.y,p.z].every(n=>Number.isFinite(n)&&Math.abs(n)<10000)
+     const good=(ps:Point[])=>Array.isArray(ps)&&ps.length<1000&&ps.every(valid)
+     if(data.version!==2||data.board!==p.board||!Array.isArray(data.items)||data.items.length>500||
+       new Set(data.items.map((o:Item)=>o.id)).size!==data.items.length||
+       !data.items.every((o:Item)=>valid(o)&&typeof o.id==='string'&&typeof o.k==='string'&&
+         (o.k!=='customMesh'||Array.isArray(o.vertices)&&o.vertices.length>=9&&o.vertices.length%9===0&&o.vertices.length<=90000&&o.vertices.every(n=>Number.isFinite(n)&&Math.abs(n)<10000))&&
+         Object.hasOwn({...structure,...equipment,...catalog,board:''},o.k)&&Number.isFinite(o.r)&&
+         [o.sx,o.sy,o.sz,o.rx,o.rz,o.opacity].every(n=>n===undefined||Number.isFinite(n))&&
+         [o.alias,o.group,o.tint].every(n=>n===undefined||typeof n==='string'))||
+       !Array.isArray(data.dc)||data.dc.length>1000||!data.dc.every((c:Cable)=>typeof c.from==='string'&&typeof c.to==='string'&&typeof c.color==='string'&&good(c.via))||
+       !data.routes||typeof data.routes!=='object'||!Object.values(data.routes as Record<string,Point[]>).every(good))throw Error()
+     if(!items.length||confirm('Buka desain ini dan ganti tata letak sekarang?'))applyScene(data)
+   }catch{notice('File tidak valid atau board berbeda. Pilih JSON 3D untuk '+p.board+'.')}
+ }
+ function arrange(distribute:boolean){
+   const sorted=subset.filter(o=>!o.locked).sort((a,b)=>a[axis]-b[axis])
+   if(!obj||sorted.length<2)return
+   const start=sorted[0][axis],delta=(sorted[sorted.length-1][axis]-start)/(sorted.length-1)
+   set(items.map(o=>{const i=sorted.indexOf(o);return i<0?o:{...o,[axis]:distribute?start+delta*i:obj[axis]}}))
+ }
+
  const attach=(from:string,to:string,color:string)=>{
   const others=dc.filter(c=>c.from!==from)
   saveDC(to?[...others,{from,to,color,via:[]}]:others)
@@ -287,16 +439,19 @@ export default function Lab3D(p:Props){
  const click=useRef((id:string,x:number,z:number,source?:string,pt?:Point&{r:number})=>{})
  click.current=(hit,x,z,source,pt)=>{
   const toolId=source??tool
-  if(!toolId&&!moving){select(hit);return}
+  if(!toolId&&!moving){
+   if(multi&&hit&&sel&&hit!==sel){mark(old=>old.includes(hit)?old.filter(id=>id!==hit):[...old,hit]);return}
+   mark([]);select(hit);if(hit)inspect(true);return
+  }
   if(Math.max(Math.abs(x),Math.abs(z))>7.5)return
-  if(moving&&!source){editItem(pt&&pt.y>0?pt:{x,z,y:0});move(false);return}
+  if(moving&&!source){editItem(pt&&mount&&pt.y>0?pt:{x,z,y:pt?.y??0});move(false);return}
   const d=devices.find(v=>v.id===toolId)
   const k=d?.k||toolId.replace('+','')
   const id=d?.id||((structure[k]||equipment[k])?'piece-'+crypto.randomUUID():p.add(k))
   if(!id)return
-  edit('');startWire('');set([...visible.filter(o=>o.id!==id),{id,k,x,z,r:pt?.r??0,y:pt?.y??0}]);select(id);choose('');move(false)
+  edit('');startWire('');set([...items.filter(o=>o.id!==id),{id,k,x,z,r:pt?.r??0,y:pt?.y??0}]);select(id);mark([]);inspect(true);choose('');move(false)
  }
- const sceneRef=useRef<{view:(s:string)=>void,pivot:T.Object3D,transform:TransformControls,root:T.Group,texture:T.Texture,draw:()=>void,reset:()=>void}|undefined>(undefined)
+ const sceneRef=useRef<{view:(s:string)=>void,pivot:T.Object3D,transform:TransformControls,root:T.Group,grid:T.GridHelper,texture:T.Texture,draw:()=>void,reset:()=>void}|undefined>(undefined)
  useEffect(()=>{
   const el=host.current!
   let renderer:T.WebGLRenderer
@@ -351,7 +506,7 @@ export default function Lab3D(p:Props){
     controls.target.copy(pivot.position);camera.position.add(delta);controls.update();draw();return
    }
    const distance=camera.position.distanceTo(controls.target)
-   const dir=direction==='Atas'?new T.Vector3(0,1,.0001):direction==='Depan'?new T.Vector3(0,0,1):new T.Vector3(1,0,0)
+   const dir=direction==='Atas'?new T.Vector3(0,1,.0001):direction==='Depan'?new T.Vector3(0,0,1):direction==='Belakang'?new T.Vector3(0,0,-1):direction==='Kiri'?new T.Vector3(-1,0,0):direction==='Isometrik'?new T.Vector3(1,1,1).normalize():new T.Vector3(1,0,0)
    camera.position.copy(controls.target).addScaledVector(dir,distance);controls.update();draw()
   }
   controls=new OrbitControls(camera,canvas)
@@ -362,7 +517,7 @@ export default function Lab3D(p:Props){
    const ratio=t.image.width/t.image.height
    t.center.set(.5,.5);t.repeat.set(Math.max(1,1.306/ratio),Math.max(1,ratio/1.306));draw()
   })
-  sceneRef.current={pivot,transform,view,root,texture,draw,reset:()=>controls.reset()}
+  sceneRef.current={pivot,transform,view,root,grid,texture,draw,reset:()=>controls.reset()}
   // Render the same meshes with one shared context, before sizing the workspace.
   const disposeModel=(group:T.Group)=>group.traverse(m=>{
    if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}
@@ -373,6 +528,7 @@ export default function Lab3D(p:Props){
   const images:Record<string,string>={}
   renderer.setSize(128,96,false)
   for(const k of Object.keys({...structure,...equipment,...electronics})){
+   if(k==='customMesh')continue
    const sample=model(k,texture)
    const bounds=new T.Box3().setFromObject(sample)
    const center=bounds.getCenter(new T.Vector3())
@@ -395,16 +551,19 @@ export default function Lab3D(p:Props){
     const face=ray.intersectObjects(root.children,true).find(h=>h.object.parent?.userData.surface)
     if(face&&face.face){
      const normal=face.face.normal.clone().transformDirection(face.object.matrixWorld)
+     if(shapes[k]&&normal.y>.99&&!interaction.current.route){
+      return {x:face.point.x,y:face.point.y,z:face.point.z,r:0}
+     }
      const v=face.point.clone().addScaledVector(normal,interaction.current.route ? .035 : .065)
      const r=Math.abs(normal.y)<.6?Math.round(Math.atan2(normal.x,normal.z)/(Math.PI/2)):0
      const y=Math.max(0,v.y-(interaction.current.route||Math.abs(normal.y)>.6?0:k==='exhaust' ? .39 : .16))
      return {x:v.x,z:v.z,y,r}
     }
    }
-   const v=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())
+   const v=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-args.current.plane),new T.Vector3())
    if(!v)return
    const n=args.current.snap?100/args.current.snap:10000
-   return {x:Math.round(v.x*n)/n,z:Math.round(v.z*n)/n,y:0,r:0}
+   return {x:Math.round(v.x*n)/n,z:Math.round(v.z*n)/n,y:args.current.plane,r:0}
   }
   function cast(e:PointerEvent){
    const b=canvas.getBoundingClientRect(),ray=new T.Raycaster()
@@ -486,7 +645,8 @@ export default function Lab3D(p:Props){
   }
   return ()=>{active=false;transform.detach();transform.dispose();guide.geometry.dispose();guide.material.dispose();clearGhost();preview.current=()=>undefined;resize.disconnect();controls.dispose();grid.dispose();texture.dispose();renderer.dispose();canvas.remove();sceneRef.current=undefined}
  },[p.light,p.asset])
- const editable=!!obj&&!active&&!moving&&!tool&&!origin&&mode!=='off'
+ useEffect(()=>{const ctx=sceneRef.current;if(ctx){ctx.grid.position.y=plane-.005;ctx.draw()}},[plane,p.light,p.asset])
+ const editable=!!obj&&!obj.locked&&!active&&!moving&&!tool&&!origin&&mode!=='off'
  useEffect(()=>{
   const ctx=sceneRef.current;if(!ctx)return
   const {transform,pivot}=ctx
@@ -501,7 +661,7 @@ export default function Lab3D(p:Props){
   transform.setRotationSnap(snap?Math.PI/12:null)
   transform.attach(pivot);ctx.draw()
  },[editable,mode,snap,sel,JSON.stringify(obj),p.asset,p.light])
- const layout=JSON.stringify([displayItems,runs,route,routes,origin,show,[...wiring.live],wiring.short,refId])
+ const layout=JSON.stringify([marked,displayItems,runs,route,routes,origin,show,[...wiring.live],wiring.short,refId])
  const cache=useRef(new Map<string,T.Group>())
  useEffect(()=>()=>{for(const g of cache.current.values())g.traverse((m:any)=>{m.geometry?.dispose();m.material?.dispose()});cache.current.clear()},[p.asset,p.light])
  useEffect(()=>{
@@ -515,13 +675,27 @@ export default function Lab3D(p:Props){
    let g=cache.current.get(o.id)
    if(!g){
     g=model(o.k,ctx.texture)
-    next[o.k]=new T.Box3().setFromObject(g)
+    if(o.k==='customMesh'&&o.vertices){
+      const geometry=new T.BufferGeometry()
+      geometry.setAttribute('position',new T.Float32BufferAttribute(o.vertices,3))
+      geometry.computeVertexNormals()
+      g.add(new T.Mesh(geometry,new T.MeshStandardMaterial({color:'#119baf'})))
+    }
+    next[boundKey(o)]=new T.Box3().setFromObject(g)
     cache.current.set(o.id,g)
    }
    g.position.set(o.x,o.y,o.z);g.rotation.copy(rotationOf(o));g.scale.copy(scaleOf(o));g.userData.id=o.id
-   g.userData.surface=['wall','glass','brick','mesh','door','frame','beam','window','rack','bench','cabinet','flat','slope','duct','roof','bed'].includes(o.k)
+   if(structure[o.k])g.traverse(node=>{
+    if(!(node instanceof T.Mesh)||!(node.material instanceof T.MeshStandardMaterial))return
+    const m=node.material
+    if(!node.userData.base)node.userData.base={color:m.color.clone(),alpha:m.opacity}
+    m.color.set(o.tint||node.userData.base.color)
+    m.opacity=node.userData.base.alpha*(o.opacity??1)
+    m.transparent=m.opacity<1;m.depthWrite=!m.transparent
+   })
+   g.userData.surface=!!shapes[o.k]||['wall','glass','brick','mesh','door','frame','beam','window','rack','bench','cabinet','flat','slope','duct','roof','bed'].includes(o.k)
    ctx.root.add(g)
-   if(o.id===sel)ctx.root.add(new T.BoxHelper(g,0xff9922))
+   if(selected.has(o.id))ctx.root.add(new T.BoxHelper(g,o.id===sel?0xff9922:0x18c6bd))
   }
   if(Object.keys(next).length)measure(old=>({...old,...next}))
   if(other&&current&&open){
@@ -581,9 +755,34 @@ export default function Lab3D(p:Props){
  const range=(name:string,n:number,max:number,fn:(v:number)=>void,min=0,step=1)=><label>{name} {n} <input type="range" min={min} max={max} step={step} value={n} onChange={e=>fn(+e.target.value)}/></label>
  return <div className="rl-builder" style={{display:'flex',flexDirection:'column',flex:1,minHeight:0,overflowY:'auto',color:p.light?'#142d42':'#edf6ff'}}>
  <style>{'.rl-builder .rl-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:6px;font-size:12px}.rl-builder :is(button,select){background:'+(p.light?'#e0ebf5':'#253c55')+'!important;color:inherit!important;padding:6px 9px;border-radius:7px;cursor:pointer;max-width:100%}.rl-builder input{vertical-align:middle;width:90px}'}</style>
+ <div className="rl-row design-tabs">
+  <button aria-pressed={!folded&&category!==3} onClick={()=>{tab(4);fold(false);search('');choose('');startWire('');edit('')}}>Bentuk</button>
+  <button aria-pressed={!folded&&category===3} onClick={()=>{tab(3);fold(false);search('');choose('');showAll(true)}}>Wiring</button>
+  <button aria-expanded={panel} onClick={()=>{notice('');showPanel(!panel)}}>Desain ▾</button>
+  <button aria-pressed={multi} onClick={()=>{mark([]);multiMode(!multi)}}>{multi?'Selesai · '+subset.length:'Pilih banyak'}</button>
+  <select aria-label="Pandangan kamera" value="" onChange={e=>sceneRef.current?.view(e.target.value)}>
+    <option value="" disabled>Kamera</option>
+    {['Atas','Depan','Belakang','Kiri','Kanan','Isometrik'].map(v=><option key={v}>{v}</option>)}
+  </select>
+  <small role="status">{saved?'Tersimpan lokal':'Gagal menyimpan'} · {visible.length} objek</small>
+ </div>
+ {panel&&<section className="design-project">
+   <strong>Mulai dari template</strong>
+   <small>Objek dapat diedit. Hubungkan pin dan program melalui simulator.</small>
+   <div>{scenes.map(name=><button key={name} onClick={()=>replaceDesign(name)}>{name}</button>)}</div>
+   <strong>File desain</strong>
+   <div><button onClick={()=>replaceDesign('legacy')}>Salin desain lama</button>
+    <label>Buka JSON <input type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];if(f)void loadFile(f);e.target.value=''}}/></label>
+    <label>Impor STL (mm) <input type="file" accept=".stl" onChange={e=>{const f=e.target.files?.[0];if(f)void importSTL(f);e.target.value=''}}/></label>
+    {['JSON','STL','GLB','PNG'].map(f=><button key={f} onClick={()=>void output(f)}>Ekspor {f}</button>)}
+   </div>
+   <small>JSON menyimpan tata letak dan kabel 3D. Kode dan komponen rangkaian tetap di Circuit. STL (mm) dan GLB memuat model tanpa kabel.</small>
+   <strong role="status">{message}</strong>
+   <button onClick={()=>showPanel(false)}>Tutup</button>
+ </section>}
  <div className="rl-row">
  <button type="button" aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'＋ Katalog':'− Katalog'}</button>
- {!folded&&['Bangunan','Elektronik','Rangkaian saya','Greenhouse DC'].map((name,i)=><button key={name} type="button" aria-pressed={category===i} style={{outline:category===i?'2px solid #14b8a6':'none'}} onClick={()=>{tab(i);search('');choose('');move(false)}}>{name}</button>)}
+ {!folded&&['Bangunan','Elektronik','Rangkaian saya','Daya DC','Bentuk & objek'].map((name,i)=><button key={name} type="button" aria-pressed={category===i} style={{outline:category===i?'2px solid #14b8a6':'none'}} onClick={()=>{tab(i);search('');choose('');move(false)}}>{name}</button>)}
  {!folded&&<input type="search" aria-label="Cari objek" placeholder={'Cari dari '+allCards.length+' objek'} value={query} onChange={e=>search(e.target.value)} style={{width:155,background:'transparent',color:'inherit',border:'1px solid currentColor',padding:5,borderRadius:8}}/>}
  <button onClick={()=>sceneRef.current?.reset()}>Reset kamera</button>
  {(tool||moving)?<><b>Klik titik pada grid</b><button onClick={()=>{choose('');move(false)}}>Batal</button></>:<span>Seret kartu ke grid atau klik lalu tempatkan</span>}
@@ -656,13 +855,18 @@ export default function Lab3D(p:Props){
  </button>)}
  </div>}
  <div className="rl-row">
- <button onClick={()=>setMount(!mount)}>{mount?'Tempel permukaan ✓':'Grid lantai'}</button>
+ {boxA&&<button onClick={()=>{heightPlane(boxA.max.y);setMount(false)}}>Bidang di atas objek</button>}
+ {plane!==0&&<button onClick={()=>heightPlane(0)}>Y {tidy(plane*100)} cm · Kembali ke lantai</button>}
+ <button onClick={()=>setMount(!mount)}>{mount?'Tempel permukaan ✓':'Bidang kerja'}</button>
  <button onClick={()=>showAll(!show)}>{show?'Sembunyikan kabel':'Tampilkan kabel'}</button>
  {category===3&&!origin&&!active&&<span>Mulai dengan board, relay, catu daya, lalu kipas. Pilih perangkat untuk menyambung kabel.</span>}
+ <button aria-pressed={environment} onClick={()=>simulateAir(!environment)} title="Model edukatif saat program berjalan. Kipas mendinginkan, pompa menaikkan kelembapan dan lampu menambah panas.">Iklim {environment?p.sensors.temp+' °C · '+(p.sensors.humidity??60)+'%':'otomatis'}</button>
  {wiring.short&&<b>Hubung singkat DC · beban dimatikan</b>}
  {origin&&<><b>{endName(origin)} → pilih terminal kedua</b><button onClick={()=>startWire('')}>Batal</button></>}
  {active&&<><b>Klik dinding untuk belokan berikutnya. Seret titik kuning untuk menggeser.</b>
  <button disabled={!via.length} onClick={()=>reroute(via.slice(0,-1))}>Urungkan titik</button>
+ <button onClick={()=>reroute([{x:active.b.x,y:active.a.y,z:active.a.z},{x:active.b.x,y:active.b.y,z:active.a.z}])}>Siku XYZ</button>
+ <span>{tidy(100*[...via,active.b].reduce((total,pt,i)=>{const a=i?via[i-1]:active.a;return total+Math.hypot(pt.x-a.x,pt.y-a.y,pt.z-a.z)},0))} cm</span>
  <button onClick={()=>reroute([])}>Luruskan</button>
  <button onClick={()=>edit('')}>Selesai</button></>}
  </div>
@@ -683,17 +887,56 @@ export default function Lab3D(p:Props){
  <label>Langkah <select value={snap} onChange={e=>setSnap(+e.target.value)}>{[0,1,5,10,25,50,100].map(n=><option key={n} value={n}>{n?n+' cm':'Bebas'}</option>)}</select></label>
  <button disabled={!past.length} onClick={()=>restore(past,true)}>Urungkan</button>
  <button disabled={!future.length} onClick={()=>restore(future,false)}>Ulangi</button>
- {['Atas','Depan','Kanan'].map(v=><button key={v} onClick={()=>sceneRef.current?.view(v)}>{v}</button>)}
+
  {obj&&editable&&<button onClick={()=>sceneRef.current?.view('Fokus')}>Fokus objek</button>}
  {obj&&<button onClick={()=>inspect(!open)}>{open?'Tutup properti':'Properti'}</button>}
  </div>
  <div className="rl-stage">
  <div style={{position:'relative',flex:1,minWidth:0,minHeight:200}}>
  {error||<div ref={host} style={{position:'absolute',inset:0,overflow:'hidden',cursor:tool||moving?'crosshair':'grab'}}/>}
+ <div className="design-cube" aria-label="Arah kamera">
+  {['Atas','Depan','Kanan'].map(dir=><button aria-label={dir} key={dir} onClick={()=>sceneRef.current?.view(dir)}>{dir}</button>)}
+ </div>
  {dims&&<span style={{position:'absolute',left:8,bottom:8,background:'#0f243bdd',color:'white',borderRadius:8,fontSize:11,padding:'5px 9px',pointerEvents:'none'}}>X {tidy(dims.x*100)} · Y {tidy(dims.y*100)} · Z {tidy(dims.z*100)} cm</span>}
  </div>
  {current&&open&&<aside key={current.id} className="rl-inspector">
- <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>{label(current)}</strong><button onClick={()=>inspect(false)} aria-label="Tutup properti">×</button></div>
+ <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>{current.alias||label(current)}</strong><button onClick={()=>inspect(false)} aria-label="Tutup properti">×</button></div>
+ <input aria-label="Nama objek" style={{width:'100%',padding:6,color:'inherit',background:'transparent',border:'1px solid #8798a9',borderRadius:8}} placeholder={label(current)} value={current.alias||''} onChange={e=>patch({alias:e.target.value.slice(0,60)})}/>
+ <div className="design-flex">
+  <button onClick={()=>patch({locked:!current.locked})}>{current.locked?'Buka kunci':'Kunci posisi'}</button>
+  {structure[current.k]&&<>
+    <label>Warna <input style={{width:34}} type="color" value={current.tint||'#119baf'} onChange={e=>patch({tint:e.target.value})}/></label>
+    <label>Opasitas <input type="range" min=".15" max="1" step=".05" value={current.opacity??1} onChange={e=>patch({opacity:Number(e.target.value)})}/></label>
+    <button onClick={()=>patch({tint:undefined,opacity:undefined})}>Warna asli</button>
+  </>}
+ </div>
+ <details open={multi||undefined}>
+  <summary>Susun objek · {subset.length}</summary>
+  <div className="design-flex">
+   <label>Sumbu <select value={axis} onChange={e=>along(e.target.value as Axis)}>{axes.map(a=><option key={a} value={a}>{a.toUpperCase()}</option>)}</select></label>
+   {subset.length>1&&<>
+    {obj&&subset.length===2&&subset.every(o=>o.k==='cube'&&!o.locked&&!o.r&&!o.rx&&!o.rz)&&<>
+      <small>Box utama dipotong Box kedua. Urungkan untuk mengedit bentuk asal.</small>
+      {['Gabung','Potong','Irisan'].map(op=><button key={op} onClick={()=>{
+        const result=booleanBox(obj,subset.find(o=>o.id!==obj.id)!,op)
+        if(!result){alert('Hasil kosong. Periksa posisi kedua Box.');return}
+        set([...items.filter(o=>!selected.has(o.id)),result]);select(result.id);multiMode(false);mark([])
+      }}>{op}</button>)}
+    </>}
+    <button onClick={()=>{const group=crypto.randomUUID();set(items.map(o=>selected.has(o.id)?{...o,group}:o));mark([]);multiMode(false)}}>Grup geser</button>
+    <button onClick={()=>arrange(false)}>Sejajar</button>
+    <button disabled={subset.length<3} onClick={()=>arrange(true)}>Ratakan jarak</button>
+   </>}
+   {current.group&&<button onClick={()=>{set(items.map(o=>o.group===current.group?{...o,group:undefined}:o));mark([])}}>Pisahkan</button>}
+   {subset.every(o=>structure[o.k]||equipment[o.k])&&<>
+    <select value={pattern} aria-label="Pola" onChange={e=>repeat(e.target.value)}>{['Linear','Kisi','Lingkaran'].map(n=><option key={n}>{n}</option>)}</select>
+    <label>Salinan <Numeric name="Salinan" n={count} step={1} apply={n=>times(Math.min(32,Math.max(1,Math.round(n))))}/></label>
+    <label>{pattern==='Lingkaran'?'Radius':'Langkah'} cm <Numeric name="Jarak salinan" n={pitch} step={1} apply={n=>spacing(Math.max(-1000,Math.min(1000,n)))}/></label>
+    <button disabled={!pitch||items.length+count*subset.length>500} onClick={()=>set([...items,...copies(subset,axis,count,pitch/100,pattern)])}>Buat pola</button>
+   </>}
+  </div>
+ </details>
+
  <div className="rl-values"><small>cm / °</small>{axes.map((a,i)=><b key={a} style={{color:(p.light?['#b91c1c','#06714e','#1245ac']:['#ff9292','#6af3bb','#8dc4ff'])[i]}}>{a.toUpperCase()}</b>)}
  <span>Posisi</span>{axes.map(a=><Numeric key={'p'+a} name={'Posisi '+a} n={current[a]*100} step={snap||.1} apply={v=>editItem({[a]:v/100})}/>)}
  {dims&&<><span>Ukuran</span>{axes.map(a=><Numeric key={'s'+a} name={'Ukuran lokal '+a} n={dims[a]*100} step={snap||.1} apply={v=>resizeAxis(a,v)}/>)}</>}
@@ -718,20 +961,20 @@ export default function Lab3D(p:Props){
  </aside>}
  </div>
  <div style={{maxHeight:'34%',overflow:'auto'}}>
- <div className="rl-row"><select aria-label="Objek terpasang" value={obj?.id||''} onChange={e=>{select(e.target.value);move(false);choose('')}}>
+ <div className="rl-row"><select aria-label="Objek terpasang" value={obj?.id||''} onChange={e=>{mark([]);select(e.target.value);move(false);choose('')}}>
  <option value="">Objek ({visible.length})</option>{visible.map(o=><option key={o.id} value={o.id}>{label(o)} ({tidy(o.x*100)}, {tidy(o.z*100)} cm)</option>)}</select>
  {obj&&<>
  {(structure[obj.k]||equipment[obj.k])&&<button onClick={()=>{
   const id='piece-'+crypto.randomUUID()
   const step=(snap||1)/100
   const width=boxA?boxA.max.x-boxA.min.x:1
-  set([...items,{...obj,id,test:false,x:obj.x+Math.ceil(width/step)*step}])
-  select(id);reference(obj.id);edit('');startWire('');choose('');move(false);inspect(true)
+  set([...items,{...obj,id,locked:false,group:undefined,test:false,x:obj.x+Math.ceil(width/step)*step}])
+  mark([]);select(id);reference(obj.id);edit('');startWire('');choose('');move(false);inspect(true)
  }}>Duplikat</button>}
- <button onClick={()=>{edit('');startWire('');move(true);choose('')}}>Pindah</button>
+ <button disabled={obj.locked} onClick={()=>{edit('');startWire('');move(true);choose('')}}>Pindah</button>
  <button onClick={()=>editItem({r:(obj.r+1)%4})}>Putar 90°</button>
  <button onClick={()=>editItem({sx:1,sy:1,sz:1,rx:0,rz:0,r:0})}>Pulihkan bentuk</button>
- <button onClick={()=>{saveDC(dc.filter(w=>![w.from,w.to].some(v=>v.startsWith(sel+'|'))));edit('');startWire('');set(visible.filter(o=>o.id!==sel));select('');move(false)}}>{dev?'Lepas dari 3D':'Hapus'}</button>
+ <button disabled={obj.locked} onClick={()=>{saveDC(dc.filter(w=>![w.from,w.to].some(v=>v.startsWith(sel+'|'))));edit('');startWire('');set(items.filter(o=>o.id!==sel));select('');move(false)}}>{dev?'Lepas dari 3D':'Hapus'}</button>
  </>}</div>
  {obj&&equipment[obj.k]&&<div className="rl-row">
  <b>{unitsLabel(obj)} · {obj.k==='supply'?wiring.short?'Proteksi':'Aktif':wiring.live.has(obj.id)?'ON':'OFF'}</b>
@@ -773,6 +1016,6 @@ export default function Lab3D(p:Props){
  {dev.k==='pot'&&range('Posisi %',dev.value??0,100,v=>p.pot(sel,v))}
  {dev.k==='button'&&<button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);p.press(sel,true)}} onLostPointerCapture={()=>p.press(sel,false)}>Tahan untuk menekan</button>}
  </div>}
- <div className="rl-row">{saved?'Tata letak lokal per board · Pilih komponen untuk wiring · Bangunan hanya visual':'Tata letak tidak dapat disimpan'}</div>
+
  </div></div>
 }

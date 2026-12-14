@@ -198,6 +198,7 @@ interface SimulatorProps {
   themeMode?: 'dark' | 'light';
 
   // 3D Robot Simulator props
+  designScope?: string;
   initialLabOpen?: boolean;
   onLabChange?: (open: boolean) => void;
   simulatorMode?: 'robot' | 'circuit';
@@ -362,7 +363,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   wifiPassword = '',
   onWifiPasswordChange,
   themeMode = 'dark',
-  initialLabOpen = false, onLabChange,
+  designScope = 'local', initialLabOpen = false, onLabChange,
   simulatorMode: simulatorModeProp,
   onSimulatorModeChange,
   robotHardwareConfig: robotHwProp,
@@ -2558,11 +2559,11 @@ export const Simulator: React.FC<SimulatorProps> = ({
     <div className={`sim-workbench w-full h-full flex flex-col ${isLight ? 'bg-slate-100/80 text-slate-800' : 'bg-[#08090f] text-slate-200'} overflow-hidden rounded-2xl select-none transition-colors`}>
       {simulatorModeProp === undefined && modeSwitcherHeader}
       <div className="flex items-center gap-2 px-3 py-1 text-xs font-bold">
-        <button type="button" className="sim-solid-accent rounded-lg px-3 py-2 text-white" style={{background:'var(--sim-solid-fill)',color:'#fff'}} onClick={()=>setLabOpen(!labOpen)}>{labOpen?'← Rangkaian':'Bangun 3D'}</button>
+        <button type="button" className="sim-solid-accent rounded-lg px-3 py-2 text-white" style={{background:'var(--sim-solid-fill)',color:'#fff'}} onClick={()=>setLabOpen(!labOpen)}>{labOpen?'← Rangkaian':'3D Design'}</button>
         {labOpen && <span>{board} · {isRunning?'Berjalan':'Siap'}</span>}
       </div>
       {labOpen ? <React.Suspense fallback={<span>Memuat lab 3D…</span>}>
-        <Lab3D running={isRunning} power={boardContacts.filter(b=>powerPins.includes(b.id)).map(b=>b.id)}
+        <Lab3D scope={designScope} running={isRunning} power={boardContacts.filter(b=>powerPins.includes(b.id)).map(b=>b.id)}
           ground={boardContacts.filter(b=>gndPins.includes(b.id)).map(b=>b.id)}
           signals={boardContacts.filter(b=>checkLedPinMatch(b)).map(b=>b.id)}
           high={boardContacts.filter(b=>isRunning&&checkLedPinMatch(b)&&getPinBrightness(b)>=.5).map(b=>b.id)}
@@ -2570,7 +2571,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
           catalog={Object.fromEntries(wokwiParts.map(tag=>[tag,wokwiPartName(tag)]))}
           adjust={(id,value)=>setCatalogInputLevels(old=>({...old,[id]:value}))}
           auto={boardGeometry.asset?undefined:()=>runAutoWire(activeComponents)}
-          key={board} board={board} light={isLight}
+          key={JSON.stringify([designScope,board])} board={board} light={isLight}
           asset={boardGeometry.asset || (board==='Arduino Uno'?'./Arduino-Fixed.svg':board==='BBC micro:bit'?'./microbit.svg':isEsp8266?'./nodemcu.png':'./1666364456Esp32_devkitc_v4.svg')}
           add={handleAddComponent} sensors={sensorData} change={onSensorDataChange}
           press={pressLabButton} pot={(id,n)=>{if(id==='pot')setPotValue(n);setExtraPotValues(prev=>({...prev,[id]:n}))}}

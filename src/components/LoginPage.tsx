@@ -85,7 +85,7 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
   const items=[
     [t('Robot','Robot'),t('Program robot.','Code a robot.'),t('Taklukkan lintasan.','Master the track.'),t('Susun logika pemrograman, atur sensor dan motor, lalu uji strategi melalui simulator robot 3D.','Program the sensors and motors, then test your strategy in the 3D robot simulator.'),t('Urai robot','Explode view'),t('Rakit kembali','Reassemble')],
     [t('Rangkaian','Circuit'),t('Rakit sirkuit.','Build a circuit.'),t('Tulis kode.','Write code.'),t('Unggah kode langsung ke perangkat fisik atau simulasikan rangkaian.','Upload code directly to your device or simulate your circuit.'),t('Nyalakan LED','Turn LED on'),t('Matikan LED','Turn LED off')],
-    ['Greenhouse',t('Bangun sistem.','Build a system.'),t('Wujudkan otomasi.','Automate it.'),t('Pantau suhu, atur kipas, dan jalankan penyiraman otomatis di rumah kaca virtual.','Monitor temperature, control the fan and automate watering in a virtual greenhouse.'),t('Mulai penyiraman','Start watering'),t('Matikan penyiraman','Stop watering')]
+    ['3D Design',t('Bangun duniamu','Build your world'),t('dalam 3D.','in 3D.'),t('Rancang objek, pasang komponen elektronik, dan hidupkan desainmu dengan kode.','Design objects, wire electronics and bring your ideas to life with code.'),t('Mulai penyiraman','Start watering'),t('Matikan penyiraman','Stop watering')]
   ];
   const item=items[tab];
   const Action=[Layers,Power,Droplets][tab];

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Home, Blocks, CircuitBoard, FolderOpen, GraduationCap, Settings, HelpCircle, MoreHorizontal, PanelLeft, Bot, Sprout } from 'lucide-react';
+import { Home, Blocks, CircuitBoard, FolderOpen, GraduationCap, Settings, HelpCircle, MoreHorizontal, PanelLeft, Bot, Box } from 'lucide-react';
 import type { LangCode } from '../../i18n';
 import { t } from '../../i18n';
 
@@ -69,7 +69,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const modes = [
     {key:'circuit',icon:CircuitBoard,label:'Circuit',run:()=>launch('circuit')},
     {key:'robot',icon:Bot,label:'Robot',run:()=>launch('robot')},
-    {key:'greenhouse',icon:Sprout,label:'Greenhouse',run:()=>launch('greenhouse')}
+    {key:'greenhouse',icon:Box,label:'3D Design',run:()=>launch('greenhouse')}
   ];
   const toggle = wide ? (id?'Ringkas menu':'Collapse menu') : (id?'Perluas menu':'Expand menu');
   return <nav ref={root} aria-label={id?'Navigasi utama':'Main navigation'}

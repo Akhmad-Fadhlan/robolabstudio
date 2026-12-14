@@ -3501,6 +3501,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     localStorage.setItem('robolab_show_explorer', JSON.stringify(showExplorer));
   }, [showExplorer]);
 
+  const [designCode,setDesignCode]=useState(false);
   const [startInLab,setStartInLab] = useState(false);
   useEffect(() => { if (currentTab !== 'simulator') setStartInLab(false) },[currentTab]);
   const [customLibProjects, setCustomLibProjects] = useState<any[]>([]);
@@ -10009,7 +10010,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       <div className="orb orb-cyan" style={{width: 300, height: 300, top: '40%', left: '40%', opacity: 0.2, animationDelay: '8s'}} />
       
       {/* 1 & 2. TOP HEADER & ACTIONS TOOLBAR */}
-            <TopMenuBar simulation={simulatorMode === "robot" ? "Robot" : startInLab ? "Greenhouse" : "Circuit"} 
+            <TopMenuBar simulation={simulatorMode === "robot" ? "Robot" : startInLab ? "3D Design" : "Circuit"} 
         isSerialConnected={isSerialConnected}
         connectedPort={connectedPort}
         themeMode={themeMode}
@@ -10608,7 +10609,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             <div className={`absolute inset-0 p-2 sm:p-3 flex flex-col min-w-0 min-h-0 overflow-hidden transition-colors ${themeMode === 'light' ? 'bg-transparent text-slate-900' : 'bg-[#090a0f] text-slate-100'}`}>
               <div className="lab-surface mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border p-2 shadow-sm">
                 <div className="flex min-w-0 flex-wrap items-center gap-1" aria-label="Mode simulator">
-                  <button type="button" onClick={() => launchSimulation('circuit')} aria-pressed={simulatorMode === 'circuit'}
+                  <button type="button" onClick={() => launchSimulation('circuit')} aria-pressed={simulatorMode === 'circuit' && !startInLab}
                     className="lab-control flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold">
                     <Cpu className="size-4" /> Rangkaian
                   </button>
@@ -10616,6 +10617,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     className="lab-control flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold">
                     <Activity className="size-4" /> Robot
                   </button>
+                  <button type="button" className="lab-control rounded-lg px-2.5 py-2 text-xs font-semibold"
+                    aria-pressed={startInLab && simulatorMode==='circuit'} onClick={()=>launchSimulation('greenhouse')}>3D Design</button>
+                  {startInLab && simulatorMode==='circuit' && <button className="lab-control rounded-lg px-2.5 py-2 text-xs font-semibold"
+                    aria-pressed={designCode} onClick={()=>setDesignCode(v=>!v)}>{designCode?'Fokus 3D':'Blok & Kode'}</button>}
                   {simulatorMode === 'robot' && (
                     <button
                       type="button"
@@ -10777,7 +10782,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
               {/* Simulator workspace */}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto lg:flex-row lg:overflow-hidden">
                 {/* Simulator Blockly and code editor (collapsible in Robot Arena Focus mode) */}
-                  {!(simulatorMode === 'robot' && robotArenaFocus) && (
+                  {!(simulatorMode === 'robot' ? robotArenaFocus : startInLab && !designCode) && (
                   <div
                     id="sim-coding-pane"
                     className={`sim-coding-pane flex min-w-0 shrink-0 flex-col gap-2 transition-opacity duration-200 ${
@@ -11071,7 +11076,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                   )}
 
                 {/* RIGHT PANE: Hardware Circuit / 3D Robot Simulator + Collapsible Virtual Serial Console */}
-                {!(simulatorMode === 'robot' && robotArenaFocus) && (
+                {!(simulatorMode === 'robot' ? robotArenaFocus : startInLab && !designCode) && (
                   <SimulatorDivider value={simCodingWidth} onChange={setSimCodingWidth} />
                 )}
                 <div id="sim-preview-pane" className="flex min-h-[480px] min-w-0 flex-1 flex-col gap-2 lg:min-h-0">
@@ -11109,6 +11114,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       onWifiPasswordChange={setWifiPassword}
                       onSensorDataChange={(newData) => setSensorData(prev => ({ ...prev, ...newData }))}
                       themeMode={themeMode}
+                      designScope={JSON.stringify([authUser?.id??'local',projectName])}
                       initialLabOpen={startInLab} onLabChange={setStartInLab}
                       simulatorMode={simulatorMode}
                       onSimulatorModeChange={handleSimulatorModeChange}
