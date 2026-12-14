@@ -6,7 +6,7 @@ import {
   FolderOpen, Save, Check, Upload, Package, 
   MoreHorizontal, Cpu, Settings, 
   HelpCircle, Info, MessageSquare, Code, 
-  Search, Sliders, RefreshCw, LogOut, Globe
+  Search, Sliders, RefreshCw, LogOut, Globe, UserRound, ChevronDown, Maximize, Minimize
 } from 'lucide-react';
 import type { LangCode } from '../../i18n';
 import { LANGUAGES, t } from '../../i18n';
@@ -66,6 +66,7 @@ interface TopMenuBarProps {
   isLocalBridgeOnline?: boolean;
   onOpenCompilerBridge?: () => void;
   currentTab?: string;
+  simulation?: string;
 }
 
 export const TopMenuBar: React.FC<TopMenuBarProps> = ({
@@ -107,7 +108,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onRequestWebPort,
   isLocalBridgeOnline = false,
   onOpenCompilerBridge,
-  currentTab = 'ide',
+  currentTab = 'ide', simulation,
 }) => {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
@@ -148,13 +149,36 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   const isFileModified = files[activeFile] !== savedFiles[activeFile];
   const isIdeTab = currentTab === 'ide';
 
+  const id = language === 'id';
+  const [account,setAccount] = useState(false);
+  const [focus,setFocus] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const title = ({home:id?'Beranda':'Home', packages:'Library', learning:id?'Belajar':'Learn',
+    simulator:simulation || 'Simulator', ide:activeFile || 'Editor'} as Record<string,string>)[currentTab];
+  useEffect(()=>{setFocus(false);setAccount(false);setToolsOpen(false)},[currentTab]);
+  useEffect(()=>{
+    function outside(e:PointerEvent){
+      if(!accountRef.current?.contains(e.target as Node)) setAccount(false);
+    }
+    function escape(e:KeyboardEvent){
+      if(e.key!=='Escape') return;
+      if(account) accountRef.current?.querySelector('button')?.focus();
+      else if(!showLangMenu && !showMoreMenu && !showBoardSelector) setFocus(false);
+      setAccount(false);setShowLangMenu(false);setShowMoreMenu(false);
+    }
+    document.addEventListener('pointerdown',outside);
+    document.addEventListener('keydown',escape);
+    return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape)};
+  },[account,showLangMenu,showMoreMenu,showBoardSelector]);
+  const focusLabel = focus ? (id?'Keluar mode fokus':'Exit focus mode') : (id?'Mode fokus':'Focus mode');
+
   // Helper: get translation for topBar section
   const tb = (key: string) => t(language, 'topBar', key);
 
   const currentLang = LANGUAGES.find(l => l.code === language) || LANGUAGES[1];
 
   return (
-    <div className="studio-topbar lab-surface relative z-[200] flex shrink-0 select-none flex-col border-b shadow-sm">
+    <div data-focus={focus} data-dark={isDark} className="studio-topbar lab-surface relative z-[200] flex shrink-0 select-none flex-col border-b shadow-sm">
       {/* 1. TOP HEADER & MAIN TOOLBAR */}
       <div className="studio-strip px-2 sm:px-3 flex items-center justify-between gap-1 sm:gap-2 border-b border-white/5 overflow-x-auto overflow-y-hidden no-scrollbar flex-shrink-0 flex-nowrap">
         
@@ -171,17 +195,18 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                 <span className={isDark ? 'text-slate-100' : 'text-[#0B2E70]'}>RoboLab</span>
                 <span className={isDark ? 'text-amber-400 font-semibold' : 'text-[#D98B0A] font-semibold'}>Studio</span>
               </h1>
+              <div className="rl-title" title={title}>{title}{isIdeTab && isFileModified && ' •'}</div>
             </div>
           </div>
 
           {/* Primary Action Buttons */}
-          <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
+          {isIdeTab && <div className="rl-actions flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
             <button
               onClick={handleNativeOpenFile}
               className={`flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer flex-shrink-0 shadow-sm ${
                 isDark ? 'hover:bg-white/10 text-slate-200' : 'bg-amber-100/70 hover:bg-amber-200/80 text-amber-900 border border-amber-200/90'
               }`}
-              title="Buka file kode atau HEX (Ctrl+O)"
+              title={tb("open")+" (Ctrl+O)"}
             >
               <FolderOpen className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
               <span >{tb('open')}</span>
@@ -192,7 +217,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
               className={`flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer relative flex-shrink-0 shadow-sm ${
                 isDark ? 'hover:bg-white/10 text-slate-200' : 'bg-sky-100/70 hover:bg-sky-200/80 text-sky-900 border border-sky-200/90'
               }`}
-              title="Simpan File (Ctrl+S)"
+              title={tb("save")+" (Ctrl+S)"}
             >
               <Save className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
               <span >{tb('save')}</span>
@@ -243,7 +268,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                         background: 'var(--accent-gradient, linear-gradient(135deg, #0ea5e9, #0284c7))',
                         boxShadow: '0 4px 12px rgba(var(--accent-rgb, 14, 165, 233), 0.35)',
                       }}
-                      title="Upload to Hardware"
+                      data-upload title={id?"Unggah ke perangkat":"Upload to hardware"}
                     >
                       <Upload className="w-3.5 h-3.5 flex-shrink-0 !text-white text-white-force" />
                       <span className="hidden xl:inline font-bold !text-white text-white-force">{tb('upload')}</span>
@@ -374,12 +399,12 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                 document.body
               )}
             </div>
-          </div>
+          </div>}
         </div>
 
-        <button className="studio-disclosure" aria-expanded={toolsOpen} aria-controls="studio-tools" onClick={() => setToolsOpen(!toolsOpen)}>{language === "id" ? "Alat proyek" : "Project tools"} {toolsOpen ? "−" : "+"}</button>
+        {isIdeTab && <button className="studio-disclosure" aria-expanded={toolsOpen} aria-controls="studio-tools" onClick={() => setToolsOpen(!toolsOpen)}>{language === "id" ? "Alat proyek" : "Project tools"} {toolsOpen ? "−" : "+"}</button>}
         {/* Right: Mode Switchers, Selectors & Command Palette Trigger */}
-        <div id="studio-tools" data-open={toolsOpen} className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0">
+        {isIdeTab && <div id="studio-tools" data-open={toolsOpen} className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0">
           {isIdeTab && (
             <>
               {/* Mode Switcher: Student Mode vs Professional Mode */}
@@ -524,19 +549,25 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                   isDark ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400' : 'bg-emerald-100 border-emerald-200 text-emerald-700'
                 }`} title={`Connected to ${connectedPort}`}>
                   <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse flex-shrink-0" />
-                  <span className="text-[11px] uppercase tracking-wide hidden xl:inline">{tb('connected')}</span>
+                  <span className="text-[11px] tracking-wide">{tb('connected')}</span>
                 </div>
               ) : (
                 <div className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 border flex-shrink-0 shadow-sm font-extrabold ${
                   isDark ? 'bg-rose-500/15 border-rose-500/30 text-rose-400' : 'bg-rose-100 border-rose-200 text-rose-700'
                 }`} title="Disconnected">
                   <span className="w-2 h-2 bg-rose-500 rounded-full flex-shrink-0" />
-                  <span className="text-[11px] uppercase tracking-wide hidden xl:inline">{tb('disconnected')}</span>
+                  <span className="text-[11px] tracking-wide">{tb('disconnected')}</span>
                 </div>
               )}
             </>
           )}
 
+        </div>}
+        <div className="rl-global">
+          {(isIdeTab || currentTab==='simulator') &&
+            <button title={focusLabel} aria-label={focusLabel} aria-pressed={focus} onClick={()=>setFocus(!focus)}>
+              {focus?<Minimize size={18}/>:<Maximize size={18}/>}
+            </button>}
           {/* Command Palette / Search Button */}
           <button
             onClick={onOpenCommandPalette}
@@ -552,7 +583,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                   }
                 : undefined
             }
-            title="Pencarian & Command Palette (Ctrl + K)"
+            aria-label={tb("search")} title={tb("search")+" (Ctrl + K)"}
           >
             <Search className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--accent-primary)' }} />
             <span className="text-xs font-bold hidden xl:inline">{tb('search')}</span>
@@ -574,7 +605,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                   ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
                   : 'bg-[var(--theme-pill-bg,#e0f2fe)] border-[var(--theme-pill-border,#bae6fd)] text-[var(--theme-pill-text,#075985)] hover:opacity-90 font-bold'
               }`}
-              title={tb('changeLanguage')}
+              aria-expanded={showLangMenu} title={tb('changeLanguage')}
             >
               <Globe className="w-3.5 h-3.5 flex-shrink-0" />
               <span className="text-xs font-bold hidden sm:inline">{currentLang.flag}</span>
@@ -635,40 +666,23 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
             )}
           </div>
 
-          {/* User Avatar + Logout */}
-          {(userEmail || onSignOut) && (() => {
-            const initial = ((userName || userEmail || 'U').trim().charAt(0) || 'U').toUpperCase();
-            const displayName = userName || userEmail || 'User';
-            return (
-              <div className={`flex items-center gap-1.5 flex-shrink-0 pl-1 border-l ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
-                <div className="flex items-center gap-1.5" title={`${displayName} (${userEmail})`}>
-                  <div
-                    className="w-6 h-6 rounded-full border border-white/30 flex items-center justify-center flex-shrink-0 shadow-sm font-bold text-white text-[11px] select-none tracking-tight"
-                    style={{ background: 'var(--accent-gradient, linear-gradient(135deg, #0ea5e9, #0284c7))' }}
-                  >
-                    {initial}
-                  </div>
-                  <span className={`text-[11px] font-semibold hidden 2xl:inline max-w-[115px] truncate ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                    {displayName}
-                  </span>
-                </div>
-                {onSignOut && (
-                  <button
-                    id="btn-logout"
-                    onClick={onSignOut}
-                    title="Logout"
-                    className={`p-1 rounded-lg transition cursor-pointer flex-shrink-0 ${
-                      isDark
-                        ? 'hover:bg-red-500/15 text-slate-400 hover:text-red-400'
-                        : 'hover:bg-red-50 text-slate-500 hover:text-red-600'
-                    }`}
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            );
-          })()}
+          {(userEmail || onSignOut) && <div ref={accountRef} className="rl-account"
+            onBlur={e=>{if(e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))setAccount(false)}}>
+            <button aria-label={id?'Akun saya':'My account'} aria-expanded={account}
+              onClick={()=>setAccount(!account)}>
+              <UserRound size={21}/><span>{userName?.split(' ')[0]}</span><ChevronDown size={14}/>
+            </button>
+            {account && <div className="rl-pop">
+              <strong>{userName || (id?'Akun saya':'My account')}</strong>
+              <small>{userEmail}</small>
+              <button onClick={()=>{setAccount(false);setShowSettingsModal(true)}}>
+                <Settings size={18}/>{id?'Pengaturan':'Settings'}
+              </button>
+              {onSignOut && <button id="btn-logout" onClick={()=>{setAccount(false);onSignOut()}}>
+                <LogOut size={18}/>{id?'Keluar':'Sign out'}
+              </button>}
+            </div>}
+          </div>}
         </div>
 
       </div>

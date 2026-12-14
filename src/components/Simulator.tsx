@@ -199,6 +199,7 @@ interface SimulatorProps {
 
   // 3D Robot Simulator props
   initialLabOpen?: boolean;
+  onLabChange?: (open: boolean) => void;
   simulatorMode?: 'robot' | 'circuit';
   onSimulatorModeChange?: (mode: 'robot' | 'circuit') => void;
   robotHardwareConfig?: RobotHardwareConfig;
@@ -361,7 +362,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   wifiPassword = '',
   onWifiPasswordChange,
   themeMode = 'dark',
-  initialLabOpen = false,
+  initialLabOpen = false, onLabChange,
   simulatorMode: simulatorModeProp,
   onSimulatorModeChange,
   robotHardwareConfig: robotHwProp,
@@ -376,7 +377,9 @@ export const Simulator: React.FC<SimulatorProps> = ({
 }) => {
   const isLight = themeMode === 'light';
   const [localSimMode, setLocalSimMode] = useState<'robot' | 'circuit'>('circuit');
-  const [labOpen,setLabOpen] = useState(initialLabOpen);
+  const [localLab,setLocalLab] = useState(initialLabOpen);
+  const labOpen = onLabChange ? initialLabOpen : localLab;
+  const setLabOpen = onLabChange ?? setLocalLab;
   const activeSimMode = simulatorModeProp ?? localSimMode;
   const setSimMode = (m: 'robot' | 'circuit') => {
     if (onSimulatorModeChange) onSimulatorModeChange(m);
@@ -2555,7 +2558,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
     <div className={`sim-workbench w-full h-full flex flex-col ${isLight ? 'bg-slate-100/80 text-slate-800' : 'bg-[#08090f] text-slate-200'} overflow-hidden rounded-2xl select-none transition-colors`}>
       {simulatorModeProp === undefined && modeSwitcherHeader}
       <div className="flex items-center gap-2 px-3 py-1 text-xs font-bold">
-        <button type="button" className="sim-solid-accent rounded-lg px-3 py-2 text-white" style={{background:'var(--sim-solid-fill)',color:'#fff'}} onClick={()=>setLabOpen(v=>!v)}>{labOpen?'← Rangkaian':'Bangun 3D'}</button>
+        <button type="button" className="sim-solid-accent rounded-lg px-3 py-2 text-white" style={{background:'var(--sim-solid-fill)',color:'#fff'}} onClick={()=>setLabOpen(!labOpen)}>{labOpen?'← Rangkaian':'Bangun 3D'}</button>
         {labOpen && <span>{board} · {isRunning?'Berjalan':'Siap'}</span>}
       </div>
       {labOpen ? <React.Suspense fallback={<span>Memuat lab 3D…</span>}>

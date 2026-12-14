@@ -4145,6 +4145,12 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   const isRobotPlanGeneratedCode = (code?: string) =>
     Boolean(code && (code.includes('Robot Plan Executor') || code.includes('MOTOR_PWM_L') || code.includes('PLAN_COUNT')));
 
+  const launchSimulation = (mode: 'robot' | 'circuit' | 'greenhouse') => {
+    setStartInLab(mode === 'greenhouse');
+    handleSimulatorModeChange(mode === 'robot' ? 'robot' : 'circuit');
+    setCurrentTab('simulator');
+  };
+
   const handleSimulatorModeChange = (nextMode: 'robot' | 'circuit') => {
     if (simulatorMode === nextMode) return;
     if (isRunningRef.current) handleStopCode();
@@ -10003,7 +10009,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       <div className="orb orb-cyan" style={{width: 300, height: 300, top: '40%', left: '40%', opacity: 0.2, animationDelay: '8s'}} />
       
       {/* 1 & 2. TOP HEADER & ACTIONS TOOLBAR */}
-            <TopMenuBar 
+            <TopMenuBar simulation={simulatorMode === "robot" ? "Robot" : startInLab ? "Greenhouse" : "Circuit"} 
         isSerialConnected={isSerialConnected}
         connectedPort={connectedPort}
         themeMode={themeMode}
@@ -10064,7 +10070,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       <div className="flex min-h-0 flex-1 flex-col-reverse gap-1.5 p-1 sm:p-1.5 md:flex-row md:gap-2 md:p-2 2xl:gap-3 2xl:p-3 relative z-10">
         
         {/* A. LEFT NAVIGATION SIDEBAR (narrow layout) */}
-        <Sidebar 
+        <Sidebar launch={launchSimulation} 
           currentTab={currentTab}
           setCurrentTab={setCurrentTab}
           workspaceMode={workspaceMode}
@@ -10090,11 +10096,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
               resume={() => setCurrentTab('ide')}
               folder={() => { setCurrentTab('ide'); void handleNativeOpenFolder() }}
               open={(name,target) => { setStartInLab(false); handleOpenTemplate(name,target) }}
-              launch={mode => {
-                setStartInLab(mode === 'greenhouse')
-                handleSimulatorModeChange(mode === 'robot' ? 'robot' : 'circuit')
-                setCurrentTab('simulator')
-              }}
+              launch={launchSimulation}
             />
           )}
 
@@ -10606,11 +10608,11 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             <div className={`absolute inset-0 p-2 sm:p-3 flex flex-col min-w-0 min-h-0 overflow-hidden transition-colors ${themeMode === 'light' ? 'bg-transparent text-slate-900' : 'bg-[#090a0f] text-slate-100'}`}>
               <div className="lab-surface mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border p-2 shadow-sm">
                 <div className="flex min-w-0 flex-wrap items-center gap-1" aria-label="Mode simulator">
-                  <button type="button" onClick={() => handleSimulatorModeChange('circuit')} aria-pressed={simulatorMode === 'circuit'}
+                  <button type="button" onClick={() => launchSimulation('circuit')} aria-pressed={simulatorMode === 'circuit'}
                     className="lab-control flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold">
                     <Cpu className="size-4" /> Rangkaian
                   </button>
-                  <button type="button" onClick={() => handleSimulatorModeChange('robot')} aria-pressed={simulatorMode === 'robot'}
+                  <button type="button" onClick={() => launchSimulation('robot')} aria-pressed={simulatorMode === 'robot'}
                     className="lab-control flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold">
                     <Activity className="size-4" /> Robot
                   </button>
@@ -11107,7 +11109,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       onWifiPasswordChange={setWifiPassword}
                       onSensorDataChange={(newData) => setSensorData(prev => ({ ...prev, ...newData }))}
                       themeMode={themeMode}
-                      initialLabOpen={startInLab}
+                      initialLabOpen={startInLab} onLabChange={setStartInLab}
                       simulatorMode={simulatorMode}
                       onSimulatorModeChange={handleSimulatorModeChange}
                       robotHardwareConfig={robotHardwareConfig}
