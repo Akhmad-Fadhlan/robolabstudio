@@ -1,3 +1,4 @@
+import {Plus,Minus,Layers,MousePointer2,Move,RotateCw,Scaling,SlidersHorizontal,Home,Scan,Lock,Unlock,Eye,EyeOff,FolderOpen,Undo2,Redo2,BoxSelect} from 'lucide-react'
 import {wireExample,booleanBox,climate,shapes,scene,scenes,copies,type Piece} from './designKit'
 import './Design.css'
 import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js'
@@ -34,7 +35,7 @@ function shiftGap(min:number,max:number,lo:number,hi:number,distance:number){
  return min+max>=lo+hi?hi+distance-min:lo-distance-max
 }
 type Device={id:string,k:string,value?:number,color?:string,status?:string,input?:string,links?:{key:string,name:string,target:string,bad:boolean,color:string}[]}
-type Props={scope:string,running:boolean,power:string[],ground:string[],signals:string[],high:string[],contacts:string[],catalog:Record<string,string>,connect:(key:string,target:string,color:string)=>void,adjust:(id:string,value:number)=>void,openCircuit:()=>void,auto?:()=>void,devices:Device[],board:string,asset:string,light:boolean,add:(k:string)=>string|undefined,
+type Props={workspace?:'Design'|'Wiring'|'Code'|'Simulate',scope:string,running:boolean,power:string[],ground:string[],signals:string[],high:string[],contacts:string[],catalog:Record<string,string>,connect:(key:string,target:string,color:string)=>void,adjust:(id:string,value:number)=>void,openCircuit:()=>void,auto?:()=>void,devices:Device[],board:string,asset:string,light:boolean,add:(k:string)=>string|undefined,
  sensors:{temp:number,humidity?:number,distance:number},change?:(v:any)=>void,pot:(id:string,n:number)=>void,press:(id:string,b:boolean)=>void}
 export function model(k:string,texture:T.Texture){
  const g=new T.Group()
@@ -221,7 +222,37 @@ export default function Lab3D(p:Props){
  const [snap,setSnap]=useState(5)
  const [lock,keepRatio]=useState(false)
  const [refId,reference]=useState('')
- const [open,inspect]=useState(true)
+ const [open,inspect]=useState(false)
+ const [panel,showPanel]=useState(false)
+ const wiringMode=p.workspace==='Wiring',monitor=p.workspace==='Simulate',coding=p.workspace==='Code'
+ const [layers,setLayers]=useState(false)
+ const [hidden,hide]=useState<string[]>([])
+ const [xray,setXray]=useState(true)
+ const [gallery,setGallery]=useState<Record<string,string>>({})
+ const previewScenes=useRef<()=>void>(()=>{})
+ const cubeRef=useRef<HTMLDivElement>(null)
+ const small=()=>(host.current?.closest('.rl-builder')?.clientWidth??1024)<=740
+ const closeDock=()=>{fold(true);inspect(false);setLayers(false)}
+ const catalogDock=()=>{inspect(false);setLayers(false);fold(false)}
+ const pick=(id:string)=>{select(id);inspect(!!id);fold(true);setLayers(false)}
+ useEffect(()=>{
+   edit('');startWire('');choose('');move(false);mark([]);multiMode(false);showPanel(false)
+   search('');tab(wiringMode?3:4);closeDock()
+   if(!monitor&&!coding&&!small())fold(false)
+   if(wiringMode)showAll(true)
+   select('');reference('')
+ },[p.workspace])
+ useEffect(()=>{if(panel)previewScenes.current()},[panel,p.light])
+ useEffect(()=>{
+  const escape=(e:KeyboardEvent)=>{
+    if(e.key!=='Escape')return
+    if(panel){showPanel(false);return}
+    choose('');move(false);edit('');startWire('');multiMode(false);mark([]);closeDock()
+  }
+  document.addEventListener('keydown',escape)
+  return ()=>document.removeEventListener('keydown',escape)
+ },[panel])
+
  const [live,display]=useState<Partial<Item>|null>(null)
  const [bounds,measure]=useState<Record<string,T.Box3>>({})
  const [marked,mark]=useState<string[]>([])
@@ -306,7 +337,6 @@ export default function Lab3D(p:Props){
  const active=runs.find(c=>c.id===route)
  const via=routes[route]||[]
  const reroute=(ps:Point[])=>saveRoutes(prev=>({...prev,[route]:ps}))
- const [panel,showPanel]=useState(false)
  const [message,notice]=useState('')
  const snapshot3D=JSON.stringify({items:items.map(({test,...o})=>o),dc,routes})
  useEffect(()=>{
@@ -318,7 +348,7 @@ export default function Lab3D(p:Props){
    try{localStorage.setItem(key,snapshot3D);save(true)}catch{save(false)}
  },[key,snapshot3D])
  function applyScene(data:{items:Item[],dc:Cable[],routes:Record<string,Point[]>}){
-   set(data.items);saveDC(data.dc);saveRoutes(data.routes)
+   hide([]);setLayers(false);inspect(false);set(data.items);saveDC(data.dc);saveRoutes(data.routes)
    edit('');startWire('');select('');mark([]);choose('');move(false);display(null);reference('');multiMode(false)
    showPanel(false);notice('');heightPlane(0);simulateAir(false)
  }
@@ -343,7 +373,7 @@ export default function Lab3D(p:Props){
      const cables=wireExample(objects,p.signals,p.power,p.ground)
      applyScene({items:objects,dc:cables,routes:{}})
      const relay=objects.find(o=>o.k==='relay')
-     if(relay){select(relay.id);inspect(true);fold(true)}
+     if(relay){pick(relay.id)}else if(small())closeDock()
    }
  }
  const download=(data:Blob,name:string)=>{
@@ -388,7 +418,7 @@ export default function Lab3D(p:Props){
     if(vertices.length<9||vertices.length>90000||vertices.length%9||vertices.some(n=>!Number.isFinite(n)||Math.abs(n)>10000))throw Error()
     const id='piece-'+crypto.randomUUID()
     set(old=>[...old,{id,k:'customMesh',alias:file.name.slice(0,60),vertices,x:0,y:0,z:0,r:0}])
-    mark([]);select(id);inspect(true);showPanel(false)
+    mark([]);pick(id);showPanel(false)
   }catch{notice('Gunakan STL dalam mm, maksimal 2 MB dan 10.000 segitiga.')}
  }
  async function loadFile(file:File){
@@ -429,8 +459,8 @@ export default function Lab3D(p:Props){
  }
  const interaction=useRef({dragConnect,mount,route,via,placing:false,kind:tool,origin,placePin:(_s:string)=>{},change:(_ps:Point[])=>{}})
  interaction.current={dragConnect,mount,route:active?route:'',via,placing:!!tool||moving,kind:moving?obj?.k||'':tool,origin,change:reroute,placePin:s=>{
-  if(['IN','VCC','GND'].includes(s.split('|')[1])){select(s.split('|')[0]);startWire('');return}
-  if(!origin){startWire(s);edit('');return}
+  if(['IN','VCC','GND'].includes(s.split('|')[1])){pick(s.split('|')[0]);startWire('');return}
+  if(!origin){startWire(s);edit('');if(small())closeDock();return}
   if(origin===s){startWire('');return}
   if(dc.some(c=>[c.from,c.to].includes(origin)&&[c.from,c.to].includes(s))){startWire('');return}
   saveDC([...dc,{from:origin,to:s,color:s.endsWith('−')||origin.endsWith('−')?'#64748b':'#f97316',via:[]}])
@@ -441,7 +471,9 @@ export default function Lab3D(p:Props){
   const toolId=source??tool
   if(!toolId&&!moving){
    if(multi&&hit&&sel&&hit!==sel){mark(old=>old.includes(hit)?old.filter(id=>id!==hit):[...old,hit]);return}
-   mark([]);select(hit);if(hit)inspect(true);return
+   mark([])
+   if(!hit){select('');inspect(false);return}
+   if(!coding&&(!monitor||units.some(o=>o.id===hit)||devices.some(o=>o.id===hit)))pick(hit);return
   }
   if(Math.max(Math.abs(x),Math.abs(z))>7.5)return
   if(moving&&!source){editItem(pt&&mount&&pt.y>0?pt:{x,z,y:pt?.y??0});move(false);return}
@@ -449,8 +481,9 @@ export default function Lab3D(p:Props){
   const k=d?.k||toolId.replace('+','')
   const id=d?.id||((structure[k]||equipment[k])?'piece-'+crypto.randomUUID():p.add(k))
   if(!id)return
-  edit('');startWire('');set([...items.filter(o=>o.id!==id),{id,k,x,z,r:pt?.r??0,y:pt?.y??0}]);select(id);mark([]);inspect(true);choose('');move(false)
+  edit('');startWire('');set([...items.filter(o=>o.id!==id),{id,k,x,z,r:pt?.r??0,y:pt?.y??0}]);pick(id);mark([]);choose('');move(false)
  }
+ const focused=useRef(sel);focused.current=sel
  const sceneRef=useRef<{view:(s:string)=>void,pivot:T.Object3D,transform:TransformControls,root:T.Group,grid:T.GridHelper,texture:T.Texture,draw:()=>void,reset:()=>void}|undefined>(undefined)
  useEffect(()=>{
   const el=host.current!
@@ -467,7 +500,14 @@ export default function Lab3D(p:Props){
   const sun=new T.DirectionalLight(0xfff1dc,2);sun.position.set(4,9,6)
   sc.add(root,grid,sun,new T.HemisphereLight(0xffffff,0xb3c4da,1.85))
   let active=true
-  const draw=()=>{if(active)renderer.render(sc,camera)}
+  const draw=()=>{
+    if(!active)return
+    renderer.render(sc,camera)
+    if(cubeRef.current){
+      const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ')
+      cubeRef.current.style.transform='rotateX('+e.x+'rad) rotateY('+(-e.y)+'rad)'
+    }
+  }
   const transform=new TransformControls(camera,canvas)
   const pivot=new T.Object3D()
   const widget=transform.getHelper()
@@ -501,16 +541,28 @@ export default function Lab3D(p:Props){
    editing=false;controls.enabled=true;display(null)
   })
   const view=(direction:string)=>{
-   if(direction==='Fokus'&&transform.object){
-    const delta=pivot.position.clone().sub(controls.target)
-    controls.target.copy(pivot.position);camera.position.add(delta);controls.update();draw();return
+   if(direction==='Perbesar'||direction==='Perkecil'){
+     camera.position.sub(controls.target).multiplyScalar(direction==='Perbesar'?.75:1.33).add(controls.target)
+     controls.update();draw();return
+   }
+   if(direction==='Fokus'){
+    const bounds=new T.Box3()
+    for(const g of root.children)if(g.userData.id&&(!focused.current||g.userData.id===focused.current))bounds.expandByObject(g)
+    if(!bounds.isEmpty()){
+      const offset=camera.position.clone().sub(controls.target).normalize()
+      const extent=bounds.getSize(new T.Vector3()).length()
+      bounds.getCenter(controls.target)
+      camera.position.copy(controls.target).addScaledVector(offset,extent*1.6/Math.min(1,camera.aspect))
+      controls.update();draw()
+    }
+    return
    }
    const distance=camera.position.distanceTo(controls.target)
-   const dir=direction==='Atas'?new T.Vector3(0,1,.0001):direction==='Depan'?new T.Vector3(0,0,1):direction==='Belakang'?new T.Vector3(0,0,-1):direction==='Kiri'?new T.Vector3(-1,0,0):direction==='Isometrik'?new T.Vector3(1,1,1).normalize():new T.Vector3(1,0,0)
+   const dir=direction==='Bawah'?new T.Vector3(0,-1,.0001):direction==='Atas'?new T.Vector3(0,1,.0001):direction==='Depan'?new T.Vector3(0,0,1):direction==='Belakang'?new T.Vector3(0,0,-1):direction==='Kiri'?new T.Vector3(-1,0,0):direction==='Isometrik'?new T.Vector3(1,1,1).normalize():new T.Vector3(1,0,0)
    camera.position.copy(controls.target).addScaledVector(dir,distance);controls.update();draw()
   }
   controls=new OrbitControls(camera,canvas)
-  controls.maxDistance=48;controls.minDistance=.3;controls.maxPolarAngle=Math.PI/2
+  controls.maxDistance=48;controls.minDistance=.3;controls.maxPolarAngle=Math.PI
   controls.addEventListener('change',draw)
   const texture=new T.TextureLoader().load(p.asset,t=>{
    t.colorSpace=T.SRGBColorSpace
@@ -542,6 +594,36 @@ export default function Lab3D(p:Props){
    studio.remove(sample);disposeModel(sample)
   }
   setPictures(images)
+  let galleryDone=false
+  previewScenes.current=()=>{
+   if(galleryDone)return
+   galleryDone=true
+   let i=1
+   const next=()=>{
+    if(!active||i>=scenes.length)return
+    const name=scenes[i++],group=new T.Group()
+    for(const o of scene(name)){
+     const g=model(o.k,texture)
+     g.position.set(o.x,o.y,o.z);g.rotation.copy(rotationOf(o));g.scale.copy(scaleOf(o))
+     group.add(g)
+    }
+    const box=new T.Box3().setFromObject(group),center=box.getCenter(new T.Vector3())
+    lens.position.copy(center).add(new T.Vector3(6,6,9));lens.lookAt(center)
+    lens.zoom=1.46/Math.max(.01,box.getSize(new T.Vector3()).length());lens.updateProjectionMatrix()
+    const size=renderer.getSize(new T.Vector2())
+    studio.add(group)
+    try{
+      renderer.setSize(216,162,false);renderer.render(studio,lens)
+      const image=canvas.toDataURL()
+      setGallery(prev=>({...prev,[name]:image}))
+    }finally{
+      studio.remove(group);disposeModel(group);renderer.setSize(size.x,size.y,false);draw()
+    }
+    requestAnimationFrame(next)
+   }
+   requestAnimationFrame(next)
+  }
+
   let ghost:T.Group|undefined
   const clearGhost=()=>{
    if(ghost){sc.remove(ghost);disposeModel(ghost);ghost=undefined;draw()}
@@ -640,13 +722,14 @@ export default function Lab3D(p:Props){
    if(s.route){if(pt)s.change([...s.via,pt]);return}
    const pin=hits.find(h=>h.object.userData.pin)
    if(pin&&!s.placing){s.placePin(pin.object.userData.pin);return}
-   const hit=hits.find(h=>h.object.parent?.userData.id)
+   const hit=hits.find(h=>h.object.parent?.userData.id&&!h.object.parent.userData.passThrough)
+   if(!pt&&hit&&!s.placing)click.current(hit.object.parent!.userData.id,0,0)
    if(pt)click.current(hit?.object.parent?.userData.id||'',pt.x,pt.z,undefined,pt)
   }
   return ()=>{active=false;transform.detach();transform.dispose();guide.geometry.dispose();guide.material.dispose();clearGhost();preview.current=()=>undefined;resize.disconnect();controls.dispose();grid.dispose();texture.dispose();renderer.dispose();canvas.remove();sceneRef.current=undefined}
  },[p.light,p.asset])
  useEffect(()=>{const ctx=sceneRef.current;if(ctx){ctx.grid.position.y=plane-.005;ctx.draw()}},[plane,p.light,p.asset])
- const editable=!!obj&&!obj.locked&&!active&&!moving&&!tool&&!origin&&mode!=='off'
+ const editable=!monitor&&!coding&&!wiringMode&&!!obj&&!obj.locked&&!active&&!moving&&!tool&&!origin&&mode!=='off'
  useEffect(()=>{
   const ctx=sceneRef.current;if(!ctx)return
   const {transform,pivot}=ctx
@@ -661,7 +744,7 @@ export default function Lab3D(p:Props){
   transform.setRotationSnap(snap?Math.PI/12:null)
   transform.attach(pivot);ctx.draw()
  },[editable,mode,snap,sel,JSON.stringify(obj),p.asset,p.light])
- const layout=JSON.stringify([marked,displayItems,runs,route,routes,origin,show,[...wiring.live],wiring.short,refId])
+ const layout=JSON.stringify([monitor,coding,wiringMode,xray,hidden,marked,displayItems,runs,route,routes,origin,show,[...wiring.live],wiring.short,refId])
  const cache=useRef(new Map<string,T.Group>())
  useEffect(()=>()=>{for(const g of cache.current.values())g.traverse((m:any)=>{m.geometry?.dispose();m.material?.dispose()});cache.current.clear()},[p.asset,p.light])
  useEffect(()=>{
@@ -690,10 +773,12 @@ export default function Lab3D(p:Props){
     const m=node.material
     if(!node.userData.base)node.userData.base={color:m.color.clone(),alpha:m.opacity}
     m.color.set(o.tint||node.userData.base.color)
-    m.opacity=node.userData.base.alpha*(o.opacity??1)
+    m.opacity=node.userData.base.alpha*(o.opacity??1)*(wiringMode&&xray&&o.k!=="floor"?.18:1)
     m.transparent=m.opacity<1;m.depthWrite=!m.transparent
    })
    g.userData.surface=!!shapes[o.k]||['wall','glass','brick','mesh','door','frame','beam','window','rack','bench','cabinet','flat','slope','duct','roof','bed'].includes(o.k)
+   g.userData.passThrough=wiringMode&&xray&&!!structure[o.k]
+   if(hidden.includes(o.id))continue
    ctx.root.add(g)
    if(selected.has(o.id))ctx.root.add(new T.BoxHelper(g,o.id===sel?0xff9922:0x18c6bd))
   }
@@ -707,9 +792,11 @@ export default function Lab3D(p:Props){
   }
   for(const o of units){
    const g=ctx.root.children.find(c=>c.userData.id===o.id)!
+   if(!g)continue
    const led=g.getObjectByName('state') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
    if(led)led.material.emissive.set(0x000000)
    if(led&&((o.k==='supply'&&!wiring.short)||wiring.live.has(o.id)))led.material.emissive.set(o.k==='grow'?'#ffdb8e':'#14ee88')
+   if(monitor||coding)continue
    terminals(o.k).forEach((pin,i)=>{
     const id=contact(o.id,pin)
     const dot=new T.Mesh(new T.SphereGeometry(.036,10,8),new T.MeshBasicMaterial({color:id===origin?'#fff200':pin==='−'||pin==='GND'?'#475569':pin==='+'||pin==='VCC'?'#ef4444':'#20dece'}))
@@ -753,40 +840,61 @@ export default function Lab3D(p:Props){
  },[layout,sel,p.light,p.asset,JSON.stringify(p.devices)])
  const links=dev?.links||[]
  const range=(name:string,n:number,max:number,fn:(v:number)=>void,min=0,step=1)=><label>{name} {n} <input type="range" min={min} max={max} step={step} value={n} onChange={e=>fn(+e.target.value)}/></label>
- return <div className="rl-builder" style={{display:'flex',flexDirection:'column',flex:1,minHeight:0,overflowY:'auto',color:p.light?'#142d42':'#edf6ff'}}>
- <style>{'.rl-builder .rl-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:6px;font-size:12px}.rl-builder :is(button,select){background:'+(p.light?'#e0ebf5':'#253c55')+'!important;color:inherit!important;padding:6px 9px;border-radius:7px;cursor:pointer;max-width:100%}.rl-builder input{vertical-align:middle;width:90px}'}</style>
- <div className="rl-row design-tabs">
-  <button aria-pressed={!folded&&category!==3} onClick={()=>{tab(4);fold(false);search('');choose('');startWire('');edit('')}}>Bentuk</button>
-  <button aria-pressed={!folded&&category===3} onClick={()=>{tab(3);fold(false);search('');choose('');showAll(true)}}>Wiring</button>
-  <button aria-expanded={panel} onClick={()=>{notice('');showPanel(!panel)}}>Desain ▾</button>
-  <button aria-pressed={multi} onClick={()=>{mark([]);multiMode(!multi)}}>{multi?'Selesai · '+subset.length:'Pilih banyak'}</button>
-  <select aria-label="Pandangan kamera" value="" onChange={e=>sceneRef.current?.view(e.target.value)}>
-    <option value="" disabled>Kamera</option>
-    {['Atas','Depan','Belakang','Kiri','Kanan','Isometrik'].map(v=><option key={v}>{v}</option>)}
-  </select>
-  <small role="status">{saved?'Tersimpan lokal':'Gagal menyimpan'} · {visible.length} objek</small>
+ return <div className="rl-builder ds" data-dark={!p.light} data-view={p.workspace}>
+ <div className="ds-bar">
+ {!coding&&!monitor&&<>
+  <button aria-expanded={panel} onClick={()=>{notice('');showPanel(!panel)}}><FolderOpen/>Desain ▾</button>
+  <button aria-label="Urungkan" title="Urungkan" disabled={!past.length} onClick={()=>restore(past,true)}><Undo2/></button>
+  <button aria-label="Ulangi" title="Ulangi" disabled={!future.length} onClick={()=>restore(future,false)}><Redo2/></button>
+  <button aria-pressed={multi} onClick={()=>{mark([]);multiMode(!multi)}}><BoxSelect/>{multi?'Selesai · '+subset.length:'Pilih banyak'}</button>
+  {wiringMode?<><button aria-pressed={xray} onClick={()=>setXray(!xray)}>X-Ray</button>
+   <button aria-pressed={show} onClick={()=>showAll(!show)}>Kabel · {runs.length}</button></>:
+   <button aria-pressed={mount} onClick={()=>setMount(!mount)}>{mount?'Tempel permukaan':'Bidang kerja'}</button>}
+  {plane!==0&&<button onClick={()=>heightPlane(0)}>Y {tidy(plane*100)} cm · Kembali ke lantai</button>}
+ </>}
+ {monitor&&<>
+  <b>{p.running?'Berjalan':'Tekan Run untuk mulai'}</b>
+  <span>{p.sensors.temp} °C</span><span>{p.sensors.humidity??60}% RH</span>
+  <button aria-pressed={environment} onClick={()=>simulateAir(!environment)}>Iklim otomatis</button>
+  <span>{units.filter(u=>wiring.live.has(u.id)).length} perangkat aktif</span>
+ </>}
+ {coding&&<b>Pratinjau 3D · {p.board}</b>}
+ <small role="status">{saved?'Tersimpan lokal':'Gagal menyimpan'} · {visible.length} objek</small>
  </div>
- {panel&&<section className="design-project">
-   <strong>Mulai dari template</strong>
-   <small>Objek dapat diedit. Hubungkan pin dan program melalui simulator.</small>
-   <div>{scenes.map(name=><button key={name} onClick={()=>replaceDesign(name)}>{name}</button>)}</div>
-   <strong>File desain</strong>
-   <div><button onClick={()=>replaceDesign('legacy')}>Salin desain lama</button>
-    <label>Buka JSON <input type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];if(f)void loadFile(f);e.target.value=''}}/></label>
-    <label>Impor STL (mm) <input type="file" accept=".stl" onChange={e=>{const f=e.target.files?.[0];if(f)void importSTL(f);e.target.value=''}}/></label>
-    {['JSON','STL','GLB','PNG'].map(f=><button key={f} onClick={()=>void output(f)}>Ekspor {f}</button>)}
-   </div>
-   <small>JSON menyimpan tata letak dan kabel 3D. Kode dan komponen rangkaian tetap di Circuit. STL (mm) dan GLB memuat model tanpa kabel.</small>
-   <strong role="status">{message}</strong>
-   <button onClick={()=>showPanel(false)}>Tutup</button>
- </section>}
- <div className="rl-row">
- <button type="button" aria-expanded={!folded} onClick={()=>fold(!folded)}>{folded?'＋ Katalog':'− Katalog'}</button>
- {!folded&&['Bangunan','Elektronik','Rangkaian saya','Daya DC','Bentuk & objek'].map((name,i)=><button key={name} type="button" aria-pressed={category===i} style={{outline:category===i?'2px solid #14b8a6':'none'}} onClick={()=>{tab(i);search('');choose('');move(false)}}>{name}</button>)}
- {!folded&&<input type="search" aria-label="Cari objek" placeholder={'Cari dari '+allCards.length+' objek'} value={query} onChange={e=>search(e.target.value)} style={{width:155,background:'transparent',color:'inherit',border:'1px solid currentColor',padding:5,borderRadius:8}}/>}
+ <div className="ds-body">
+ {!coding&&!monitor&&<div className="ds-rail" role="toolbar" aria-label="Alat desain">
+ <button title="Katalog" aria-label="Katalog" aria-pressed={!folded} onClick={()=>folded?catalogDock():closeDock()}><Plus/></button>
+ <button title="Daftar objek" aria-label="Daftar objek" aria-pressed={layers} onClick={()=>{closeDock();setLayers(!layers)}}><Layers/></button>
+ {!wiringMode&&([['off','Pilih',MousePointer2],['translate','Geser',Move],['rotate','Rotasi',RotateCw],['scale','Ukuran',Scaling]] as const).map(([m,title,Icon])=>
+  <button key={m} title={title} aria-label={title} aria-pressed={mode===m} onClick={()=>{changeMode(m);move(false);choose('');edit('');startWire('');if(small())closeDock()}}><Icon/></button>)}
+ <button title="Properti" aria-label="Properti" disabled={!obj} aria-pressed={!!obj&&open} onClick={()=>open?closeDock():pick(sel)}><SlidersHorizontal/></button>
+ </div>}
+ <div className="ds-viewport">
+ {error||<div ref={host} style={{position:'absolute',inset:0,overflow:'hidden',cursor:tool||moving?'crosshair':'grab'}}/>}
+ <div className="ds-view">
+  <div className="ds-cube" ref={cubeRef}>{['Depan','Kanan','Belakang','Kiri','Atas','Bawah'].map(v=>
+   <button key={v} aria-label={v} title={v} onClick={()=>sceneRef.current?.view(v)}>{v}</button>)}</div>
+ </div>
+ <div className="ds-camera">
+  {([['Perbesar',Plus],['Perkecil',Minus],['Isometrik',Home],['Fokus',Scan]] as const).map(([v,Icon])=>
+   <button key={v} aria-label={v} title={v} onClick={()=>sceneRef.current?.view(v)}><Icon/></button>)}
+ </div>
+ {(wiring.short||active||origin||moving||tool)&&<div className="ds-hint">
+ {wiring.short&&<b>Hubung singkat DC</b>}
+ {(tool||moving)&&<><span>Pilih lokasi pada bidang kerja</span><button onClick={()=>{move(false);choose('')}}>Batal</button></>}
+ {origin&&<><b>{endName(origin)} → pilih terminal kedua</b><button onClick={()=>startWire('')}>Batal</button></>}
+ {active&&<><b>Klik dinding untuk belokan berikutnya. Seret titik kuning untuk menggeser.</b>
+ <button disabled={!via.length} onClick={()=>reroute(via.slice(0,-1))}>Urungkan titik</button>
+ <button onClick={()=>reroute([{x:active.b.x,y:active.a.y,z:active.a.z},{x:active.b.x,y:active.b.y,z:active.a.z}])}>Siku XYZ</button>
+ <span>{tidy(100*[...via,active.b].reduce((total,pt,i)=>{const a=i?via[i-1]:active.a;return total+Math.hypot(pt.x-a.x,pt.y-a.y,pt.z-a.z)},0))} cm</span>
+ <button onClick={()=>reroute([])}>Luruskan</button>
+ <button onClick={()=>edit('')}>Selesai</button></>}
+ </div>}
+ <div className="ds-foot">
  <button onClick={()=>sceneRef.current?.reset()}>Reset kamera</button>
- {(tool||moving)?<><b>Klik titik pada grid</b><button onClick={()=>{choose('');move(false)}}>Batal</button></>:<span>Seret kartu ke grid atau klik lalu tempatkan</span>}
- </div>
+ {!monitor&&!coding&&!wiringMode&&<label>Langkah <select value={snap} onChange={e=>setSnap(+e.target.value)}>{[0,1,5,10,25,50,100].map(n=><option key={n} value={n}>{n?n+' cm':'Bebas'}</option>)}</select></label>}
+ {dims&&<span>{tidy(dims.x*100)} × {tidy(dims.y*100)} × {tidy(dims.z*100)} cm</span>}
+ </div></div>
  <style>{`
  .rl-builder .rl-shelf{
   --ink:#19304b;--base:#edf3fb;--shine:#ffffffd9;--shade:#526c962c;
@@ -824,6 +932,12 @@ export default function Lab3D(p:Props){
  .rl-builder .rl-shelf .rl-clay:active{cursor:grabbing;transform:scale(.97);box-shadow:inset 3px 5px 9px var(--shade),inset -2px -3px 5px var(--shine)}
  @media(prefers-reduced-motion:reduce){.rl-builder .rl-shelf button.rl-clay{transition:none;transform:none}}
  `}</style>
+
+ {!folded&&!coding&&!monitor&&<aside className="ds-panel">
+ <div className="ds-heading"><strong>Katalog</strong><button aria-label="Tutup katalog" onClick={closeDock}>×</button></div>
+ <select aria-label="Kategori katalog" value={category} onChange={e=>{tab(+e.target.value);search('');choose('')}}>
+ {['Bangunan','Elektronik','Rangkaian saya','Daya DC','Bentuk & objek'].map((name,i)=><option value={i} key={i}>{name}</option>)}</select>
+ {!folded&&<input type="search" aria-label="Cari objek" placeholder={'Cari dari '+allCards.length+' objek'} value={query} onChange={e=>search(e.target.value)} style={{width:155,background:'transparent',color:'inherit',border:'1px solid currentColor',padding:5,borderRadius:8}}/>}
  {!folded&&<div className="rl-shelf" data-dark={!p.light} role="group" aria-label="Katalog objek 3D">
  {cards.length===0&&<small>{query?'Objek tidak ditemukan.':'Semua komponen sudah terpasang. Tambah melalui Elektronik.'}</small>}
  {cards.map(({id,k})=><button type="button" key={id} aria-pressed={tool===id}
@@ -843,65 +957,59 @@ export default function Lab3D(p:Props){
    const d=drag.current
    if(!d||d.pointer!==e.pointerId)return
    drag.current=undefined
-   if(!d.started){edit('');startWire('');choose(id);move(false);return}
+   if(!d.started){edit('');startWire('');choose(id);move(false);if(small())closeDock();return}
    const pt=preview.current(k,e.clientX,e.clientY)
    preview.current()
    if(pt)click.current('',pt.x,pt.z,id,pt)
   }}
   onLostPointerCapture={e=>{if(drag.current?.pointer===e.pointerId){drag.current=undefined;preview.current()}}}
-  onClick={e=>{if(e.detail===0){edit('');startWire('');choose(id);move(false)}}}>
+  onClick={e=>{if(e.detail===0){edit('');startWire('');choose(id);move(false);if(small())closeDock()}}}>
   {k.startsWith('wokwi-')?<svg viewBox="0 0 184 104" width="100%" height="60" style={{pointerEvents:'none',overflow:'hidden'}}><WokwiPart tag={k} id={'thumb-'+id} onPins={ignorePins}/></svg>:<img draggable={false} src={k==='board'?p.asset:pictures[k]} alt=""/>}
   <span className="rl-name">{label({id,k})}</span>
  </button>)}
  </div>}
- <div className="rl-row">
- {boxA&&<button onClick={()=>{heightPlane(boxA.max.y);setMount(false)}}>Bidang di atas objek</button>}
- {plane!==0&&<button onClick={()=>heightPlane(0)}>Y {tidy(plane*100)} cm · Kembali ke lantai</button>}
- <button onClick={()=>setMount(!mount)}>{mount?'Tempel permukaan ✓':'Bidang kerja'}</button>
- <button onClick={()=>showAll(!show)}>{show?'Sembunyikan kabel':'Tampilkan kabel'}</button>
- {category===3&&!origin&&!active&&<span>Mulai dengan board, relay, catu daya, lalu kipas. Pilih perangkat untuk menyambung kabel.</span>}
- <button aria-pressed={environment} onClick={()=>simulateAir(!environment)} title="Model edukatif saat program berjalan. Kipas mendinginkan, pompa menaikkan kelembapan dan lampu menambah panas.">Iklim {environment?p.sensors.temp+' °C · '+(p.sensors.humidity??60)+'%':'otomatis'}</button>
- {wiring.short&&<b>Hubung singkat DC · beban dimatikan</b>}
- {origin&&<><b>{endName(origin)} → pilih terminal kedua</b><button onClick={()=>startWire('')}>Batal</button></>}
- {active&&<><b>Klik dinding untuk belokan berikutnya. Seret titik kuning untuk menggeser.</b>
- <button disabled={!via.length} onClick={()=>reroute(via.slice(0,-1))}>Urungkan titik</button>
- <button onClick={()=>reroute([{x:active.b.x,y:active.a.y,z:active.a.z},{x:active.b.x,y:active.b.y,z:active.a.z}])}>Siku XYZ</button>
- <span>{tidy(100*[...via,active.b].reduce((total,pt,i)=>{const a=i?via[i-1]:active.a;return total+Math.hypot(pt.x-a.x,pt.y-a.y,pt.z-a.z)},0))} cm</span>
- <button onClick={()=>reroute([])}>Luruskan</button>
- <button onClick={()=>edit('')}>Selesai</button></>}
- </div>
- <style>{`
- .rl-builder{container-type:inline-size}
- .rl-builder .rl-stage{display:flex;min-height:295px;flex:1;gap:6px}
- .rl-builder .rl-inspector{display:flex;flex-direction:column;padding:10px;gap:9px;width:264px;overflow:auto;font-size:12px;border-radius:14px;background:rgba(127,150,175,.13)}
- .rl-builder .rl-values{display:grid;grid-template-columns:52px repeat(3,minmax(0,1fr));gap:4px;align-items:center;text-align:center;font-size:11px}
- .rl-builder .rl-values input{width:100%;min-width:0;background:transparent!important;color:inherit!important;border-radius:6px;border:1px solid #8493a7;padding:6px 1px;text-align:center;appearance:textfield;font-variant-numeric:tabular-nums}
- .rl-builder .rl-values input::-webkit-inner-spin-button{appearance:none}
- .rl-builder .rl-inspector input[type=checkbox]{width:auto}
- .rl-builder .rl-row button[aria-pressed=true]{outline:2px solid #14b8a6}
- .rl-builder .rl-row button:disabled{opacity:.45}
- @container(max-width:680px){.rl-builder .rl-stage{flex-direction:column;min-height:380px}.rl-builder .rl-inspector{max-height:162px;width:100%}}
- `}</style>
- <div className="rl-row">
- {(['translate','scale','rotate','off'] as const).map((m,i)=><button key={m} aria-pressed={mode===m} onClick={()=>{changeMode(m);move(false);choose('');edit('');startWire('')}}>{['Geser','Ukuran','Rotasi','Pilih'][i]}</button>)}
- <label>Langkah <select value={snap} onChange={e=>setSnap(+e.target.value)}>{[0,1,5,10,25,50,100].map(n=><option key={n} value={n}>{n?n+' cm':'Bebas'}</option>)}</select></label>
- <button disabled={!past.length} onClick={()=>restore(past,true)}>Urungkan</button>
- <button disabled={!future.length} onClick={()=>restore(future,false)}>Ulangi</button>
 
- {obj&&editable&&<button onClick={()=>sceneRef.current?.view('Fokus')}>Fokus objek</button>}
- {obj&&<button onClick={()=>inspect(!open)}>{open?'Tutup properti':'Properti'}</button>}
- </div>
- <div className="rl-stage">
- <div style={{position:'relative',flex:1,minWidth:0,minHeight:200}}>
- {error||<div ref={host} style={{position:'absolute',inset:0,overflow:'hidden',cursor:tool||moving?'crosshair':'grab'}}/>}
- <div className="design-cube" aria-label="Arah kamera">
-  {['Atas','Depan','Kanan'].map(dir=><button aria-label={dir} key={dir} onClick={()=>sceneRef.current?.view(dir)}>{dir}</button>)}
- </div>
- {dims&&<span style={{position:'absolute',left:8,bottom:8,background:'#0f243bdd',color:'white',borderRadius:8,fontSize:11,padding:'5px 9px',pointerEvents:'none'}}>X {tidy(dims.x*100)} · Y {tidy(dims.y*100)} · Z {tidy(dims.z*100)} cm</span>}
- </div>
- {current&&open&&<aside key={current.id} className="rl-inspector">
+ <small>Seret ke bidang kerja atau pilih lalu ketuk lokasi.</small>
+ </aside>}
+ {layers&&<aside className="ds-panel">
+ <div className="ds-heading"><strong>Objek · {visible.length}</strong><button onClick={closeDock} aria-label="Tutup">×</button></div>
+ <div className="ds-scroll">
+ {wiringMode&&<details open><summary>Koneksi · {runs.length}</summary>
+ {!runs.length&&<small>Pilih dua terminal untuk membuat sambungan.</small>}
+ {runs.map(c=>{const cable=dc.find(w=>w.from+'>'+w.to===c.id)
+ const device=devices.find(d=>d.links?.some(l=>l.key===c.id))
+ const link=device?.links?.find(l=>l.key===c.id)
+ return <button key={c.id} className="ds-wire" style={{borderLeft:'4px solid '+c.color}} onClick={()=>{edit(c.id);startWire('');choose('');move(false);showAll(true);closeDock()}}>
+ {cable?endName(cable.from)+' → '+endName(cable.to):device&&link?label(device)+' · '+link.name+' → '+link.target:c.id}</button>})}
+ </details>}
+ {['Struktur','Perangkat DC','Rangkaian'].map((title,index)=>{
+   const group=visible.filter(o=>(structure[o.k]?0:equipment[o.k]?1:2)===index)
+   return !!group.length&&<details key={title} open><summary>{title} · {group.length}</summary>
+    {group.map((o,i)=><div className="ds-layer" key={o.id}>
+     <button aria-pressed={sel===o.id} onClick={()=>{hide(old=>old.filter(id=>id!==o.id));mark([]);pick(o.id)}}>{o.alias||label(o)+' '+(i+1)}</button>
+     <button title={o.locked?'Buka kunci':'Kunci'} onClick={()=>set(items.map(a=>a.id===o.id?{...a,locked:!o.locked}:a))}>{o.locked?<Lock/>:<Unlock/>}</button>
+     <button title={hidden.includes(o.id)?'Tampilkan':'Sembunyikan'} onClick={()=>{if(sel===o.id)select('');hide(old=>old.includes(o.id)?old.filter(id=>id!==o.id):[...old,o.id])}}>{hidden.includes(o.id)?<EyeOff/>:<Eye/>}</button>
+    </div>)}
+   </details>
+ })}
+ {!!hidden.length&&<button onClick={()=>hide([])}>Tampilkan semua</button>}
+ </div></aside>}
+
+ {current&&open&&!layers&&folded&&!coding&&<aside key={current.id} className="ds-panel rl-inspector">
  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><strong>{current.alias||label(current)}</strong><button onClick={()=>inspect(false)} aria-label="Tutup properti">×</button></div>
+<div className="ds-scroll">
+ {!monitor&&<>
  <input aria-label="Nama objek" style={{width:'100%',padding:6,color:'inherit',background:'transparent',border:'1px solid #8798a9',borderRadius:8}} placeholder={label(current)} value={current.alias||''} onChange={e=>patch({alias:e.target.value.slice(0,60)})}/>
+
+ {!wiringMode&&<> <div className="rl-values"><small>cm / °</small>{axes.map((a,i)=><b key={a} style={{color:(p.light?['#b91c1c','#06714e','#1245ac']:['#ff9292','#6af3bb','#8dc4ff'])[i]}}>{a.toUpperCase()}</b>)}
+ <span>Posisi</span>{axes.map(a=><Numeric key={'p'+a} name={'Posisi '+a} n={current[a]*100} step={snap||.1} apply={v=>editItem({[a]:v/100})}/>)}
+ {dims&&<><span>Ukuran</span>{axes.map(a=><Numeric key={'s'+a} name={'Ukuran lokal '+a} n={dims[a]*100} step={snap||.1} apply={v=>resizeAxis(a,v)}/>)}</>}
+ <span>Rotasi</span>{axes.map(a=><Numeric key={'r'+a} name={'Rotasi '+a} n={a==='y'?current.r*90:current[a==='x'?'rx':'rz']??0} step={snap?15:1} apply={v=>editItem(a==='y'?{r:v/90}:a==='x'?{rx:v}:{rz:v})}/>)}
+ </div>
+ <label><input type="checkbox" checked={lock} onChange={e=>keepRatio(e.target.checked)}/> Kunci proporsi</label>
+ <small>Y vertikal · Ukuran sumbu lokal · Kisi 50 cm</small>
+ <small>{mode==='scale'?'Tarik kotak sumbu atau pusat untuk mengubah ukuran.':mode==='translate'?'Tarik panah atau bidang di antara dua sumbu.':mode==='rotate'?(snap?'Putar cincin per 15° atau ketik sudut.':'Tarik cincin untuk memutar bebas.'):'Pilih objek lain atau ubah angka.'}</small>
+ {boxA&&<button onClick={()=>{heightPlane(boxA.max.y);setMount(false)}}>Bidang di atas objek</button>}
  <div className="design-flex">
   <button onClick={()=>patch({locked:!current.locked})}>{current.locked?'Buka kunci':'Kunci posisi'}</button>
   {structure[current.k]&&<>
@@ -937,16 +1045,7 @@ export default function Lab3D(p:Props){
   </div>
  </details>
 
- <div className="rl-values"><small>cm / °</small>{axes.map((a,i)=><b key={a} style={{color:(p.light?['#b91c1c','#06714e','#1245ac']:['#ff9292','#6af3bb','#8dc4ff'])[i]}}>{a.toUpperCase()}</b>)}
- <span>Posisi</span>{axes.map(a=><Numeric key={'p'+a} name={'Posisi '+a} n={current[a]*100} step={snap||.1} apply={v=>editItem({[a]:v/100})}/>)}
- {dims&&<><span>Ukuran</span>{axes.map(a=><Numeric key={'s'+a} name={'Ukuran lokal '+a} n={dims[a]*100} step={snap||.1} apply={v=>resizeAxis(a,v)}/>)}</>}
- <span>Rotasi</span>{axes.map(a=><Numeric key={'r'+a} name={'Rotasi '+a} n={a==='y'?current.r*90:current[a==='x'?'rx':'rz']??0} step={snap?15:1} apply={v=>editItem(a==='y'?{r:v/90}:a==='x'?{rx:v}:{rz:v})}/>)}
- </div>
- <label><input type="checkbox" checked={lock} onChange={e=>keepRatio(e.target.checked)}/> Kunci proporsi</label>
- <small>Y vertikal · Ukuran sumbu lokal · Kisi 50 cm</small>
- <small>{mode==='scale'?'Tarik kotak sumbu atau pusat untuk mengubah ukuran.':mode==='translate'?'Tarik panah atau bidang di antara dua sumbu.':mode==='rotate'?(snap?'Putar cincin per 15° atau ketik sudut.':'Tarik cincin untuk memutar bebas.'):'Pilih objek lain atau ubah angka.'}</small>
- <b>Penggaris</b>
- <select aria-label="Objek acuan" value={other?.id||''} onChange={e=>reference(e.target.value)}>
+<details><summary>Penggaris</summary> <select aria-label="Objek acuan" value={other?.id||''} onChange={e=>reference(e.target.value)}>
  <option value="">Pilih objek acuan</option>
  {visible.map((o,i)=>o.id!==sel&&<option key={o.id} value={o.id}>{i+1} · {label(o)} ({tidy(o.x*100)}, {tidy(o.y*100)}, {tidy(o.z*100)})</option>)}
  </select>
@@ -958,12 +1057,8 @@ export default function Lab3D(p:Props){
  <div style={{display:'flex',gap:3}}>Sejajar {axes.map(a=><button key={a} onClick={()=>editItem({[a]:current[a]+(boxB.min[a]+boxB.max[a]-boxA.min[a]-boxA.max[a])/2})}>{a.toUpperCase()}</button>)}</div>
  </>}
  {boxA&&<button onClick={()=>editItem({y:current.y-boxA.min.y})}>Letakkan di lantai</button>}
- </aside>}
- </div>
- <div style={{maxHeight:'34%',overflow:'auto'}}>
- <div className="rl-row"><select aria-label="Objek terpasang" value={obj?.id||''} onChange={e=>{mark([]);select(e.target.value);move(false);choose('')}}>
- <option value="">Objek ({visible.length})</option>{visible.map(o=><option key={o.id} value={o.id}>{label(o)} ({tidy(o.x*100)}, {tidy(o.z*100)} cm)</option>)}</select>
- {obj&&<>
+</details></>}
+ <div className="design-flex"> {obj&&<>
  {(structure[obj.k]||equipment[obj.k])&&<button onClick={()=>{
   const id='piece-'+crypto.randomUUID()
   const step=(snap||1)/100
@@ -971,34 +1066,36 @@ export default function Lab3D(p:Props){
   set([...items,{...obj,id,locked:false,group:undefined,test:false,x:obj.x+Math.ceil(width/step)*step}])
   mark([]);select(id);reference(obj.id);edit('');startWire('');choose('');move(false);inspect(true)
  }}>Duplikat</button>}
- <button disabled={obj.locked} onClick={()=>{edit('');startWire('');move(true);choose('')}}>Pindah</button>
+ <button disabled={obj.locked} onClick={()=>{edit('');startWire('');move(true);choose('');if(small())closeDock()}}>Pindah</button>
  <button onClick={()=>editItem({r:(obj.r+1)%4})}>Putar 90°</button>
  <button onClick={()=>editItem({sx:1,sy:1,sz:1,rx:0,rz:0,r:0})}>Pulihkan bentuk</button>
  <button disabled={obj.locked} onClick={()=>{saveDC(dc.filter(w=>![w.from,w.to].some(v=>v.startsWith(sel+'|'))));edit('');startWire('');set(items.filter(o=>o.id!==sel));select('');move(false)}}>{dev?'Lepas dari 3D':'Hapus'}</button>
  </>}</div>
+</>}
  {obj&&equipment[obj.k]&&<div className="rl-row">
  <b>{unitsLabel(obj)} · {obj.k==='supply'?wiring.short?'Proteksi':'Aktif':wiring.live.has(obj.id)?'ON':'OFF'}</b>
  {obj.k==='relay'&&<>
  <button onClick={()=>patch({test:!obj.test})}>{obj.test?'Akhiri tes':'Tes relay'}</button>
  <button onClick={()=>patch({low:!obj.low})}>{obj.low?'Aktif LOW':'Aktif HIGH'}</button>
- {!base?<button onClick={()=>{choose('board');move(false)}}>Tempatkan board</button>:['IN','VCC','GND'].map((name,i)=>{
+ {!monitor&&(!base?<button onClick={()=>{choose('board');move(false);if(small())closeDock()}}>Tempatkan board</button>:['IN','VCC','GND'].map((name,i)=>{
   const from=contact(sel,name)
   return <label key={name}>{name} <select value={dc.find(c=>c.from===from)?.to||''} onChange={e=>attach(from,e.target.value,['#18c1a7','#ef4444','#64748b'][i])}>
   <option value="">Pilih pin</option>{[p.signals,p.power,p.ground][i].map(id=><option key={id} value={contact('board',id)}>{id}</option>)}</select></label>
- })}
+ }))}
  <span>{wiring.ready.has(sel)?'Kontrol tersambung':'Pilih IN, VCC dan GND'} · Gunakan pin IN yang sama di Blockly</span>
  </>}
+ {!monitor&&<>
  <span>Tarik antar titik terminal atau pilih dua tombol terminal. Klik Atur jalur untuk melewati dinding.</span>
  {terminals(obj.k).filter(n=>!['IN','VCC','GND'].includes(n)).map(pin=><button key={pin} onClick={()=>interaction.current.placePin(contact(sel,pin))}>{pin}</button>)}
- <small>Contoh DC virtual · Catu + → COM, NO → kipas +, kipas − → catu −. Relay dan beban tersimpan di lab 3D.</small>
+ <small>Contoh DC virtual · Catu + → COM, NO → kipas +, kipas − → catu −. Relay dan beban tersimpan di lab 3D.</small></>}
  </div>}
- {dc.filter(c=>c.from.startsWith(sel+'|')||c.to.startsWith(sel+'|')).map(c=><div className="rl-row" key={c.from+'>'+c.to}>
+ {!monitor&&dc.filter(c=>c.from.startsWith(sel+'|')||c.to.startsWith(sel+'|')).map(c=><div className="rl-row" key={c.from+'>'+c.to}>
  {endName(c.from)} → {endName(c.to)}
  <button onClick={()=>{edit(c.from+'>'+c.to);startWire('');choose('');move(false)}}>Atur jalur</button>
  <button onClick={()=>{saveDC(dc.filter(w=>w!==c));edit('')}}>Cabut</button></div>)}
- {dev&&dev.k!=='board'&&<div className="rl-row">
+ {!monitor&&dev&&dev.k!=='board'&&<div className="rl-row">
  <strong>Wiring · {label(dev)}</strong>
- {!base?<button onClick={()=>{choose('board');move(false)}}>Tempatkan {p.board} di grid</button>:<small>Garis skematis · ikuti nama pin di bawah</small>}
+ {!base?<button onClick={()=>{choose('board');move(false);if(small())closeDock()}}>Tempatkan {p.board} di grid</button>:<small>Garis skematis · ikuti nama pin di bawah</small>}
  <span>Pilih pin {p.board} untuk setiap terminal. Samakan pin sinyal dengan blok.</span>
  <button type="button" onClick={p.openCircuit}>Lihat kabel 2D</button>
  {p.auto&&<button type="button" onClick={()=>{if(window.confirm('Susun ulang kabel otomatis untuk semua komponen? Sambungan manual dapat berubah.'))p.auto?.()}}>Wiring otomatis</button>}
@@ -1017,5 +1114,25 @@ export default function Lab3D(p:Props){
  {dev.k==='button'&&<button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);p.press(sel,true)}} onLostPointerCapture={()=>p.press(sel,false)}>Tahan untuk menekan</button>}
  </div>}
 
- </div></div>
+ </div></aside>}
+ </div>
+ {panel&&<div className="ds-back" onClick={e=>{if(e.target===e.currentTarget)showPanel(false)}}>
+ <section className="design-project" role="dialog" aria-label="Desain dan file">
+ <div className="ds-heading"><strong>Desain dan file</strong><button autoFocus onClick={()=>showPanel(false)} aria-label="Tutup">×</button></div>
+ <small>Pilih template untuk mengganti tata letak. Gunakan ekspor JSON untuk menyimpan salinan.</small>
+ <div className="ds-gallery">{scenes.map(name=><button key={name} onClick={()=>replaceDesign(name)}>
+ {gallery[name]?<img alt="" src={gallery[name]}/>:<span>{name==='Kosong'?<Plus/>:name.slice(0,1)}</span>}
+ {name}</button>)}</div>
+   <strong>File desain</strong>
+   <div><button onClick={()=>replaceDesign('legacy')}>Salin desain lama</button>
+    <label>Buka JSON <input type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];if(f)void loadFile(f);e.target.value=''}}/></label>
+    <label>Impor STL (mm) <input type="file" accept=".stl" onChange={e=>{const f=e.target.files?.[0];if(f)void importSTL(f);e.target.value=''}}/></label>
+    {['JSON','STL','GLB','PNG'].map(f=><button key={f} onClick={()=>void output(f)}>Ekspor {f}</button>)}
+   </div>
+   <small>JSON menyimpan tata letak dan kabel 3D. Kode dan komponen rangkaian tetap di Circuit. STL (mm) dan GLB memuat model tanpa kabel.</small>
+   <strong role="status">{message}</strong>
+   <button onClick={()=>showPanel(false)}>Tutup</button>
+
+ </section></div>}
+ </div>
 }

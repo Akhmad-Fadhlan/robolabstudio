@@ -198,6 +198,7 @@ interface SimulatorProps {
   themeMode?: 'dark' | 'light';
 
   // 3D Robot Simulator props
+  designMode?: 'Design'|'Wiring'|'Code'|'Simulate';
   designScope?: string;
   initialLabOpen?: boolean;
   onLabChange?: (open: boolean) => void;
@@ -363,7 +364,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   wifiPassword = '',
   onWifiPasswordChange,
   themeMode = 'dark',
-  designScope = 'local', initialLabOpen = false, onLabChange,
+  designMode = 'Design', designScope = 'local', initialLabOpen = false, onLabChange,
   simulatorMode: simulatorModeProp,
   onSimulatorModeChange,
   robotHardwareConfig: robotHwProp,
@@ -2558,12 +2559,12 @@ export const Simulator: React.FC<SimulatorProps> = ({
   return (
     <div className={`sim-workbench w-full h-full flex flex-col ${isLight ? 'bg-slate-100/80 text-slate-800' : 'bg-[#08090f] text-slate-200'} overflow-hidden rounded-2xl select-none transition-colors`}>
       {simulatorModeProp === undefined && modeSwitcherHeader}
-      <div className="flex items-center gap-2 px-3 py-1 text-xs font-bold">
+      {(!labOpen||!onLabChange)&&<div className="flex items-center gap-2 px-3 py-1 text-xs font-bold">
         <button type="button" className="sim-solid-accent rounded-lg px-3 py-2 text-white" style={{background:'var(--sim-solid-fill)',color:'#fff'}} onClick={()=>setLabOpen(!labOpen)}>{labOpen?'← Rangkaian':'3D Design'}</button>
         {labOpen && <span>{board} · {isRunning?'Berjalan':'Siap'}</span>}
-      </div>
+      </div>}
       {labOpen ? <React.Suspense fallback={<span>Memuat lab 3D…</span>}>
-        <Lab3D scope={designScope} running={isRunning} power={boardContacts.filter(b=>powerPins.includes(b.id)).map(b=>b.id)}
+        <Lab3D workspace={designMode} scope={designScope} running={isRunning} power={boardContacts.filter(b=>powerPins.includes(b.id)).map(b=>b.id)}
           ground={boardContacts.filter(b=>gndPins.includes(b.id)).map(b=>b.id)}
           signals={boardContacts.filter(b=>checkLedPinMatch(b)).map(b=>b.id)}
           high={boardContacts.filter(b=>isRunning&&checkLedPinMatch(b)&&getPinBrightness(b)>=.5).map(b=>b.id)}

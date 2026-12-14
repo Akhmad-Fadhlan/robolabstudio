@@ -3501,7 +3501,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     localStorage.setItem('robolab_show_explorer', JSON.stringify(showExplorer));
   }, [showExplorer]);
 
-  const [designCode,setDesignCode]=useState(false);
+  const [designMode,setDesignMode]=useState<'Design'|'Wiring'|'Code'|'Simulate'>('Design');
+  const designCode=designMode==='Code';
   const [startInLab,setStartInLab] = useState(false);
   useEffect(() => { if (currentTab !== 'simulator') setStartInLab(false) },[currentTab]);
   const [customLibProjects, setCustomLibProjects] = useState<any[]>([]);
@@ -4147,6 +4148,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     Boolean(code && (code.includes('Robot Plan Executor') || code.includes('MOTOR_PWM_L') || code.includes('PLAN_COUNT')));
 
   const launchSimulation = (mode: 'robot' | 'circuit' | 'greenhouse') => {
+    setDesignMode('Design');
     setStartInLab(mode === 'greenhouse');
     handleSimulatorModeChange(mode === 'robot' ? 'robot' : 'circuit');
     setCurrentTab('simulator');
@@ -10606,8 +10608,14 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
           {/* TAB: HARDWARE SIMULATOR (ISOLATED WORKSPACE) */}
           {currentTab === 'simulator' && (
-            <div className={`absolute inset-0 p-2 sm:p-3 flex flex-col min-w-0 min-h-0 overflow-hidden transition-colors ${themeMode === 'light' ? 'bg-transparent text-slate-900' : 'bg-[#090a0f] text-slate-100'}`}>
-              <div className="lab-surface mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border p-2 shadow-sm">
+            <div data-workspace={startInLab&&simulatorMode==="circuit"?designMode:undefined} className={`absolute inset-0 p-2 sm:p-3 flex flex-col min-w-0 min-h-0 overflow-hidden transition-colors ${themeMode === 'light' ? 'bg-transparent text-slate-900' : 'bg-[#090a0f] text-slate-100'}`}>
+              <div className="lab-surface mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border p-2 shadow-sm"
+                data-design={startInLab && simulatorMode==='circuit'?designMode:undefined}>
+                {startInLab && simulatorMode==='circuit' ? <div className="ds-modes">
+                  <button title="Kembali ke Rangkaian" aria-label="Kembali ke Rangkaian" onClick={()=>launchSimulation('circuit')}>←</button>
+                  {(['Design','Wiring','Code','Simulate'] as const).map(m=>
+                    <button key={m} aria-pressed={designMode===m} onClick={()=>setDesignMode(m)}>{m}</button>)}
+                </div> : <>
                 <div className="flex min-w-0 flex-wrap items-center gap-1" aria-label="Mode simulator">
                   <button type="button" onClick={() => launchSimulation('circuit')} aria-pressed={simulatorMode === 'circuit' && !startInLab}
                     className="lab-control flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold">
@@ -10619,8 +10627,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                   </button>
                   <button type="button" className="lab-control rounded-lg px-2.5 py-2 text-xs font-semibold"
                     aria-pressed={startInLab && simulatorMode==='circuit'} onClick={()=>launchSimulation('greenhouse')}>3D Design</button>
-                  {startInLab && simulatorMode==='circuit' && <button className="lab-control rounded-lg px-2.5 py-2 text-xs font-semibold"
-                    aria-pressed={designCode} onClick={()=>setDesignCode(v=>!v)}>{designCode?'Fokus 3D':'Blok & Kode'}</button>}
                   {simulatorMode === 'robot' && (
                     <button
                       type="button"
@@ -10643,6 +10649,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                   <button type="button" className="lab-control rounded-lg px-2 py-1 text-xs" onClick={() => document.getElementById('sim-coding-pane')?.scrollIntoView({ block: 'start' })}>Ke editor</button>
                   <button type="button" className="lab-control rounded-lg px-2 py-1 text-xs" onClick={() => document.getElementById('sim-preview-pane')?.scrollIntoView({ block: 'start' })}>Ke arena</button>
                 </div>
+                </>}
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                   {/* Run / Stop Simulation Button */}
                   {isRunning ? (
@@ -10669,6 +10676,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     </button>
                   )}
 
+                 {(!startInLab||designCode)&&<>
                   {/* Language / File dropdown */}
                   <div className={`flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold shadow-sm ${
                     themeMode === 'light' ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-200'
@@ -10682,7 +10690,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       {simBoard !== 'BBC micro:bit' && <option value="firmware/main.ino" className={themeMode === 'light' ? 'bg-white text-slate-800' : 'bg-slate-900 text-white'}>C++ (ino)</option>}
                     </select>
                   </div>
+                 </>}
 
+                 {!startInLab&&<>
                   {/* Template Rangkaian Preset Selector (Load Home Templates directly into Simulator Arena) */}
                   <div className={`flex min-w-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold shadow-sm ${
                     themeMode === 'light' ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-200'
@@ -10716,6 +10726,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       </optgroup>
                     </select>
                   </div>
+                 </>}
 
                   {/* Simulator Virtual Board selector — Claymorphism Modal Trigger */}
                   <BoardTriggerButton
@@ -10737,6 +10748,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     language={language}
                   />
 
+                 {(!startInLab||designCode)&&<>
                   {/* Reset Simulator Workspace Code */}
                   <button
                     onClick={() => {
@@ -10764,6 +10776,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                     className="rounded-lg border border-current/20 px-3 py-1.5 text-xs font-semibold">
                     {showSimulatorCode ? 'Sembunyikan kode' : 'Tampilkan kode'}
                   </button>
+                 </>}
 
                   {/* Toggle Virtual Serial Output */}
                   <button
@@ -11115,7 +11128,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       onSensorDataChange={(newData) => setSensorData(prev => ({ ...prev, ...newData }))}
                       themeMode={themeMode}
                       designScope={JSON.stringify([authUser?.id??'local',projectName])}
-                      initialLabOpen={startInLab} onLabChange={setStartInLab}
+                      designMode={designMode} initialLabOpen={startInLab} onLabChange={open=>{setDesignMode('Design');setStartInLab(open)}}
                       simulatorMode={simulatorMode}
                       onSimulatorModeChange={handleSimulatorModeChange}
                       robotHardwareConfig={robotHardwareConfig}
