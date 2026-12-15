@@ -159,11 +159,16 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   useEffect(()=>{
     function outside(e:PointerEvent){
       if(!accountRef.current?.contains(e.target as Node)) setAccount(false);
+      if(toolsOpen && !showBoardSelector && e.target instanceof Element &&
+         !e.target.closest('#studio-tools,.studio-disclosure,.rl-shade')) setToolsOpen(false);
     }
     function escape(e:KeyboardEvent){
       if(e.key!=='Escape') return;
       if(account) accountRef.current?.querySelector('button')?.focus();
-      else if(toolsOpen && !showBoardSelector) setToolsOpen(false);
+      else if(toolsOpen && !showBoardSelector) {
+        setToolsOpen(false);
+        document.querySelector<HTMLButtonElement>('.studio-disclosure')?.focus();
+      }
       else if(!showLangMenu && !showMoreMenu && !showBoardSelector) setFocus(false);
       setAccount(false);setShowLangMenu(false);setShowMoreMenu(false);
     }
@@ -403,7 +408,9 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           </div>}
         </div>
 
-        {isIdeTab && <button className="studio-disclosure" aria-label={id?'Alat proyek':'Project tools'} title={id?'Alat proyek':'Project tools'} aria-expanded={toolsOpen} aria-controls="studio-tools" onClick={() => setToolsOpen(!toolsOpen)}><Sliders size={18}/><span>{id?'Alat proyek':'Project tools'}</span></button>}
+        {isIdeTab && <button className="studio-disclosure" aria-label={[(id?'Alat proyek':'Project tools'),board,isSerialConnected && port===connectedPort && port!=='none'?tb('connected'):tb('disconnected')].join(', ')} title={(id?'Alat proyek · ':'Project tools · ')+board} aria-expanded={toolsOpen} aria-controls="studio-tools" onClick={() => setToolsOpen(!toolsOpen)}><Sliders size={16}/><span className="rl-board-name">{board || (id?'Alat proyek':'Project tools')}</span>
+          <i className="rl-port-dot" data-online={isSerialConnected && port===connectedPort && port!=='none'} title={isSerialConnected && port===connectedPort && port!=='none'?tb('connected'):tb('disconnected')}/>
+          <ChevronDown size={14}/></button>}
         {isIdeTab && toolsOpen && <button className="rl-shade" aria-label={id?'Tutup panel':'Close panel'} onClick={()=>setToolsOpen(false)}/>}
         {/* Right: Mode Switchers, Selectors & Command Palette Trigger */}
         {isIdeTab && <div id="studio-tools" data-open={toolsOpen} className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0">
