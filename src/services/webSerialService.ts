@@ -1416,7 +1416,8 @@ export async function flashEspViaWebSerial(
   port: any,
   partitions: Array<{ offset: number; dataBase64: string; name?: string }>,
   onLog: HardwareLogCallback,
-  boardName = ''
+  boardName = '',
+  onProgress?: (pct: number) => void
 ): Promise<{ success: boolean; error?: string }> {
   await stopWebSerialMonitor();
   const isEsp8266 =
@@ -1441,6 +1442,17 @@ export async function flashEspViaWebSerial(
       }
     };
     const rxBuffer: number[] = [];
+    let wakeReader: (() => void) | undefined;
+    // Wake on incoming USB data even when background-tab timers are throttled.
+    const waitForBytes = (ms: number) => new Promise<void>(resolve => {
+      const wake = () => {
+        clearTimeout(timer);
+        wakeReader = undefined;
+        resolve();
+      };
+      const timer = setTimeout(wake, ms);
+      wakeReader = wake;
+    });
     reading = true;
 
     // Resilient Web Serial reader loop:
@@ -1459,6 +1471,7 @@ export async function flashEspViaWebSerial(
               for (let i = 0; i < value.length; i++) {
                 rxBuffer.push(value[i]);
               }
+              wakeReader?.();
             }
           }
         } catch (_readErr) {
@@ -1550,16 +1563,22 @@ export async function flashEspViaWebSerial(
       expectedOpcode: number,
       timeoutMs = 1000
     ): Promise<{ ok: boolean; errCode?: number }> => {
-      const start = Date.now();
-      while (Date.now() - start < timeoutMs) {
+      const start = performance.now();
+      let nextNotice = 5000;
+      for (;;) {
+        // Always consume an already buffered reply before declaring a timeout.
         const pkt = extractSlipPacket(expectedOpcode);
-        if (pkt) {
-          if (pkt.status === 0) return { ok: true };
-          return { ok: false, errCode: pkt.errCode };
+        if (pkt) return pkt.status === 0 ? {ok:true} : {ok:false,errCode:pkt.errCode};
+        if (port.connected === false || disconnected.has(port)) throw new Error('Koneksi USB terputus saat unggah ESP.');
+        const elapsed = performance.now() - start;
+        if (elapsed >= timeoutMs) return {ok:false};
+        if (elapsed >= nextNotice) {
+          const stage = expectedOpcode === 2 ? 'penghapusan flash' : 'penulisan blok';
+          onLog({text:`Menunggu konfirmasi ${stage} dari ESP (${Math.floor(elapsed / 1000)} detik). Biarkan USB terhubung.`,type:'info'});
+          nextNotice = elapsed + 10000;
         }
-        await sleep(10);
+        await waitForBytes(Math.min(timeoutMs - elapsed, nextNotice - elapsed));
       }
-      return { ok: false };
     };
 
     // Build SYNC payload (0x07, 0x07, 0x12, 0x20 + 32x 0x55)
@@ -1681,6 +1700,11 @@ export async function flashEspViaWebSerial(
     }
 
     const blockSize = 1024;
+    let confirmed = 0;
+    let lastProgress = -1;
+    const totalBlocks = partitions.reduce((sum, part) => sum + Math.ceil(
+      Math.floor(part.dataBase64.replace(/\s|=/g,'').length * 3 / 4) / blockSize
+    ), 0);
     for (const part of partitions) {
       const rawBytes = base64ToUint8Array(part.dataBase64);
       const numBlocks = Math.ceil(rawBytes.length / blockSize);
@@ -1706,13 +1730,13 @@ export async function flashEspViaWebSerial(
       dv.setUint32(12, offset, true);
 
       rxBuffer.length = 0;
-      await bounded(writer.write(buildEspCommandPacket(0x02, beginData, 0)), 'mengirim data ESP', 4000);
+      await bounded(writer.write(buildEspCommandPacket(0x02, beginData, 0)), 'memulai penghapusan flash ESP', 20000);
       // ESP8266/ESP32 erases flash synchronously during FLASH_BEGIN (can take 5-20 seconds)
-      const beginRes = await waitForSlipResponse(0x02, 30000);
+      const beginRes = await waitForSlipResponse(0x02, Math.min(180000, 60000 + Math.ceil(eraseSize / 1048576) * 15000));
       if (!beginRes.ok) {
         throw new Error(
           `Gagal FLASH_BEGIN di offset 0x${offset.toString(16)}${
-            beginRes.errCode !== undefined ? ` (kode error ROM: 0x${beginRes.errCode.toString(16)})` : ' (Timeout)'
+            beginRes.errCode !== undefined ? ` (kode error ROM: 0x${beginRes.errCode.toString(16)})` : ' (Timeout menunggu konfirmasi ESP)'
           }`
         );
       }
@@ -1739,16 +1763,22 @@ export async function flashEspViaWebSerial(
 
         const chk = computeEspChecksum(padded);
         rxBuffer.length = 0;
-        await bounded(writer.write(buildEspCommandPacket(0x03, blockPayload, chk)), 'mengirim data ESP', 4000);
-        const dataRes = await waitForSlipResponse(0x03, 8000);
+        await bounded(writer.write(buildEspCommandPacket(0x03, blockPayload, chk)), `mengirim blok ESP ${seq+1}/${numBlocks}`, 20000);
+        const dataRes = await waitForSlipResponse(0x03, 30000);
         if (!dataRes.ok) {
           throw new Error(
-            `Gagal menulis blok #${seq}/${numBlocks}${
-              dataRes.errCode !== undefined ? ` (kode error ROM: 0x${dataRes.errCode.toString(16)})` : ' (Timeout)'
+            `Gagal menulis blok #${seq+1}/${numBlocks} pada offset 0x${(offset+seq*blockSize).toString(16)}${
+              dataRes.errCode !== undefined ? ` (kode error ROM: 0x${dataRes.errCode.toString(16)})` : ' (Timeout menunggu konfirmasi ESP)'
             }`
           );
         }
 
+        confirmed++;
+        const progress = Math.min(99, 65 + Math.floor(34 * confirmed / Math.max(1,totalBlocks)));
+        if (progress !== lastProgress) {
+          lastProgress = progress;
+          onProgress?.(progress);
+        }
         if (seq % 16 === 0 || seq === numBlocks - 1) {
           const pct = Math.round(((seq + 1) / numBlocks) * 100);
           const currentAddr = offset + seq * blockSize;
@@ -1767,7 +1797,7 @@ export async function flashEspViaWebSerial(
 
     // ESP_FLASH_END (0x04): [0x00000000 -> reboot into user application]
     const endData = new Uint8Array(4);
-    await bounded(writer.write(buildEspCommandPacket(0x04, endData, 0)), 'mengirim data ESP', 4000);
+    await bounded(writer.write(buildEspCommandPacket(0x04, endData, 0)), 'menyelesaikan unggahan ESP', 20000);
     await sleep(100);
 
     // Pulse RTS to hard-reset ESP out of bootloader so user sketch runs immediately
@@ -1785,7 +1815,7 @@ export async function flashEspViaWebSerial(
     try { await bounded(readerLoopPromise, 'menghentikan pembaca', 1000); } catch {}
     try { await bounded(port.close(), 'menutup port', 1500); } catch {}
 
-    onLog({ text: 'Hash of data verified.', type: 'stdout' });
+    onLog({ text: 'Semua blok firmware dikonfirmasi ESP.', type: 'stdout' });
     onLog({ text: 'Leaving... Hard resetting via RTS pin...', type: 'stdout' });
     onLog({ text: '🎉 [esptool-web] Firmware berhasil di-flash ke board via Web Serial!', type: 'success' });
     return { success: true };
@@ -1972,8 +2002,8 @@ export async function executeWebHardwareAction(params: {
       }
       onProgress?.(50);
       if (targetWebPort) {
-        const flashRes = await flashEspViaWebSerial(targetWebPort.port, data.partitions, onLog, board);
-        onProgress?.(100);
+        const flashRes = await flashEspViaWebSerial(targetWebPort.port, data.partitions, onLog, board, onProgress);
+        if (flashRes.success) onProgress?.(100);
         return { ...flashRes, selectedPort: targetWebPort.address };
       }
     } catch (err: any) {
@@ -2162,7 +2192,7 @@ export async function executeWebHardwareAction(params: {
       onProgress?.(100);
       return { ...avrRes, selectedPort: targetWebPort.address };
     } else if (result.binaryType === 'esp-bin' && Array.isArray(result.partitions)) {
-      const espRes = await flashEspViaWebSerial(targetWebPort.port, result.partitions, onLog, board);
+      const espRes = await flashEspViaWebSerial(targetWebPort.port, result.partitions, onLog, board, onProgress);
       if (!espRes.success && hasLocalBridge) {
         onLog({
           text: '🔄 [Auto-Fallback] Mencoba upload otomatis melalui Compiler Bridge lokal (esptool)...',
@@ -2203,7 +2233,7 @@ export async function executeWebHardwareAction(params: {
           }
         } catch {}
       }
-      onProgress?.(100);
+      if (espRes.success) onProgress?.(100);
       return { ...espRes, selectedPort: targetWebPort.address };
     } else if (result.binaryType === 'uf2' && result.uf2Base64) {
       onLog({
