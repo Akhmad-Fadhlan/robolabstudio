@@ -1592,7 +1592,11 @@ const ledDimmerXml = `<xml xmlns="https://developers.google.com/blockly/xml">
         <statement name="DO0">
           <block type="pin_analog_write">
             <field name="PIN">9</field>
-            <value name="VALUE"><block type="pin_analog_read"><field name="PIN">A0</field></block></value>
+            <value name="VALUE"><block type="math_arithmetic">
+              <field name="OP">DIVIDE</field>
+              <value name="A"><block type="pin_analog_read"><field name="PIN">A0</field></block></value>
+              <value name="B"><shadow type="math_number"><field name="NUM">4</field></shadow></value>
+            </block></value>
           </block>
         </statement>
         <statement name="ELSE">
@@ -7349,7 +7353,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         }
         const pythonAnalogWriteMatch = trimmed.match(/robot\.analog_write\(\s*([a-zA-Z0-9_]+)\s*,\s*(.+?)\)/) ||
                                        trimmed.match(/PWM\(\s*Pin\(\s*([a-zA-Z0-9_]+)\s*\)\s*\)\.duty\(\s*(.+?)\s*\)/);
-        const arduinoAnalogWriteMatch = trimmed.match(/analogWrite\(\s*([a-zA-Z0-9_]+)\s*,\s*(.+?)\)/);
+        const arduinoAnalogWriteMatch = trimmed.match(/\banalogWrite\s*\(\s*([a-zA-Z0-9_]+)\s*,\s*(.+)\)\s*;?\s*$/);
         if (pythonAnalogWriteMatch) {
           queue.push({
             type: 'analogWrite',
@@ -7360,7 +7364,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         if (arduinoAnalogWriteMatch) {
           queue.push({
             type: 'analogWrite',
-            value: { pin: arduinoAnalogWriteMatch[1], val: arduinoAnalogWriteMatch[2] }
+            value: { pin: arduinoAnalogWriteMatch[1], val: arduinoAnalogWriteMatch[2], arduino: true }
           });
           continue;
         }
@@ -8399,20 +8403,26 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           pin = String(executionVars[pin]);
         }
         const resolvedValExpr = resolveSensorReads(String(val));
-        const numericVal = typeof val === 'number' ? val : Number(evalExpr(resolvedValExpr, executionVars));
+        const rawPwm = typeof val === 'number' ? val : Number(evalExpr(resolvedValExpr, executionVars));
+        if (!Number.isFinite(rawPwm)) {
+          setTerminalLogs(prev => [...prev, { text: `[PWM] Nilai tidak valid untuk pin ${pin}: ${val}`, type:'error' }]);
+          next();
+          return;
+        }
+        const numericVal = item.value.arduino ? Math.max(0, Math.min(255, Math.trunc(rawPwm))) : rawPwm;
         const cleanPin = pin.replace(/^[DPGA]/, '');
         pinStatesRef.current[pin] = numericVal;
         pinStatesRef.current[cleanPin] = numericVal;
         pinStatesRef.current['D' + cleanPin] = numericVal;
         pinStatesRef.current['P' + cleanPin] = numericVal;
-        pinStatesRef.current['A' + cleanPin] = numericVal;
+        if (!item.value.arduino) pinStatesRef.current['A' + cleanPin] = numericVal;
         setPinStates(prev => ({
           ...prev,
           [pin]: numericVal,
           [cleanPin]: numericVal,
           ['D' + cleanPin]: numericVal,
           ['P' + cleanPin]: numericVal,
-          ['A' + cleanPin]: numericVal
+          ...(!item.value.arduino ? {['A' + cleanPin]: numericVal} : {})
         }));
         setTerminalLogs(prev => [
           ...prev, 

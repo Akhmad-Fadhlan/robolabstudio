@@ -676,7 +676,7 @@ function convertCtoPython(
     }
 
     // 3. analogWrite(pin, val)
-    m = trimmed.match(/^analogWrite\(\s*([^,]+?)\s*,\s*(.+?)\s*\)$/);
+    m = trimmed.match(/^analogWrite\s*\(\s*([^,]+?)\s*,\s*(.+?)\s*\)$/);
     if (m) {
       const pin = resolvePin(m[1]);
       const val = convertCppExpr(m[2], pinConstants);

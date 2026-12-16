@@ -74,6 +74,29 @@ function makeDriverCall(target: string, name: string, args: string | null) {
   return `(${target}).${name}(${args ? `*${args}` : ''})`;
 }
 
+// Older projects stored a frequency on the Arduino block. Retain it only
+// for MicroPython export and give legacy empty sockets an editable default.
+function workspaceDom(xml: string) {
+  const dom = Blockly.utils.xml.textToDom(xml);
+  for (const block of Array.from(dom.querySelectorAll('block[type="pin_analog_write"]'))) {
+    const children = Array.from(block.children);
+    const freq = children.find(child => child.getAttribute('name') === 'FREQ');
+    if (freq) {
+      if (/^\d+$/.test(freq.textContent || '') && !children.some(child=>child.localName==='data')) {
+        const data = Blockly.utils.xml.createElement('data');
+        data.textContent = 'pwm-hz:' + freq.textContent;
+        block.appendChild(data);
+      }
+      freq.remove();
+    }
+    const value = children.find(child => child.getAttribute('name') === 'VALUE');
+    if (!value) {
+      block.appendChild(Blockly.utils.xml.textToDom('<value xmlns="https://developers.google.com/blockly/xml" name="VALUE"><shadow type="math_number"><field name="NUM">128</field></shadow></value>'));
+    }
+  }
+  return dom;
+}
+
 const registerRobotPlanBlocks = () => {
   const getDurationUnitOptions = (): [string, string][] => {
     return [
@@ -773,7 +796,7 @@ try {
     // 8. Pin analog blocks
     {
       "type": "pin_analog_write",
-      "message0": "analogWrite Pin %1 to value %2 (freq %3 Hz)",
+      "message0": "analogWrite( %1 , %2 );",
       "args0": [
         {
           "type": "field_input",
@@ -783,19 +806,12 @@ try {
         {
           "type": "input_value",
           "name": "VALUE"
-        },
-        {
-          "type": "field_number",
-          "name": "FREQ",
-          "value": 1000,
-          "min": 1,
-          "max": 40000000
         }
       ],
       "previousStatement": null,
       "nextStatement": null,
       "colour": "#9966FF",
-      "tooltip": "Write PWM analog value (0-255) to a pin with a specific frequency",
+      "tooltip": "Choose a PWM pin and a value from 0 to 255. For an LED, 0 is off, 128 is half power and 255 is full power.",
       "helpUrl": ""
     },
     {
@@ -4172,7 +4188,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
           outputs.forEach(pin => {
               if (Array.from(workspace.getAllBlocks(false)).some(b => isBlockActive(b) && b.type === 'pin_analog_write' && b.getFieldValue('PIN') === pin)) {
                  const pwmBlock = Array.from(workspace.getAllBlocks(false)).find(b => isBlockActive(b) && b.type === 'pin_analog_write' && b.getFieldValue('PIN') === pin);
-                 const freq = pwmBlock ? (pwmBlock.getFieldValue('FREQ') || 1000) : 1000;
+                 const freq = pwmBlock?.data?.match(/^pwm-hz:(\d+)$/)?.[1] || 1000;
                  generatedCode += `pwm${pin} = machine.PWM(machine.Pin(${pin}), freq=${freq})\n`;
                } else {
                generatedCode += `pin${pin} = machine.Pin(${pin}, machine.Pin.OUT)\n`;
@@ -4553,7 +4569,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
         <block type="pin_digital_write_value"><value name="VALUE"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block>
         <block type="pin_digital_read_value"></block>
         <block type="pin_digital_read"></block>
-        <block type="pin_analog_write"></block>
+        <block type="pin_analog_write"><value name="VALUE"><shadow type="math_number"><field name="NUM">128</field></shadow></value></block>
         <block type="pin_analog_read"></block>
       </category>
       <category name="Time" colour="#FF4081" css-container="cat-time" css-row="cat-time">
@@ -5058,7 +5074,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
           workspace.clear();
         } else {
           ensureCustomBlocks(xmlToLoad);
-          Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xmlToLoad), workspace);
+          Blockly.Xml.domToWorkspace(workspaceDom(xmlToLoad), workspace);
         }
       } catch (xmlErr) {
         console.warn("[RoboLab] Failed to load workspace XML, trying default XML:", xmlErr);
@@ -5372,7 +5388,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
             ensureCustomBlocks(workspaceXml);
             workspaceRef.current.clear();
             Blockly.Xml.domToWorkspace(
-              Blockly.utils.xml.textToDom(workspaceXml),
+              workspaceDom(workspaceXml),
               workspaceRef.current
             );
           } finally {
@@ -5426,7 +5442,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       return `"${val}"`;
     }
     if (block.type === 'math_number') {
-      return block.getFieldValue('NUM') || '0';
+      return String(block.getFieldValue('NUM') ?? 0);
     }
     if (block.type === 'logic_boolean') {
       const val = block.getFieldValue('BOOL');
@@ -5970,13 +5986,9 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
         }
       } else if (currentBlock.type === 'pin_analog_write') {
         const pin = currentBlock.getFieldValue('PIN');
-        const freq = currentBlock.getFieldValue('FREQ') || 1000;
         const valBlock = currentBlock.getInputTargetBlock('VALUE');
         const value = valBlock ? getBlockValue(valBlock, lang) : '128';
         if (lang === 'arduino') {
-          if (board === 'ESP32 DevKit V1') {
-            code += `${indent}analogWriteFrequency(${pin}, ${freq});\n`;
-          }
           code += `${indent}analogWrite(${pin}, ${value});\n`;
         } else {
           if (board === 'BBC micro:bit') {
