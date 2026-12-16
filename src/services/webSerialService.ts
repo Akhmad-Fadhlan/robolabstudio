@@ -2190,11 +2190,11 @@ async function runHardwareAction(params: {
   onProgress?.(25);
 
   try {
+    // Accept enables log streaming even on bridges whose CORS policy rejects custom headers.
     const response = await fetchCompilerApi('/api/compile', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Stream-Logs': 'true',
         'Accept': 'application/x-ndjson, application/json',
       },
       body: JSON.stringify({
@@ -2229,7 +2229,10 @@ async function runHardwareAction(params: {
         try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
       }
       onProgress?.(100);
-      const compileErrMsg = result?.error || 'Kompilasi gagal.';
+      const localResponse = /^http:\/\/(?:127\.0\.0\.1|localhost):/.test(response.url);
+      const compileErrMsg = result?.code === 'NATIVE_COMPILER_REQUIRED' && localResponse
+        ? 'Bridge aktif, tetapi Arduino CLI lokal tidak tersedia untuk sketch ini. Periksa instalasi Arduino CLI dan core ' + board + ' pada komputer yang menjalankan Bridge.'
+        : result?.error || 'Kompilasi gagal.';
       onLog({ text: `❌ ${compileErrMsg}`, type: 'error' });
       return { success: false, error: compileErrMsg };
     }
@@ -2255,7 +2258,6 @@ async function runHardwareAction(params: {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Stream-Logs': 'true',
             'Accept': 'application/x-ndjson, application/json',
           },
           body: JSON.stringify({
@@ -2325,7 +2327,6 @@ async function runHardwareAction(params: {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-Stream-Logs': 'true',
               'Accept': 'application/x-ndjson, application/json',
             },
             body: JSON.stringify({
@@ -2369,7 +2370,6 @@ async function runHardwareAction(params: {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-Stream-Logs': 'true',
               'Accept': 'application/x-ndjson, application/json',
             },
             body: JSON.stringify({
@@ -2413,7 +2413,6 @@ async function runHardwareAction(params: {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-Stream-Logs': 'true',
               'Accept': 'application/x-ndjson, application/json',
             },
             body: JSON.stringify({ board, port: isLocalComPort ? port : '' }),
@@ -2481,7 +2480,6 @@ async function runHardwareAction(params: {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-Stream-Logs': 'true',
               'Accept': 'application/x-ndjson, application/json',
             },
             body: JSON.stringify({ board, port: isLocalComPort ? port : '' }),
