@@ -59,7 +59,12 @@ async function flash(mode){
   let deliver, writes=0;
   const logs=[], progress=[];
   const rx={read:()=>new Promise(resolve=>{deliver=resolve}),cancel:async()=>deliver({done:true}),releaseLock(){}};
-  const tx={releaseLock(){},async write(packet){
+  let bytes=[];
+  const tx={releaseLock(){},async write(chunk){
+    assert.ok(chunk.length<=512);
+    bytes.push(...chunk);
+    if(bytes.at(-1)!==192)return;
+    const packet=bytes;bytes=[];
     const opcode=packet[2];
     if(opcode===4)return;
     if(opcode===3){
@@ -140,10 +145,16 @@ async function recoveryTest(mode){
         const seq=bytes[13];
         bytes=[];
         if(opcode===4)return;
+        if(opcode===2 && mode==='erase' && opens===1 && begin.length===2)return;
+        if(opcode===2 && mode==='eraseReject' && begin.length===2){
+          rx.enqueue(Uint8Array.from([192,1,2,2,0,0,0,0,0,1,8,192]));return;
+        }
         if(opcode===3){
           frames.push([opens,seq]);
           if(seq===5 && (opens===1||mode==='silent')){
             if(mode==='disconnect')port.connected=false;
+            if(mode==='reader')rx.close();
+            if(mode==='partial')rx.enqueue(Uint8Array.from([192,1,3,2]));
             if(mode!=='reject')return;
           }
         }
@@ -155,18 +166,19 @@ async function recoveryTest(mode){
   };
   const parts=[1,9].map((n,i)=>({offset:i?65536:4096,dataBase64:Buffer.alloc(1024*n,192).toString('base64')}));
   const result=await service.flashEspViaWebSerial(port,parts,()=>{},'ESP32',n=>progress.push(n));
-  assert.ok(progress.includes(85));
+  if(!mode.startsWith('erase'))assert.ok(progress.includes(85));
   assert.equal(closed,opens);
-  assert.equal(result.success,mode==='recover');
-  if(mode==='recover'||mode==='silent'){
+  const ok=['recover','erase','partial','reader'].includes(mode);
+  assert.equal(result.success,ok,JSON.stringify(result));
+  if(ok||mode==='silent'){
     assert.equal(opens,2);
     assert.deepEqual(begin,[0,1,1]);
     assert.ok(chunks>20);
-    assert.deepEqual(frames.filter(([n])=>n===2).map(([,seq])=>seq),Array.from({length:mode==='recover'?9:6},(_,i)=>i));
+    assert.deepEqual(frames.filter(([n])=>n===2).map(([,seq])=>seq),Array.from({length:ok?9:6},(_,i)=>i));
   }else assert.equal(opens,1);
-  assert.equal(progress.at(-1),mode==='recover'?99:85);
+  assert.equal(progress.at(-1),ok?99:mode==='eraseReject'?68:85);
 }
-for(const mode of ['recover','silent','disconnect','reject'])await recoveryTest(mode);
+for(const mode of ['recover','silent','disconnect','reject','erase','eraseReject','partial','reader'])await recoveryTest(mode);
 console.log('PASS 85% lost ACK, bounded restart, preserved partition, disconnect and ROM rejection');
   const slow=await flash('slow');
   assert.ok(slow.result.success,JSON.stringify(slow));
@@ -197,8 +209,11 @@ const device={
     await delay(15);
     let rx;
     this.readable=new ReadableStream({start(controller){rx=controller}});
-    this.writable=new WritableStream({write(packet){
-      const op=packet[2];
+    let bytes=[];
+    this.writable=new WritableStream({write(chunk){
+      bytes.push(...chunk);
+      if(bytes.at(-1)!==192)return;
+      const op=bytes[2];bytes=[];
       rx.enqueue(Uint8Array.from([192,1,op,2,0,0,0,0,0,0,0,192]));
       if(op===4)resetFail=true;
     }});

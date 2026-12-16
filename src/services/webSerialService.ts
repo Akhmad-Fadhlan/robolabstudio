@@ -1489,6 +1489,9 @@ async function runEspSession(
       }
     };
     let lastReadError = '';
+    let readerStopped = false;
+    let consecutiveFailures = 0;
+    let received = 0;
     const rxBuffer: number[] = [];
     let wakeReader: (() => void) | undefined;
     // Wake on incoming USB data even when background-tab timers are throttled.
@@ -1514,8 +1517,13 @@ async function runEspSession(
           activeReader = activePort.readable.getReader();
           while (reading) {
             const { value, done } = await activeReader.read();
-            if (done) break;
-            if (value) {
+            if (done) {
+              if (reading) { lastReadError = 'stream ditutup'; consecutiveFailures++; }
+              break;
+            }
+            if (value?.length) {
+              consecutiveFailures = 0;
+              received += value.length;
               for (let i = 0; i < value.length; i++) {
                 rxBuffer.push(value[i]);
               }
@@ -1523,7 +1531,10 @@ async function runEspSession(
             }
           }
         } catch (_readErr) {
-          if (reading) lastReadError = _readErr instanceof Error ? _readErr.name : String(_readErr);
+          if (reading) {
+            consecutiveFailures++;
+            lastReadError = _readErr instanceof Error ? _readErr.name : String(_readErr);
+          }
           // Non-fatal UART BreakError / FramingError / BufferOverrunError during ESP32 reset.
           // Release lock in finally block and immediately re-attach reader to activePort.readable.
         } finally {
@@ -1534,11 +1545,17 @@ async function runEspSession(
             activeReader = null;
           }
         }
+        if (consecutiveFailures >= 8) break;
         if (reading) {
           await sleep(5);
         }
       }
-    })();
+    })().catch(error => {
+      lastReadError = String(error);
+    }).finally(() => {
+      readerStopped = true;
+      wakeReader?.();
+    });
 
     // Drain any stale serial bytes or pending BufferOverrunError accumulated during Cloud Compilation
     await sleep(40);
@@ -1610,7 +1627,8 @@ async function runEspSession(
 
     const waitForSlipResponse = async (
       expectedOpcode: number,
-      timeoutMs = 1000
+      timeoutMs = 1000,
+      location = ""
     ): Promise<{ ok: boolean; errCode?: number }> => {
       const start = performance.now();
       let nextNotice = 5000;
@@ -1619,14 +1637,20 @@ async function runEspSession(
         const pkt = extractSlipPacket(expectedOpcode);
         if (pkt) return pkt.status === 0 ? {ok:true} : {ok:false,errCode:pkt.errCode};
         if (port.connected === false || disconnected.has(port)) throw new Error('Koneksi USB terputus saat unggah ESP.');
+        if (readerStopped) {
+          const message = 'Pembaca USB berhenti ' + location + ' (' + (lastReadError || 'stream tidak tersedia') + ')';
+          if (expectedOpcode === 2 || expectedOpcode === 3) throw new EspBlockTimeout(message);
+          throw new Error(message);
+        }
         const elapsed = performance.now() - start;
         if (elapsed >= timeoutMs) return {ok:false};
         if (elapsed >= nextNotice) {
           const stage = expectedOpcode === 2 ? 'penghapusan flash' : 'penulisan blok';
-          onLog({text:`Menunggu konfirmasi ${stage} dari ESP (${Math.floor(elapsed / 1000)} detik). Biarkan USB terhubung.`,type:'info'});
+          const detail = received ? `${received} byte diterima, balasan belum valid` : 'belum ada data masuk';
+          onLog({text:`Menunggu konfirmasi ${stage} ESP · ${location} · ${Math.floor(elapsed/1000)}/${Math.ceil(timeoutMs/1000)} dtk · ${detail}. Biarkan USB terhubung.`,type:'info'});
           nextNotice = elapsed + 10000;
         }
-        await waitForBytes(Math.min(timeoutMs - elapsed, nextNotice - elapsed));
+        await waitForBytes(Math.min(500, timeoutMs - elapsed, nextNotice - elapsed));
       }
     };
 
@@ -1784,15 +1808,17 @@ async function runEspSession(
       dv.setUint32(12, offset, true);
 
       rxBuffer.length = 0;
+      received = 0;
+      lastReadError = '';
+      const eraseLocation = `partisi ${partitionIndex+1}, alamat 0x${offset.toString(16)}`;
       await bounded(writer.write(buildEspCommandPacket(0x02, beginData, 0)), 'memulai penghapusan flash ESP', 20000);
       // ESP8266/ESP32 erases flash synchronously during FLASH_BEGIN (can take 5-20 seconds)
-      const beginRes = await waitForSlipResponse(0x02, Math.min(180000, 60000 + Math.ceil(eraseSize / 1048576) * 15000));
+      const beginRes = await waitForSlipResponse(0x02, Math.min(180000, 60000 + Math.ceil(eraseSize / 1048576) * 15000), eraseLocation);
       if (!beginRes.ok) {
-        throw new Error(
-          `Gagal FLASH_BEGIN di offset 0x${offset.toString(16)}${
-            beginRes.errCode !== undefined ? ` (kode error ROM: 0x${beginRes.errCode.toString(16)})` : ' (Timeout menunggu konfirmasi ESP)'
-          }`
-        );
+        if (beginRes.errCode === undefined) {
+          throw new EspBlockTimeout(`Timeout konfirmasi penghapusan flash ${eraseLocation} (${received} byte masuk)`);
+        }
+        throw new Error(`Gagal FLASH_BEGIN ${eraseLocation} (kode error ROM: 0x${beginRes.errCode.toString(16)})`);
       }
 
       onLog({
@@ -1822,15 +1848,17 @@ async function runEspSession(
         for (let retry = 0; ; retry++) {
           if (port.connected === false || disconnected.has(port)) throw new Error('USB terputus saat mengirim '+location);
           rxBuffer.length = 0;
-          const chunk = retry === 2 ? 128 : paced ? 256 : packet.length;
+          received = 0;
+          lastReadError = '';
+          const chunk = retry === 2 || recovery ? 128 : paced ? 256 : 512;
           for (let pos=0;pos<packet.length;pos+=chunk) {
             await bounded(writer.write(packet.subarray(pos,pos+chunk)), 'mengirim '+location, 20000);
-            if (pos+chunk<packet.length) await sleep(retry === 2 ? 8 : 4);
+            if (pos+chunk<packet.length) await sleep(retry === 2 ? 8 : paced ? 4 : 2);
           }
-          const reply = await waitForSlipResponse(0x03, 30000);
+          const reply = await waitForSlipResponse(0x03, 30000, location);
           if (reply.ok) break;
           if (reply.errCode === undefined) {
-            throw new EspBlockTimeout(`Timeout menunggu konfirmasi ESP pada ${location}${lastReadError ? ' · USB '+lastReadError : ''}`);
+            throw new EspBlockTimeout(`Timeout menunggu konfirmasi ESP pada ${location} (${received} byte masuk)${lastReadError ? ' · USB '+lastReadError : ''}`);
           }
           if (reply.errCode !== 0x07) {
             throw new Error(`ESP menolak ${location} (kode error ROM: 0x${reply.errCode.toString(16)})`);
