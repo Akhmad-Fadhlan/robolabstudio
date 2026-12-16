@@ -79,6 +79,51 @@ async function flash(mode){
   return {result,progress,writes,logs};
 }
 try {
+// Drop the response immediately after 6 of 10 confirmed blocks (85% overall).
+async function recoveryTest(mode){
+  let opens=0,closed=0,frames=[],begin=[],progress=[],chunks=0;
+  const port={getInfo:info,connected:true,async setSignals(){},
+    async open(){
+      opens++;
+      let rx,bytes=[];
+      this.readable=new ReadableStream({start(c){rx=c}});
+      this.writable=new WritableStream({write(chunk){
+        if(opens===2)chunks++;
+        bytes.push(...chunk);
+        if(bytes.at(-1)!==192)return;
+        const opcode=bytes[2];
+        if(opcode===2)begin.push(bytes[23]);
+        const seq=bytes[13];
+        bytes=[];
+        if(opcode===4)return;
+        if(opcode===3){
+          frames.push([opens,seq]);
+          if(seq===5 && (opens===1||mode==='silent')){
+            if(mode==='disconnect')port.connected=false;
+            if(mode!=='reject')return;
+          }
+        }
+        const reject=mode==='reject'&&opcode===3&&seq===5;
+        rx.enqueue(Uint8Array.from([192,1,opcode,2,0,0,0,0,0,reject?1:0,5,192]));
+      }});
+    },
+    async close(){closed++;this.readable=null;this.writable=null}
+  };
+  const parts=[1,9].map((n,i)=>({offset:i?65536:4096,dataBase64:Buffer.alloc(1024*n,192).toString('base64')}));
+  const result=await service.flashEspViaWebSerial(port,parts,()=>{},'ESP32',n=>progress.push(n));
+  assert.ok(progress.includes(85));
+  assert.equal(closed,opens);
+  assert.equal(result.success,mode==='recover');
+  if(mode==='recover'||mode==='silent'){
+    assert.equal(opens,2);
+    assert.deepEqual(begin,[0,1,1]);
+    assert.ok(chunks>20);
+    assert.deepEqual(frames.filter(([n])=>n===2).map(([,seq])=>seq),Array.from({length:mode==='recover'?9:6},(_,i)=>i));
+  }else assert.equal(opens,1);
+  assert.equal(progress.at(-1),mode==='recover'?99:85);
+}
+for(const mode of ['recover','silent','disconnect','reject'])await recoveryTest(mode);
+console.log('PASS 85% lost ACK, bounded restart, preserved partition, disconnect and ROM rejection');
   const slow=await flash('slow');
   assert.ok(slow.result.success,JSON.stringify(slow));
   assert.equal(slow.writes,3);

@@ -1441,6 +1441,32 @@ export async function flashEspViaWebSerial(
   onProgress?: (pct: number) => void
 ): Promise<{ success: boolean; error?: string }> {
   await stopWebSerialMonitor();
+  let resumePartition = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await runEspSession(port, partitions, onLog, boardName, onProgress, resumePartition, attempt === 1);
+    if (result.retryPartition === undefined) return result;
+    resumePartition = result.retryPartition;
+    onLog({type:'info',text:`${result.error}. Pemulihan 1/1 · menyambungkan ulang USB dan mengulang partisi ${resumePartition+1} dengan pengiriman bertahap. Jangan cabut board.`});
+    await sleep(850);
+    if (port.connected === false || disconnected.has(port)) {
+      const error = 'USB terputus sebelum pemulihan. Pilih ulang perangkat dan unggah kembali.';
+      onLog({type:'error',text:error});
+      return {success:false,error};
+    }
+  }
+  return {success:false,error:'Pemulihan USB gagal.'};
+}
+
+class EspBlockTimeout extends Error {}
+
+async function runEspSession(
+  port: any,
+  partitions: Array<{offset:number;dataBase64:string;name?:string}>,
+  onLog: HardwareLogCallback, boardName: string,
+  onProgress: ((pct:number)=>void) | undefined,
+  resumePartition: number, recovery: boolean
+): Promise<{success:boolean;error?:string;retryPartition?:number}> {
+  let partitionIndex = resumePartition;
   const isEsp8266 =
     boardName.toLowerCase().includes('esp8266') || boardName.toLowerCase().includes('nodemcu');
 
@@ -1462,6 +1488,7 @@ export async function flashEspViaWebSerial(
         if (error?.name !== 'NotSupportedError') throw error;
       }
     };
+    let lastReadError = '';
     const rxBuffer: number[] = [];
     let wakeReader: (() => void) | undefined;
     // Wake on incoming USB data even when background-tab timers are throttled.
@@ -1496,6 +1523,7 @@ export async function flashEspViaWebSerial(
             }
           }
         } catch (_readErr) {
+          if (reading) lastReadError = _readErr instanceof Error ? _readErr.name : String(_readErr);
           // Non-fatal UART BreakError / FramingError / BufferOverrunError during ESP32 reset.
           // Release lock in finally block and immediately re-attach reader to activePort.readable.
         } finally {
@@ -1723,10 +1751,14 @@ export async function flashEspViaWebSerial(
     const blockSize = 1024;
     let confirmed = 0;
     let lastProgress = -1;
-    const totalBlocks = partitions.reduce((sum, part) => sum + Math.ceil(
+    const counts = partitions.map(part => Math.ceil(
       Math.floor(part.dataBase64.replace(/\s|=/g,'').length * 3 / 4) / blockSize
-    ), 0);
-    for (const part of partitions) {
+    ));
+    const totalBlocks = counts.reduce((sum,n)=>sum+n,0);
+    confirmed = counts.slice(0,resumePartition).reduce((sum,n)=>sum+n,0);
+    if (recovery) onProgress?.(65 + Math.floor(34*confirmed/Math.max(totalBlocks,1)));
+    for (; partitionIndex < partitions.length; partitionIndex++) {
+      const part = partitions[partitionIndex];
       const rawBytes = base64ToUint8Array(part.dataBase64);
       const numBlocks = Math.ceil(rawBytes.length / blockSize);
       const offset = part.offset;
@@ -1784,14 +1816,23 @@ export async function flashEspViaWebSerial(
 
         const chk = computeEspChecksum(padded);
         rxBuffer.length = 0;
-        await bounded(writer.write(buildEspCommandPacket(0x03, blockPayload, chk)), `mengirim blok ESP ${seq+1}/${numBlocks}`, 20000);
+        const packet = buildEspCommandPacket(0x03, blockPayload, chk);
+        // Preserve one SLIP frame and one ACK per ROM block, even on a slow USB adapter.
+        if (recovery) {
+          for (let pos=0;pos<packet.length;pos+=256) {
+            await bounded(writer.write(packet.subarray(pos,pos+256)), `mengirim blok ESP ${seq+1}/${numBlocks}`, 20000);
+            if (pos+256<packet.length) await sleep(4);
+          }
+        } else {
+          await bounded(writer.write(packet), `mengirim blok ESP ${seq+1}/${numBlocks}`, 20000);
+        }
         const dataRes = await waitForSlipResponse(0x03, 30000);
         if (!dataRes.ok) {
-          throw new Error(
-            `Gagal menulis blok #${seq+1}/${numBlocks} pada offset 0x${(offset+seq*blockSize).toString(16)}${
-              dataRes.errCode !== undefined ? ` (kode error ROM: 0x${dataRes.errCode.toString(16)})` : ' (Timeout menunggu konfirmasi ESP)'
-            }`
-          );
+          const location = `partisi ${partitionIndex+1}, blok #${seq+1}/${numBlocks}, alamat 0x${(offset+seq*blockSize).toString(16)}`;
+          if (dataRes.errCode !== undefined) {
+            throw new Error(`ESP menolak ${location} (kode error ROM: 0x${dataRes.errCode.toString(16)})`);
+          }
+          throw new EspBlockTimeout(`Timeout menunggu konfirmasi ESP pada ${location}${lastReadError ? ' · USB '+lastReadError : ''}`);
         }
 
         confirmed++;
@@ -1849,8 +1890,15 @@ export async function flashEspViaWebSerial(
     try { if (activeReader) await bounded(activeReader.cancel(), 'melepas pembaca', 1000); } catch {}
     try { if (activeReader) activeReader.releaseLock(); } catch {}
     try { if (writer) writer.releaseLock(); } catch {}
-    try { await bounded(port.close(), 'menutup port', 1500); } catch {}
+    let closed = false;
+    try { await bounded(port.close(), 'menutup port', 3000); closed = true; } catch {}
     const errMsg = err?.message || String(err);
+    // A missing ACK does not tell us whether the ROM committed the block.
+    // Start a fresh ROM session and FLASH_BEGIN at the original partition offset.
+    if (!recovery && err instanceof EspBlockTimeout && closed &&
+        port.connected !== false && !disconnected.has(port) && typeof port.open === 'function') {
+      return {success:false,error:errMsg,retryPartition:partitionIndex};
+    }
     onLog({ text: `❌ [esptool-web] Gagal flashing via Web Serial: ${errMsg}`, type: 'error' });
     return { success: false, error: errMsg };
   }
