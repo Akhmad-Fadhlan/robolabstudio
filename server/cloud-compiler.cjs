@@ -6,7 +6,7 @@
 //    real-time C++ sketch transpilation & binary image patching (XOR + SHA256 / CRC32)
 // ============================================================================
 
-const { selectArduinoSketch, nativeEspCompilerRequired } = require('./arduino-sketch.cjs');
+const { selectArduinoSketch, nativeEspCompilerRequired, needsPeripheralCompiler } = require('./arduino-sketch.cjs');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -669,7 +669,7 @@ async function compileWithCloudEngine({ board = 'ESP32 DevKit V1', files = {}, f
     const usesNativeOnlyLibs = /#\s*include\s*<\s*(?:Preferences|WiFiClientSecure|OneWire|DallasTemperature|ArduinoJson|BluetoothSerial|SPIFFS|LittleFS|SD)\.h\s*>|\banalogReadMilliVolts\b/i.test(
       finalCode
     );
-    if (requireNative || usesNativeOnlyLibs) {
+    if (requireNative || usesNativeOnlyLibs || needsPeripheralCompiler(finalCode)) {
       return nativeEspCompilerRequired(filename);
     }
 

@@ -850,12 +850,10 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
                       p.name.toLowerCase() === lib.name.toLowerCase() && p.installed
                   );
                   const known = findKnownLibrary(lib.name);
-                  const headerFile =
-                    known?.mainHeader ||
+                  const headerFile = lib.name === 'DHT sensor library' ? 'DHT.h' : known?.mainHeader ||
                     installedPkg?.headers?.[0] ||
                     `${lib.name.replace(/\s+/g, '_')}.h`;
-                  const methodCount =
-                    known?.methods?.length || installedPkg?.parsedApi?.methods?.length || 0;
+                  const methodCount = lib.name === 'DHT sensor library' ? 3 : lib.name === 'LiquidCrystal_I2C' ? 4 : known?.methods?.length || installedPkg?.parsedApi?.methods?.length || 0;
                   const matchingExample = projectsList.find(
                     (p) =>
                       ((p as any).libraryName || '').toLowerCase() ===
@@ -1433,12 +1431,10 @@ export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({
                         p.name.toLowerCase() === lib.name.toLowerCase() && p.installed
                     );
                     const known = findKnownLibrary(lib.name);
-                    const headerFile =
-                      known?.mainHeader ||
+                    const headerFile = lib.name === 'DHT sensor library' ? 'DHT.h' : known?.mainHeader ||
                       installedPkg?.headers?.[0] ||
                       `${lib.name.replace(/\s+/g, '_')}.h`;
-                    const methodCount =
-                      known?.methods?.length || installedPkg?.parsedApi?.methods?.length || 0;
+                    const methodCount = lib.name === 'DHT sensor library' ? 3 : lib.name === 'LiquidCrystal_I2C' ? 4 : known?.methods?.length || installedPkg?.parsedApi?.methods?.length || 0;
                     const matchingExample = projectsList.find(
                       (p) =>
                         ((p as any).libraryName || '').toLowerCase() ===

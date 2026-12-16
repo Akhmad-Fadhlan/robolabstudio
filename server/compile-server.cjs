@@ -915,6 +915,8 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
         const rawLower = rawHeader.toLowerCase();
         let libToInstall = rawHeader;
         if (rawLower.includes('dht')) libToInstall = 'DHT sensor library';
+        else if (rawLower === 'adafruit_sensor') libToInstall = 'Adafruit Unified Sensor';
+        else if (rawLower === 'liquidcrystal_i2c') libToInstall = 'LiquidCrystal I2C';
         else if (rawLower.includes('ssd1306')) libToInstall = 'Adafruit SSD1306';
         else if (rawLower.includes('gfx')) libToInstall = 'Adafruit GFX Library';
         else if (rawLower.includes('pn532') || rawLower.includes('rfid')) libToInstall = 'Adafruit PN532';

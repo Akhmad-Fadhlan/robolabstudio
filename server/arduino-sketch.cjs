@@ -10,9 +10,14 @@ function selectArduinoSketch(files, sketchPath) {
     ?? entries[0];
 }
 
+function needsPeripheralCompiler(source) {
+  const sketch = source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' ');
+  return /^\s*#\s*include\s*[<"](?:DHT|LiquidCrystal_I2C)\.h[>"]/im.test(sketch);
+}
+
 function needsNativeEspCompiler(source, extraFiles) {
   const code = source.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' ');
-  return extraFiles.length > 0
+  return needsPeripheralCompiler(source) || extraFiles.length > 0
     || /\b(?:return|analogReadResolution|analogSetPinAttenuation|analogSetAttenuation|analogReadMilliVolts)\b/.test(code)
     || /\b\w+\s*\[[^\n\]]*\]/.test(code)
     || /\bSerial\.print(?:ln)?\s*\([^;\n]*,/.test(code);
@@ -28,4 +33,4 @@ function nativeEspCompilerRequired(filename) {
   };
 }
 
-module.exports = { selectArduinoSketch, needsNativeEspCompiler, nativeEspCompilerRequired };
+module.exports = { needsPeripheralCompiler, selectArduinoSketch, needsNativeEspCompiler, nativeEspCompilerRequired };

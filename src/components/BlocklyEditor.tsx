@@ -78,6 +78,22 @@ function makeDriverCall(target: string, name: string, args: string | null) {
 // for MicroPython export and give legacy empty sockets an editable default.
 function workspaceDom(xml: string) {
   const dom = Blockly.utils.xml.textToDom(xml);
+  // Migrate the old Home examples before Blockly tries to instantiate them.
+  for (const block of Array.from(dom.querySelectorAll('block'))) {
+    const type = block.getAttribute('type');
+    if (type === 'custom_dht_begin') block.setAttribute('type','dht_init');
+    if (type === 'custom_dht_read_func') {
+      const field=block.querySelector('field[name="FUNC"]');
+      block.setAttribute('type',field?.textContent==='readHumidity'?'dht_read_humi':'dht_read_temp');
+      field?.remove();
+    }
+    if (type === 'custom_liquidcrystal_i2c_begin') block.setAttribute('type','lib_display_begin');
+    if (type === 'custom_liquidcrystal_i2c_print' && block.querySelector('value[name="TEXT"]')) block.setAttribute('type','lib_display_print');
+    if (type === 'serial_print') {
+      block.setAttribute('type','arduino_serial_print');
+      block.querySelector('value[name="CONTENT"]')?.setAttribute('name','TEXT');
+    }
+  }
   for (const block of Array.from(dom.querySelectorAll('block[type="pin_analog_write"]'))) {
     const children = Array.from(block.children);
     const freq = children.find(child => child.getAttribute('name') === 'FREQ');
@@ -1304,7 +1320,7 @@ try {
       "type": "dht_init",
       "message0": "Initialize DHT Pin %1 Type %2",
       "args0": [
-        { "type": "field_input", "name": "PIN", "text": "D2" },
+        { "type": "field_input", "name": "PIN", "text": "4" },
         {
           "type": "field_dropdown",
           "name": "TYPE",
@@ -1838,10 +1854,10 @@ const LIBRARY_SIGNATURES: Array<{
     categoryName: 'Display (LCD I2C)',
     colour: '#f2c94c',
     blocks: [
-      { type: 'lib_display_begin',   message: 'LCD I2C Begin',              isStatement: true },
-      { type: 'lib_display_clear',   message: 'LCD I2C Bersihkan Layar (Clear)',    isStatement: true },
-      { type: 'lib_display_print',   message: 'LCD I2C Cetak %1',                   inputs: [{ name: 'TEXT', type: 'input_value' }], isStatement: true },
-      { type: 'lib_display_setcursor', message: 'LCD I2C Set Cursor Column %1 Row %2', inputs: [{ name: 'X', type: 'field_number', value: 0 }, { name: 'Y', type: 'field_number', value: 0 }], isStatement: true },
+      { type: 'lib_display_begin',   message: 'LCD I2C 16x2 · begin (0x27)',              isStatement: true },
+      { type: 'lib_display_clear',   message: 'LCD I2C clear',    isStatement: true },
+      { type: 'lib_display_print',   message: 'LCD I2C print %1',                   inputs: [{ name: 'TEXT', type: 'input_value' }], isStatement: true },
+      { type: 'lib_display_setcursor', message: 'LCD I2C set cursor · column %1 row %2', inputs: [{ name: 'X', type: 'field_number', value: 0 }, { name: 'Y', type: 'field_number', value: 0 }], isStatement: true },
     ],
   },
   {
@@ -3629,11 +3645,11 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       // DHT globals
       const dhtBlock = workspace.getBlocksByType('dht_init').find((b: any) => isBlockActive(b));
       if (dhtBlock) {
-        let pin = dhtBlock.getFieldValue('PIN') || '4';
+        if (!generatedCode.includes('#include <DHT.h>')) generatedCode += '#include <DHT.h>\n';
+        let pin = String(dhtBlock.getFieldValue('PIN') || '4').trim();
         const isEsp8266Board = activeBoard.toLowerCase().includes('esp8266') || activeBoard.toLowerCase().includes('nodemcu');
-        if (isEsp8266Board && /^\d+$/.test(pin)) {
-          pin = `D${pin}`;
-        }
+        if (!isEsp8266Board && /^D\d+$/i.test(pin)) pin = pin.slice(1);
+        if (isEsp8266Board && /^\d+$/.test(pin)) pin = 'D' + pin;
         const type = dhtBlock.getFieldValue('TYPE') || 'DHT11';
         generatedCode += `DHT dht(${pin}, ${type});\n`;
       }
@@ -4688,7 +4704,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       <category name="Display (LCD I2C)" colour="#F59E0B" css-container="cat-display" css-row="cat-display">
         <block type="lib_display_begin"></block>
         <block type="lib_display_clear"></block>
-        <block type="lib_display_print"></block>
+        <block type="lib_display_print"><value name="TEXT"><shadow type="text"><field name="TEXT">RoboLab</field></shadow></value></block>
         <block type="lib_display_setcursor"></block>
       </category>
       `;

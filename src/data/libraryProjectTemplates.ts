@@ -15,6 +15,26 @@ export interface LibraryProjectTemplate {
   py: string;
 }
 
+import { arduinoToBlocklyXml, arduinoToPython } from '../utils/arduinoToBlocks';
+
+// One Arduino sketch drives the editor, the library example and the simulator.
+function unoExample(name:string, description:string, components:string[], libraryName:string, ino:string):LibraryProjectTemplate {
+  return {name,description,board:'Arduino Uno',components,libraryName,ino,
+    category:'Library Example',isLibraryExample:true,iconColor:components.includes('lcd')?'blue':'amber',
+    xml:arduinoToBlocklyXml(ino),py:arduinoToPython(ino)};
+}
+
+const lcdHeader = `#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+LiquidCrystal_I2C lcd(0x27, 16, 2);`;
+const dhtHeader = `#include <DHT.h>
+DHT dht(4, DHT11);`;
+const serialReadings = `  Serial.print("Temp: ");
+  Serial.print(dht.readTemperature());
+  Serial.print(" C  RH: ");
+  Serial.print(dht.readHumidity());
+  Serial.println(" %");`;
+
 export const LIBRARY_PROJECT_TEMPLATES: LibraryProjectTemplate[] = [
   {
     name: "Servo - Sweep & Angle Control",
@@ -177,79 +197,24 @@ def loop():
 if __name__ == '__main__':
     loop()`
   },
-  {
-    name: "LiquidCrystal I2C - 16x2 Display Hello World",
-    board: "Arduino Uno",
-    description: "Contoh LiquidCrystal_I2C: Menampilkan teks karakter dan penghitung waktu pada layar LCD 16x2 melalui bus komunikasi 2 kabel I2C.",
-    iconColor: "blue",
-    components: ['lcd'],
-    libraryName: "LiquidCrystal_I2C",
-    category: "Library Example",
-    isLibraryExample: true,
-    ino: `// Library Example: LiquidCrystal_I2C Hello World
-#include <Wire.h>
-#include <LiquidCrystal_I2C.h>
-
-// Atur alamat LCD ke 0x27 untuk tampilan 16 karakter dan 2 baris
-LiquidCrystal_I2C lcd(0x27, 16, 2);
-
-int counter = 0;
+  unoExample("LiquidCrystal I2C - 16x2 Display Hello World",
+    "LCD 16x2 alamat 0x27. SDA ke A4 dan SCL ke A5. Baris kedua menampilkan waktu dalam milidetik.",
+    ['lcd'], 'LiquidCrystal_I2C', `${lcdHeader}
 
 void setup() {
+  Serial.begin(115200);
   lcd.init();
   lcd.backlight();
   lcd.setCursor(0, 0);
   lcd.print("RoboLab Studio");
-  lcd.setCursor(0, 1);
-  lcd.print("LCD I2C Ready!");
-  delay(1500);
-  lcd.clear();
 }
 
 void loop() {
-  lcd.setCursor(0, 0);
-  lcd.print("Detik Berjalan:");
   lcd.setCursor(0, 1);
-  lcd.print(counter);
-  lcd.print(" s");
-  
-  counter++;
+  lcd.print("ms: ");
+  lcd.print(millis());
   delay(1000);
-}`,
-    xml: `<xml xmlns="https://developers.google.com/blockly/xml">
-  <block type="arduino_setup" x="40" y="40">
-    <statement name="STACK">
-      <block type="custom_liquidcrystal_i2c_begin">
-        <next>
-          <block type="serial_begin">
-            <field name="BAUD">9600</field>
-          </block>
-        </next>
-      </block>
-    </statement>
-  </block>
-  <block type="arduino_loop" x="40" y="160">
-    <statement name="STACK">
-      <block type="custom_liquidcrystal_i2c_print">
-        <value name="TEXT">
-          <block type="text"><field name="TEXT">RoboLab Studio</field></block>
-        </value>
-        <next>
-          <block type="arduino_delay">
-            <field name="MS">1000</field>
-          </block>
-        </next>
-      </block>
-    </statement>
-  </block>
-</xml>`,
-    py: `# MicroPython I2C LCD 16x2
-import time
-from machine import Pin, I2C
-
-i2c = I2C(0, scl=Pin(22), sda=Pin(21))
-print("LCD I2C Initialized:", i2c.scan())`
-  },
+}`),
   {
     name: "Adafruit MPU6050 - 6-Axis IMU & Tilt Telemetry",
     board: "Arduino Uno",
@@ -332,81 +297,45 @@ def loop():
 if __name__ == '__main__':
     loop()`
   },
-  {
-    name: "DHT11 / DHT22 - Suhu & Kelembaban Udara",
-    board: "Arduino Uno",
-    description: "Contoh DHT sensor library: Mengukur temperatur lingkungan dalam Celcius/Fahrenheit dan kelembaban relatif udara secara presisi.",
-    iconColor: "amber",
-    components: ['dht', 'temp'],
-    libraryName: "DHT sensor library",
-    category: "Library Example",
-    isLibraryExample: true,
-    ino: `// Library Example: DHT Temperature & Humidity
-#include <DHT.h>
-
-#define DHTPIN 4     // Pin data DHT terhubung ke Pin 4
-#define DHTTYPE DHT11   // DHT 11 (atau DHT22)
-
-DHT dht(DHTPIN, DHTTYPE);
+  unoExample("DHT11 / DHT22 - Suhu & Kelembaban Udara",
+    "Data sensor ke D4. Pilih DHT11 atau DHT22 pada blok inisialisasi. Baca suhu dan kelembapan di Serial 115200 setiap 2 detik.",
+    ['dht11'], 'DHT sensor library', `${dhtHeader}
 
 void setup() {
-  Serial.begin(9600);
-  Serial.println("DHT11 Inisialisasi...");
+  Serial.begin(115200);
   dht.begin();
 }
 
 void loop() {
-  delay(2000); // Sensor DHT membutuhkan jeda 2 detik antar pembacaan
+  delay(2000);
+${serialReadings}
+}`),
+  unoExample("DHT11 + LCD I2C - Monitor Suhu dan Kelembapan",
+    "DHT11 di D4. LCD 16x2 alamat 0x27 di A4 (SDA) dan A5 (SCL). Hasil juga tampil di Serial 115200.",
+    ['dht11','lcd'], 'DHT sensor library', `${lcdHeader}
+${dhtHeader}
 
-  float h = dht.readHumidity();
-  float t = dht.readTemperature();
+void setup() {
+  Serial.begin(115200);
+  dht.begin();
+  lcd.init();
+  lcd.backlight();
+  lcd.print("Reading DHT...");
+}
 
-  if (isnan(h) || isnan(t)) {
-    Serial.println("Gagal membaca sensor DHT! Periksa kabel.");
-    return;
-  }
-
-  Serial.print("Kelembaban: ");
-  Serial.print(h);
-  Serial.print(" %\t");
-  Serial.print("Suhu: ");
-  Serial.print(t);
-  Serial.println(" *C");
-}`,
-    xml: `<xml xmlns="https://developers.google.com/blockly/xml">
-  <block type="arduino_setup" x="40" y="40">
-    <statement name="STACK">
-      <block type="serial_begin"><field name="BAUD">9600</field><next>
-        <block type="custom_dht_begin"><field name="PIN">4</field></block>
-      </next></block>
-    </statement>
-  </block>
-  <block type="arduino_loop" x="40" y="160">
-    <statement name="STACK">
-      <block type="serial_print">
-        <value name="CONTENT">
-          <block type="custom_dht_read_func">
-            <field name="FUNC">readTemperature</field>
-          </block>
-        </value>
-        <next>
-          <block type="arduino_delay"><field name="MS">2000</field></block>
-        </next>
-      </block>
-    </statement>
-  </block>
-</xml>`,
-    py: `# DHT Reading MicroPython
-from machine import Pin
-import dht
-import time
-
-sensor = dht.DHT11(Pin(4))
-while True:
-    sensor.measure()
-    print("Suhu:", sensor.temperature(), "C, Kelembaban:", sensor.humidity(), "%")
-    time.sleep(2)`
-  },
+void loop() {
+  delay(2000);
+${serialReadings}
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("Temp: ");
+  lcd.print(dht.readTemperature());
+  lcd.print(" C");
+  lcd.setCursor(0, 1);
+  lcd.print("RH: ");
+  lcd.print(dht.readHumidity());
+  lcd.print(" %");
+}`),
   {
     name: "Adafruit NeoPixel - WS2812B RGB Rainbow Effect",
     board: "Arduino Uno",

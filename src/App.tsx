@@ -3468,6 +3468,33 @@ interface AuthUser {
   avatar: string;
 }
 
+function parseLcdCall(line:string) {
+  const match = line.match(/^(?:lcd\.|robot\.display_)(init|begin|clear|home|setCursor|setcursor|print|backlight|noBacklight)\s*\((.*)\)\s*;?$/);
+  return match ? {op:match[1].toLowerCase(),args:match[2].trim()} : null;
+}
+
+function createLcd16x2() {
+  const blank = ' '.repeat(16);
+  let rows = [blank,blank], col = 0, row = 0, visible = true;
+  return {
+    lines:()=>visible ? [...rows] : [blank,blank],
+    apply(op:string,arg:string) {
+      if (op==='backlight' || op==='nobacklight') {visible=op==='backlight';return}
+      if (op==='init'||op==='begin'||op==='clear'||op==='home') {
+        if(op!=='home') rows=[blank,blank];
+        row=col=0;
+      } else if (op==='setcursor') {
+        const [x,y]=arg.split(',').map(Number);
+        if(Number.isInteger(x)&&Number.isInteger(y)){col=x;row=y}
+      } else if(op==='print'&&row>=0&&row<2&&col>=0&&col<16) {
+        const text=arg.slice(0,16-col);
+        rows[row]=rows[row].slice(0,col)+text+rows[row].slice(col+text.length);
+        col+=text.length;
+      }
+    }
+  };
+}
+
 function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => void }) {
   const [saveError,reportError]=useState(false);
   const draft=useMemo(()=>{
@@ -4832,6 +4859,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     setPackages((prev: any) => {
       let updated = false;
       const newArduino = prev.arduino.map((p: any) => {
+        if (p.name === 'LiquidCrystal_I2C' && !p.installed && simulatorActiveComponents.includes('lcd')) {
+          updated = true;
+          return {...p,installed:true};
+        }
         const wantsDht = simulatorActiveComponents.some(c => c.startsWith('dht'));
         if (p.name === 'DHT sensor library' && wantsDht && !p.installed) {
           updated = true;
@@ -5810,6 +5841,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   ]);
 
   // Dynamic sensor state for circuit components & telemetry
+  const [lcdRows,setLcdRows] = useState<string[]>(['','']);
   const [sensorData, setSensorData] = useState({ 
     distance: 42, 
     temp: 28.4, 
@@ -6584,6 +6616,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   const startCodeInterpreter = (customCode?: string) => {
     isRunningRef.current = true;
     const rawCode = customCode !== undefined ? customCode : (simFiles[simActiveFile] || files[activeFile] || '');
+    const display = createLcd16x2();
+    setLcdRows(display.lines());
     const isArduinoSketch = /void\s+setup\s*\(/.test(rawCode) || /void\s+loop\s*\(/.test(rawCode);
 
     // Join multi-line C++ statements (e.g. Serial.printf(...,\n arg); or while (cond &&\n cond2) {)
@@ -7101,6 +7135,12 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             continue;
           }
           queue.push({ type: 'assign', value: { varName, expr } });
+          continue;
+        }
+
+        const displayCall = parseLcdCall(trimmed);
+        if (displayCall) {
+          queue.push({type:'lcd',value:displayCall});
           continue;
         }
 
@@ -8110,6 +8150,13 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           setInteractiveTerminalLogs(prev => [...prev, { text: lineText, type: 'output' }]);
         });
         hasOpenLine = !hasTrailingNewline;
+        next();
+      } else if (item.type === 'lcd') {
+        const {op,args} = item.value;
+        const expr = resolveSensorReads(args);
+        const text = op==='print' ? evalPrintArgs(expr, executionVars, sensorDataRef.current) : expr;
+        display.apply(op,String(text));
+        setLcdRows(display.lines());
         next();
       } else if (item.type === 'print') {
         const { expr, newline } = item.value as { expr: string, newline: boolean };
@@ -9585,13 +9632,18 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     return out;
   };
 
+  const templateLoadId = useRef(0);
   const handleOpenTemplate = (name: string, destination: 'ide' | 'simulator' | 'stay' = 'ide') => {
     setShowExplorer(true);
     const proj = allProjectsList.find(p => p.name === name) || PROJECTS_LIST.find(p => p.name === name);
     if (!proj) return;
     if((Object.keys(files).length||simulatorActiveComponents.length||simulatorWires.length||Object.values(simFiles).some(code=>code.trim()))&&!confirm('Buka contoh dan ganti isi editor serta kode simulator? File editor saat ini akan dicadangkan di Proyek saya.'))return;
     if(!backup())return;
+    const loadId=++templateLoadId.current;
     handleSimulatorModeChange('circuit');
+    setStartInLab(false);
+    setLearningLessonLoadedCount(n=>n+1);
+    if(proj.components?.includes('dht11')) setSimShowConsole(true);
     setFilePaths({});setProjectPath('');setSavedFiles({});
     if (isRunningRef.current) handleStopCode();
 
@@ -9653,8 +9705,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     }
 
     // AI Auto-upgrade dengan Gemini jika block XML belum ada atau belum lengkap
-    if ((!proj.xml || !proj.xml.includes('custom_library_')) && initialIno) {
+    if (!targetXml?.includes('<statement name="STACK">') && initialIno) {
       convertArduinoCodeToBlocklyXmlWithGemini(initialIno, (proj as any).libraryName || proj.name, api).then((aiXml) => {
+        if(loadId!==templateLoadId.current)return;
         if (aiXml && aiXml.includes('<statement name="STACK">')) {
           setWorkspaceXmls(prev => ({
             ...prev,
@@ -11181,6 +11234,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                       isRunning={isRunning}
                       robotCommand={robotCommand}
                       sensorData={sensorData}
+                      lcdRows={lcdRows}
                       board={simBoard}
                       activePythonCode={simActivePythonCode}
                       activeCode={simActiveCode}

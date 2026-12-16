@@ -224,11 +224,13 @@ function buildArduinoConvertContext(globalLines: string[], setupLines: string[],
       continue;
     }
 
+    // Built-in LCD blocks own this declaration; avoid a second custom constructor.
+    if (/^LiquidCrystal_I2C\s+lcd\s*\(\s*(?:0x27|39)\s*,\s*16\s*,\s*2\s*\)\s*;?$/i.test(line.trim())) continue;
     // DHT dht(pin, type);
     const dhtMatch = line.match(/^DHT\s+[a-zA-Z_][a-zA-Z0-9_]*\s*\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)\s*;?$/);
     if (dhtMatch) {
       const rawPin = dhtMatch[1].trim();
-      dhtConfig = { pin: pinConstants[rawPin] || rawPin, type: dhtMatch[2].trim() };
+      dhtConfig = { pin: pinConstants[rawPin] || rawPin, type: pinConstants[dhtMatch[2].trim()] || dhtMatch[2].trim() };
       instanceToClass['dht'] = 'DHT';
       continue;
     }
@@ -344,7 +346,7 @@ function buildArduinoConvertContext(globalLines: string[], setupLines: string[],
   }
 
   // If parsedApi is known and no instance found, check if code references methods of parsedApi
-  if (parsedApi?.className && !libInstantiations.some(li => li.className.toLowerCase() === parsedApi.className.toLowerCase())) {
+  if (parsedApi?.className && !['DHT','LiquidCrystal_I2C'].includes(parsedApi.className) && !libInstantiations.some(li => li.className.toLowerCase() === parsedApi.className.toLowerCase())) {
     const knownMethods = (parsedApi.methods || []).map((m: any) => m.name.toLowerCase());
     if (knownMethods.length > 0) {
       for (const line of [...setupLines, ...globalLines]) {

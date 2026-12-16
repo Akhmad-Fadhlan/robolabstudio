@@ -153,6 +153,7 @@ function generateScrollFrames(text: string): string[] {
 interface SimulatorProps {
   isRunning: boolean;
   robotCommand: string;
+  lcdRows?: string[];
   sensorData: { 
     distance: number; 
     temp: number; 
@@ -335,6 +336,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   isRunning,
   robotCommand,
   sensorData,
+  lcdRows = [],
   board = 'ESP32 DevKit V1',
   pinStates = {},
   onPinStateChange,
@@ -1415,6 +1417,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
     if (codeUpper.includes('BTN') || codeUpper.includes('BUTTON') || codeUpper.includes('PULLUP') || codeUpper.includes('TOMBOL') || codeUpper.includes('READ_DIGITAL')) {
       detected.push('button');
     }
+    if (/LIQUIDCRYSTAL_I2C|\bLCD\.|ROBOT\.DISPLAY_/.test(codeUpper)) detected.push('lcd');
     // Check DHT11
     if (codeUpper.includes('DHT') || codeUpper.includes('DHT11') || codeUpper.includes('READ_DHT11') || codeUpper.includes('READ_TEMP') || codeUpper.includes('READ_HUMIDITY')) {
       detected.push('dht11');
@@ -1969,7 +1972,6 @@ export const Simulator: React.FC<SimulatorProps> = ({
     return trigPin.type === 'mcu' && echoPin.type === 'mcu' && !gndPins.includes(trigPin.id) && !gndPins.includes(echoPin.id);
   };
 
-  const isUltrasonicWired = ultrasonicComponents.some(checkUltrasonicWiring);
 
   const checkPotWiring = (instanceId: string = 'pot'): boolean => {
     const sigPin = getConnectedMcuPin(getInstancePinId(instanceId, 'POT_SIG'));
@@ -1980,7 +1982,6 @@ export const Simulator: React.FC<SimulatorProps> = ({
     return sigPin.type === 'mcu' && !gndPins.includes(sigPin.id) && !powerPins.includes(sigPin.id);
   };
 
-  const isPotWired = checkPotWiring();
 
   const checkBtnWiring = (instanceId: string = 'button'): boolean => {
     const sigPin = getConnectedMcuPin(getInstancePinId(instanceId, 'BTN_SIG'));
@@ -2000,7 +2001,6 @@ export const Simulator: React.FC<SimulatorProps> = ({
     return true;
   };
 
-  const isDhtWired = dht11Components.some(checkDhtWiring);
 
   // Convert client coordinate and apply Snapping (lock onto nearby pin when mouse is close)
   const handleMouseMove = (e: React.MouseEvent<SVGSVGElement, MouseEvent>) => {
@@ -2256,8 +2256,6 @@ export const Simulator: React.FC<SimulatorProps> = ({
 
 
   // Dynamic values
-  const currentDistance = isUltrasonicWired ? Math.round(sensorData.distance ?? 42) : 0;
-  const currentTemp = isPotWired || isDhtWired ? parseFloat((sensorData.temp ?? 28.4).toFixed(1)) : 0;
 
   // Add component handler (supports adding the same component multiple times)
   const handleAddComponent = (compType: string) => {
@@ -3565,6 +3563,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
             const sdaPin = getConnectedMcuPin(pinSda);
             const sclPin = getConnectedMcuPin(pinScl);
             const isWired = !!gndPin && !!vccPin && !!sdaPin && !!sclPin && gndPins.includes(gndPin.id) && powerPins.includes(vccPin.id);
+            const correctBus = board !== 'Arduino Uno' || (['A4','SDA'].includes(sdaPin?.id || '') && ['A5','SCL'].includes(sclPin?.id || ''));
+            const screen = !isRunning ? ['SYSTEM IDLE',''] : !isWired ? ['CHECK WIRING','VCC GND SDA SCL'] : !correctBus ? ['CHECK I2C','SDA:A4 SCL:A5'] : lcdRows;
             const label = id.includes('_') ? `LCD #${id.split('_')[1]}` : 'LCD 16x2 I2C';
             const compColor = getComponentColor(id, '#0284c7');
 
@@ -3585,13 +3585,8 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 <image href="./displayLCD16x2I2C.png" xlinkHref="./displayLCD16x2I2C.png" x="0" y="0" width="200" height="200" />
 
                 {/* Dynamic LCD Screen Content Overlay with Custom Color Backlight */}
-                <rect x="52" y="80" width="96" height="34" rx="2" fill={hexToRgba(compColor, 0.25)} stroke={compColor} strokeWidth="1" />
-                <text x="56" y="93" fontSize="6.5" fill={compColor === '#ffffff' ? '#ffffff' : '#93c5fd'} fontWeight="bold" fontFamily="monospace">
-                  {isRunning ? (isUltrasonicWired || isPotWired || isDhtWired ? `TEMP: ${currentTemp}C` : 'NO WIRES!') : 'SYSTEM IDLE'}
-                </text>
-                <text x="56" y="107" fontSize="6.5" fill={compColor === '#ffffff' ? '#ffffff' : '#93c5fd'} fontWeight="bold" fontFamily="monospace">
-                  {isRunning ? (isUltrasonicWired || isPotWired || isDhtWired ? `DIST: ${currentDistance}CM` : 'CONNECT PINS') : 'READY TO WIRE'}
-                </text>
+                <rect x="52" y="80" width="96" height="34" rx="2" fill="#102f58" stroke={compColor} strokeWidth="1" />
+                {[0,1].map(row=><text key={row} xmlSpace="preserve" x="56" y={93+row*14} fontSize="8.5" fill="#e0faff" fontWeight="bold" fontFamily="monospace" style={{whiteSpace:'pre'}}>{screen[row] || ''}</text>)}
                 {isRunning && <rect x="16" y="53" width="4" height="6" fill={compColor} opacity="0.7" className="animate-pulse"/>}
 
                 {/* Pin indicator dots on I2C module (left side) */}
@@ -4672,7 +4667,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                 category: 'indicator' | 'sensor' | 'actuator' | 'input' | 'module';
               }> = [
                 { value: 'led', title: 'LED Indikator', subtitle: 'Output Digital & PWM • Anoda/Katoda', icon: '🔴', badge: '2 Pin', category: 'indicator' },
-                { value: 'lcd', title: 'Layar OLED LCD 16x2', subtitle: 'Layar Karakter I2C (SDA, SCL, VCC, GND)', icon: '📺', badge: 'I2C', category: 'indicator' },
+                { value: 'lcd', title: 'LCD I2C 16x2', subtitle: 'Layar Karakter I2C (SDA, SCL, VCC, GND)', icon: '📺', badge: 'I2C', category: 'indicator' },
                 { value: 'ultrasonic', title: 'Sensor Ultrasonik HC-SR04', subtitle: 'Pengukur Jarak Akurat 2–400 cm (Trig/Echo)', icon: '🔊', badge: '4 Pin', category: 'sensor' },
                 { value: 'dht11', title: 'Sensor Suhu & Lembap DHT11', subtitle: 'Monitoring Temperatur (°C) & Kelembapan (%)', icon: '🌡️', badge: 'Digital', category: 'sensor' },
                 { value: 'rfid', title: 'Pembaca Kartu RFID RC522', subtitle: 'Pembaca UID Kartu Pintar 13.56MHz SPI', icon: '🏷️', badge: 'SPI', category: 'sensor' },
