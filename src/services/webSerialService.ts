@@ -228,6 +228,41 @@ const USB_VENDOR_NAMES: Record<number, string> = {
 
 // Internal registry mapping virtual port addresses (e.g. "WebUSB-1 (CP210x)") to SerialPort instances
 const portRegistry = new Map<string, any>();
+const portIndexes = new WeakMap<object, number>();
+let nextPortIndex = 0;
+const chosenPorts = new Set<any>();
+const disconnected = new WeakSet<object>();
+if (typeof navigator !== 'undefined') {
+  const serial = (navigator as any).serial;
+  serial?.addEventListener?.('disconnect', (event: any) => {
+    const port = event.port || event.target;
+    if (!port || port === serial) return;
+    disconnected.add(port);
+    chosenPorts.delete(port);
+    for (const [address, raw] of portRegistry) if (raw === port) portRegistry.delete(address);
+  });
+  serial?.addEventListener?.('connect', (event: any) => disconnected.delete(event.port || event.target));
+}
+
+function registerPort(rawPort: any): WebSerialPortEntry {
+  const index = portIndexes.get(rawPort) ?? nextPortIndex++;
+  portIndexes.set(rawPort, index);
+  const meta = buildPortLabel(rawPort, index);
+  portRegistry.set(meta.address, rawPort);
+  return { ...meta, rawPort };
+}
+
+class SerialTimeout extends Error {}
+async function bounded<T>(operation: Promise<T>, stage: string, ms = 3000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([operation, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new SerialTimeout(
+        'USB tidak merespons saat ' + stage + '. Tutup Serial Monitor lain, cabut dan pasang kembali board lalu coba lagi.'
+      )), ms);
+    })]);
+  } finally { clearTimeout(timer); }
+}
 
 // Active Web Serial Monitor state
 let activeMonitorPort: any = null;
@@ -303,18 +338,14 @@ async function listBrowserAuthorizedSerialPorts(): Promise<WebSerialPortEntry[]>
       const info = typeof p.getInfo === 'function' ? p.getInfo() : {};
       return Boolean(info && info.usbVendorId);
     });
-    portRegistry.clear();
-    usbPorts.forEach((p, idx) => {
-      const meta = buildPortLabel(p, idx);
-      portRegistry.set(meta.address, p);
-      results.push({
-        address: meta.address,
-        label: meta.label,
-        usbVendorId: meta.usbVendorId,
-        usbProductId: meta.usbProductId,
-        rawPort: p,
-      });
-    });
+    // Some USB drivers temporarily omit the chosen port during a reset.
+    const available = new Set<any>([...usbPorts, ...chosenPorts]);
+    for (const [address, raw] of portRegistry) {
+      if (!available.has(raw) || raw.connected === false) portRegistry.delete(address);
+    }
+    for (const raw of available) {
+      if (!disconnected.has(raw) && raw.connected !== false) results.push(registerPort(raw));
+    }
   } catch (err) {
     console.warn('[WebSerial] Error listing authorized ports:', err);
   }
@@ -330,7 +361,7 @@ export async function getWebSerialPorts(): Promise<WebSerialPortEntry[]> {
 
   // Also append local hardware COM ports detected by the local compile bridge (if running)
   try {
-    const resp = await fetchCompilerApi('/api/ports');
+    const resp = await bounded(fetchCompilerApi('/api/ports'), 'mencari port Bridge', 2500);
     if (resp.ok) {
       const data = await resp.json();
       if (Array.isArray(data.ports)) {
@@ -364,21 +395,9 @@ export async function requestWebSerialPort(usbVendorId?: number): Promise<WebSer
   try {
     const serial = (navigator as any).serial;
     const selectedPort = await serial.requestPort(usbVendorId ? { filters: [{ usbVendorId }] } : undefined);
-    const browserPorts = await listBrowserAuthorizedSerialPorts();
-    const match = browserPorts.find((p) => p.rawPort === selectedPort);
-    if (match) return match;
-
-    // Fallback registration if getPorts didn't immediately return it (e.g. CH340 without USB serial number)
-    const idx = portRegistry.size;
-    const meta = buildPortLabel(selectedPort, idx);
-    portRegistry.set(meta.address, selectedPort);
-    return {
-      address: meta.address,
-      label: meta.label,
-      usbVendorId: meta.usbVendorId,
-      usbProductId: meta.usbProductId,
-      rawPort: selectedPort,
-    };
+    disconnected.delete(selectedPort);
+    chosenPorts.add(selectedPort);
+    return registerPort(selectedPort);
   } catch (err: any) {
     // User cancelled the chooser dialog
     if (err?.name === 'NotFoundError' || err?.message?.includes('No port selected')) {
@@ -402,18 +421,24 @@ async function tryOpenSerialPort(rawPort: any, baudRate = 115200, maxAttempts = 
   // If port is open with locked streams, close it first and give Windows kernel time to release handle
   if (rawPort.readable || rawPort.writable) {
     try {
-      await rawPort.close();
+      await bounded(rawPort.close(), 'menutup port');
       await sleep(350);
     } catch {}
   }
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      await rawPort.open({ baudRate });
+      const opening = rawPort.open({ baudRate });
+      try { await bounded(opening, 'membuka port', 5000); }
+      catch (error) {
+        if (error instanceof SerialTimeout) void opening.then(() => rawPort.close()).catch(() => {});
+        throw error;
+      }
       return true;
     } catch (err: any) {
+      if (err instanceof SerialTimeout) throw err;
       const msg = String(err?.message || err || '');
-      if (msg.includes('already open') && rawPort.readable && rawPort.writable) {
+      if (msg.includes('already open') && rawPort.readable && rawPort.writable && !rawPort.readable.locked && !rawPort.writable.locked) {
         return true;
       }
       if (attempt + 1 < maxAttempts) {
@@ -438,162 +463,36 @@ export async function ensureWebSerialPort(
   // Cleanly close any monitor port and release reader locks first
   await stopWebSerialMonitor();
 
-  const webOnly = await listBrowserAuthorizedSerialPorts();
-  const candidates: WebSerialPortEntry[] = [];
-
-  if (portAddress && portAddress !== 'none') {
-    const exact = webOnly.find((e) => e.address === portAddress);
-    if (exact) candidates.push(exact);
-  }
-  // Add all authorized USB-Serial ports (CP2102, CH340, Espressif, FTDI, Arduino) from newest to oldest
-  for (let i = webOnly.length - 1; i >= 0; i--) {
-    const entry = webOnly[i];
-    if (!candidates.some((c) => c.rawPort === entry.rawPort)) {
-      candidates.push(entry);
+  const explicit = portAddress?.startsWith('WebUSB-');
+  let raw = explicit ? portRegistry.get(portAddress) : undefined;
+  if (!raw) {
+    const entries = await listBrowserAuthorizedSerialPorts();
+    if (explicit) {
+      raw = entries.find(entry => entry.address === portAddress)?.rawPort;
+      if (!raw) return allowPrompt ? { port:null, address:portAddress, openError:'Port terputus. Pilih kembali perangkat USB di menu Port.' } : null;
+    } else if (entries.length === 1 && (!portAddress || portAddress === 'none')) {
+      raw = entries[0].rawPort;
+    } else if (allowPrompt) {
+      raw = (await requestWebSerialPort())?.rawPort;
     }
   }
-
-  // Also check if portRegistry still holds a recently selected port (e.g. CH340)
-  if (portAddress && portRegistry.has(portAddress)) {
-    const regPort = portRegistry.get(portAddress);
-    if (regPort && !candidates.some((c) => c.rawPort === regPort)) {
-      candidates.unshift({ address: portAddress, label: portAddress, rawPort: regPort });
-    }
-  }
-
-  // If no authorized USB port exists yet (e.g. first time user plugs device), prompt user
-  if (candidates.length === 0) {
-    if (!allowPrompt) return null;
-    const requested = await requestWebSerialPort();
-    if (!requested || !requested.rawPort) {
-      return null;
-    }
-    if (!verifyOpen) {
-      return { port: requested.rawPort, address: requested.address };
-    }
-    if (await tryOpenSerialPort(requested.rawPort, baudRate, 4)) {
-      return { port: requested.rawPort, address: requested.address };
-    }
-    try {
-      await fetchCompilerApi('/api/serial-stop', { method: 'POST' });
-    } catch {}
-    await sleep(300);
-    if (await tryOpenSerialPort(requested.rawPort, baudRate, 3)) {
-      return { port: requested.rawPort, address: requested.address };
-    }
-    return {
-      port: requested.rawPort,
-      address: requested.address,
-      openError:
-        `Port ${requested.address} tidak dapat dibuka (Failed to open serial port). ` +
-        `Pastikan port COM tersebut tidak sedang dipakai oleh aplikasi lain (seperti Arduino IDE, Serial Monitor lain, atau tab browser lain), lalu cabut-pasang kabel USB Anda.`,
-    };
-  }
-
-  if (!verifyOpen) {
-    return { port: candidates[0].rawPort, address: candidates[0].address };
-  }
-
-  // Fast path: try opening candidate ports directly (fast if already open, or retried with backoff)
-  for (const cand of candidates) {
-    if (await tryOpenSerialPort(cand.rawPort, baudRate, 4)) {
-      return { port: cand.rawPort, address: cand.address };
-    }
-  }
-
-  // If initial attempts failed, stop any local bridge and retry candidate ports
+  if (!raw) return null;
+  const { address } = registerPort(raw);
+  if (!verifyOpen) return { port:raw, address };
   try {
-    await fetchCompilerApi('/api/serial-stop', { method: 'POST' });
-  } catch {}
-  await sleep(300);
-  for (const cand of candidates) {
-    if (await tryOpenSerialPort(cand.rawPort, baudRate, 2)) {
-      return { port: cand.rawPort, address: cand.address };
+    if (raw.connected !== false && await tryOpenSerialPort(raw, baudRate)) {
+      return { port:raw, address };
     }
+  } catch (error) {
+    return { port:raw, address, openError:String(error) };
   }
-
-  if (!allowPrompt) {
-    return null;
-  }
-
-  // None of the cached ports could be opened — prompt user with native port chooser
-  const requested = await requestWebSerialPort();
-  if (!requested || !requested.rawPort) {
-    return null;
-  }
-
-  if (await tryOpenSerialPort(requested.rawPort, baudRate, 4)) {
-    return { port: requested.rawPort, address: requested.address };
-  }
-
-  return {
-    port: requested.rawPort,
-    address: requested.address,
-    openError:
-      `Port ${requested.address} tidak dapat dibuka (Failed to open serial port). ` +
-      `Pastikan port COM tersebut tidak sedang dipakai oleh aplikasi lain (seperti Arduino IDE, Serial Monitor lain, atau tab browser lain), lalu cabut-pasang kabel USB Anda.`,
-  };
+  return { port:raw, address, openError:
+    'Port ' + address + ' sibuk atau terputus. Tutup Arduino IDE, Serial Monitor atau tab lain yang memakai port ini lalu coba lagi.' };
 }
 
-async function openAvailableWebSerialPort(preferredPort: any, baudRate: number): Promise<{ port: any; address?: string }> {
-  const candidates: Array<{ port: any; address?: string }> = [];
-  if (preferredPort) {
-    let prefAddr: string | undefined;
-    for (const [addr, p] of portRegistry.entries()) {
-      if (p === preferredPort) prefAddr = addr;
-    }
-    candidates.push({ port: preferredPort, address: prefAddr });
-  }
-  const entries = Array.from(portRegistry.entries()).reverse();
-  for (const [addr, p] of entries) {
-    if (p && !candidates.some((c) => c.port === p)) {
-      candidates.push({ port: p, address: addr });
-    }
-  }
-  let lastErr: any = null;
-  for (const cand of candidates) {
-    // If already open and streams are unlocked, reuse directly!
-    if (cand.port.readable && cand.port.writable && !cand.port.readable.locked && !cand.port.writable.locked) {
-      if (typeof cand.port.setSignals === 'function') {
-        await cand.port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
-      }
-      return cand;
-    }
-    // If open with locked streams, try closing first
-    if (cand.port.readable || cand.port.writable) {
-      try {
-        await cand.port.close();
-        await sleep(350);
-      } catch {}
-    }
-    for (let attempt = 0; attempt < 4; attempt++) {
-      try {
-        await cand.port.open({ baudRate });
-        if (typeof cand.port.setSignals === 'function') {
-          await cand.port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
-        }
-        return cand;
-      } catch (err: any) {
-        if (err?.message?.includes('already open') && cand.port.readable && cand.port.writable) {
-          if (typeof cand.port.setSignals === 'function') {
-            await cand.port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
-          }
-          return cand;
-        }
-        lastErr = err;
-        if (attempt + 1 < 4) {
-          await sleep(300 * (attempt + 1));
-        }
-      }
-    }
-  }
-  const rawMsg = lastErr?.message || 'Gagal membuka port Web Serial.';
-  if (String(rawMsg).includes('Failed to open serial port')) {
-    throw new Error(
-      `${rawMsg} — Pastikan port COM tidak sedang dibuka oleh aplikasi lain (Arduino IDE / Serial Monitor / tab browser lain) dan kabel USB terhubung dengan baik.`
-    );
-  }
-  throw lastErr || new Error('Gagal membuka port Web Serial.');
+async function openAvailableWebSerialPort(port: any, baudRate: number): Promise<{ port: any; address?: string }> {
+  if (!await tryOpenSerialPort(port, baudRate)) throw new Error('Port USB sibuk atau terputus. Tutup aplikasi lain yang memakai port ini.');
+  return {port, address:registerPort(port).address};
 }
 
 // ============================================================================
@@ -604,7 +503,7 @@ export async function stopWebSerialMonitor(_keepPortOpen = false): Promise<void>
   activeMonitorKeepReading = false;
   try {
     if (activeMonitorReader) {
-      await activeMonitorReader.cancel().catch(() => {});
+      await bounded(activeMonitorReader.cancel(), 'menghentikan monitor', 1500).catch(() => {});
       try {
         activeMonitorReader.releaseLock();
       } catch {}
@@ -615,7 +514,7 @@ export async function stopWebSerialMonitor(_keepPortOpen = false): Promise<void>
   let hadPort = false;
   if (activeMonitorPort) {
     try {
-      await activeMonitorPort.close().catch(() => {});
+      await bounded(activeMonitorPort.close(), 'menutup monitor', 1500).catch(() => {});
       hadPort = true;
     } catch {}
     activeMonitorPort = null;
@@ -695,6 +594,7 @@ export async function startWebSerialMonitor(
 
   const target = await ensureWebSerialPort(portAddress, false, baudRate || 115200, allowPrompt);
   if (!target || !target.port) {
+    if (portAddress?.startsWith('WebUSB-')) return {success:false,error:'Monitor USB tidak tersedia. Periksa kabel dan tutup aplikasi serial lain.'};
     const fallbackLocal = await startLocalBridgeSerialMonitor(portAddress, baudRate || 115200, onData, onDisconnect);
     if (fallbackLocal.success) return fallbackLocal;
     return { success: false, error: 'Tidak ada port Web Serial yang dipilih.' };
@@ -707,9 +607,10 @@ export async function startWebSerialMonitor(
     port = opened.port;
     if (opened.address) address = opened.address;
     if (typeof port.setSignals === 'function') {
-      await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
+      await bounded(port.setSignals({ dataTerminalReady: false, requestToSend: false }), 'inisialisasi monitor').catch(() => {});
     }
   } catch (openErr: any) {
+    if (portAddress?.startsWith('WebUSB-')) return {success:false,error:'Monitor USB tidak tersedia. Periksa kabel dan tutup aplikasi serial lain.'};
     const fallbackLocal = await startLocalBridgeSerialMonitor(portAddress, baudRate || 115200, onData, onDisconnect);
     if (fallbackLocal.success) return fallbackLocal;
     return { success: false, error: `Gagal membuka port ${address}: ${openErr?.message || openErr}` };
@@ -1533,6 +1434,12 @@ export async function flashEspViaWebSerial(
     port = activePort;
     writer = activePort.writable.getWriter();
 
+    const signal = async (signals: Record<string,boolean>) => {
+      try { await bounded(port.setSignals(signals), 'reset ESP', 1800); }
+      catch (error: any) {
+        if (error?.name !== 'NotSupportedError') throw error;
+      }
+    };
     const rxBuffer: number[] = [];
     reading = true;
 
@@ -1666,7 +1573,7 @@ export async function flashEspViaWebSerial(
 
     const trySyncAttempts = async (attempts: number, timeoutMs = 180): Promise<boolean> => {
       for (let attempt = 0; attempt < attempts; attempt++) {
-        await writer.write(syncPacket);
+        await bounded(writer.write(syncPacket), 'mengirim data ESP', 4000);
         const syncRes = await waitForSlipResponse(0x08, timeoutMs);
         if (syncRes.ok) {
           return true;
@@ -1676,17 +1583,17 @@ export async function flashEspViaWebSerial(
     };
 
     onLog({ text: '🔌 [esptool-web] Mengatur sinyal DTR/RTS untuk masuk ke ROM Bootloader ESP...', type: 'info' });
-    onLog({ text: 'Connecting........', type: 'stdout' });
+    onLog({ text: 'Menghubungkan ESP… Jika belum tersambung, tahan BOOT sampai penulisan dimulai.', type: 'stdout' });
 
     let synced = false;
 
     // Strategy 0: Standard Classic Auto-Reset (esptool-js / NodeMCU / DevKit V1)
     if (typeof port.setSignals === 'function' && !synced) {
-      await port.setSignals({ dataTerminalReady: false, requestToSend: true }); // IO0=HIGH, EN=LOW (reset)
+      await signal({ dataTerminalReady: false, requestToSend: true }); // IO0=HIGH, EN=LOW (reset)
       await sleep(100);
-      await port.setSignals({ dataTerminalReady: true, requestToSend: false }); // IO0=LOW, EN=HIGH (download boot)
+      await signal({ dataTerminalReady: true, requestToSend: false }); // IO0=LOW, EN=HIGH (download boot)
       await sleep(50);
-      await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      await signal({ dataTerminalReady: false, requestToSend: false });
       await sleep(50);
       rxBuffer.length = 0;
       synced = await trySyncAttempts(6, 200);
@@ -1695,17 +1602,18 @@ export async function flashEspViaWebSerial(
     // Strategy 1: Continuous Virtual BOOT Hold (keeps DTR=true, RTS=false -> IO0=LOW while EN capacitor charges & during SYNC)
     // Essential for ESP32 DevKit V1 boards on Windows with 1uF-10uF EN capacitor!
     if (typeof port.setSignals === 'function' && !synced) {
-      await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      await signal({ dataTerminalReady: false, requestToSend: false });
       await sleep(60);
-      await port.setSignals({ dataTerminalReady: false, requestToSend: true }); // EN=LOW (discharge EN cap)
+      await signal({ dataTerminalReady: false, requestToSend: true }); // EN=LOW (discharge EN cap)
       await sleep(200);
-      await port.setSignals({ dataTerminalReady: true, requestToSend: false }); // EN=HIGH, IO0=LOW (hold BOOT low!)
+      await signal({ dataTerminalReady: true, requestToSend: false }); // EN=HIGH, IO0=LOW (hold BOOT low!)
       await sleep(120);
       rxBuffer.length = 0;
+      onLog({text:'Mencoba lagi · tahan BOOT, tekan dan lepas EN jika tersedia.',type:'info'});
       // Try syncing while virtual BOOT (IO0=LOW) is still actively held
       synced = await trySyncAttempts(5, 200);
       // Release virtual BOOT and try again in case EN finished rising during the hold
-      await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      await signal({ dataTerminalReady: false, requestToSend: false });
       if (!synced) {
         await sleep(60);
         synced = await trySyncAttempts(5, 200);
@@ -1714,13 +1622,13 @@ export async function flashEspViaWebSerial(
 
     // Strategy 2: Direct DTR/RTS & Extended Capacitor Hold
     if (typeof port.setSignals === 'function' && !synced) {
-      await port.setSignals({ dataTerminalReady: true, requestToSend: true });
+      await signal({ dataTerminalReady: true, requestToSend: true });
       await sleep(80);
-      await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+      await signal({ dataTerminalReady: false, requestToSend: true });
       await sleep(300);
-      await port.setSignals({ dataTerminalReady: true, requestToSend: false });
+      await signal({ dataTerminalReady: true, requestToSend: false });
       await sleep(350);
-      await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      await signal({ dataTerminalReady: false, requestToSend: false });
       await sleep(100);
       rxBuffer.length = 0;
       synced = await trySyncAttempts(6, 220);
@@ -1729,27 +1637,27 @@ export async function flashEspViaWebSerial(
     // Strategy 3: USB-Serial-JTAG / Inverted Reset + Manual BOOT Button Window
     if (!synced) {
       if (typeof port.setSignals === 'function') {
-        await port.setSignals({ dataTerminalReady: true, requestToSend: false });
+        await signal({ dataTerminalReady: true, requestToSend: false });
         await sleep(100);
-        await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+        await signal({ dataTerminalReady: false, requestToSend: true });
         await sleep(120);
-        await port.setSignals({ dataTerminalReady: true, requestToSend: false });
+        await signal({ dataTerminalReady: true, requestToSend: false });
         await sleep(150);
       }
       rxBuffer.length = 0;
       synced = await trySyncAttempts(8, 250);
       if (typeof port.setSignals === 'function') {
-        await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
+        await signal({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
       }
     }
 
     if (!synced) {
       reading = false;
-      try { if (activeReader) await activeReader.cancel(); } catch {}
+      try { if (activeReader) await bounded(activeReader.cancel(), 'melepas pembaca', 1000); } catch {}
       try { if (activeReader) activeReader.releaseLock(); } catch {}
       try { writer.releaseLock(); } catch {}
-      try { await readerLoopPromise; } catch {}
-      try { await port.close(); } catch {}
+      try { await bounded(readerLoopPromise, 'menghentikan pembaca', 1000); } catch {}
+      try { await bounded(port.close(), 'menutup port', 1500); } catch {}
       const syncErrMsg =
         'Gagal sinkronisasi dengan ROM Bootloader ESP via Web Serial (tahap SYNC). Tahan tombol FLASH/BOOT pada board saat menekan Upload.';
       onLog({ text: `❌ [esptool-web] ${syncErrMsg}`, type: 'error' });
@@ -1768,7 +1676,7 @@ export async function flashEspViaWebSerial(
     // Attach SPI Flash (ESP_SPI_ATTACH = 0x0D) — ONLY supported on ESP32 ROM Bootloader, NOT ESP8266!
     if (!isEsp8266) {
       rxBuffer.length = 0;
-      await writer.write(buildEspCommandPacket(0x0d, new Uint8Array(8), 0));
+      await bounded(writer.write(buildEspCommandPacket(0x0d, new Uint8Array(8), 0)), 'mengirim data ESP', 4000);
       await waitForSlipResponse(0x0d, 1500);
     }
 
@@ -1798,7 +1706,7 @@ export async function flashEspViaWebSerial(
       dv.setUint32(12, offset, true);
 
       rxBuffer.length = 0;
-      await writer.write(buildEspCommandPacket(0x02, beginData, 0));
+      await bounded(writer.write(buildEspCommandPacket(0x02, beginData, 0)), 'mengirim data ESP', 4000);
       // ESP8266/ESP32 erases flash synchronously during FLASH_BEGIN (can take 5-20 seconds)
       const beginRes = await waitForSlipResponse(0x02, 30000);
       if (!beginRes.ok) {
@@ -1831,7 +1739,7 @@ export async function flashEspViaWebSerial(
 
         const chk = computeEspChecksum(padded);
         rxBuffer.length = 0;
-        await writer.write(buildEspCommandPacket(0x03, blockPayload, chk));
+        await bounded(writer.write(buildEspCommandPacket(0x03, blockPayload, chk)), 'mengirim data ESP', 4000);
         const dataRes = await waitForSlipResponse(0x03, 8000);
         if (!dataRes.ok) {
           throw new Error(
@@ -1859,23 +1767,23 @@ export async function flashEspViaWebSerial(
 
     // ESP_FLASH_END (0x04): [0x00000000 -> reboot into user application]
     const endData = new Uint8Array(4);
-    await writer.write(buildEspCommandPacket(0x04, endData, 0));
+    await bounded(writer.write(buildEspCommandPacket(0x04, endData, 0)), 'mengirim data ESP', 4000);
     await sleep(100);
 
     // Pulse RTS to hard-reset ESP out of bootloader so user sketch runs immediately
     if (typeof port.setSignals === 'function') {
-      await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+      await signal({ dataTerminalReady: false, requestToSend: true });
       await sleep(120);
-      await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      await signal({ dataTerminalReady: false, requestToSend: false });
       await sleep(100);
     }
 
     reading = false;
-    try { if (activeReader) await activeReader.cancel(); } catch {}
+    try { if (activeReader) await bounded(activeReader.cancel(), 'melepas pembaca', 1000); } catch {}
     try { if (activeReader) activeReader.releaseLock(); } catch {}
     try { writer.releaseLock(); } catch {}
-    try { await readerLoopPromise; } catch {}
-    try { await port.close(); } catch {}
+    try { await bounded(readerLoopPromise, 'menghentikan pembaca', 1000); } catch {}
+    try { await bounded(port.close(), 'menutup port', 1500); } catch {}
 
     onLog({ text: 'Hash of data verified.', type: 'stdout' });
     onLog({ text: 'Leaving... Hard resetting via RTS pin...', type: 'stdout' });
@@ -1883,10 +1791,10 @@ export async function flashEspViaWebSerial(
     return { success: true };
   } catch (err: any) {
     reading = false;
-    try { if (activeReader) await activeReader.cancel(); } catch {}
+    try { if (activeReader) await bounded(activeReader.cancel(), 'melepas pembaca', 1000); } catch {}
     try { if (activeReader) activeReader.releaseLock(); } catch {}
     try { if (writer) writer.releaseLock(); } catch {}
-    try { await port.close(); } catch {}
+    try { await bounded(port.close(), 'menutup port', 1500); } catch {}
     const errMsg = err?.message || String(err);
     onLog({ text: `❌ [esptool-web] Gagal flashing via Web Serial: ${errMsg}`, type: 'error' });
     return { success: false, error: errMsg };
@@ -1913,7 +1821,7 @@ export async function executeWebHardwareAction(params: {
   const { board, port, action, fileExt, files, onLog, onProgress, onPortSelected } = params;
   const boardLower = board.toLowerCase();
   const isPython = fileExt === 'py';
-  const isLocalComPort = Boolean(port && /^COM\d+$/i.test(port));
+  const isLocalComPort = Boolean(port && (/^COM\d+$/i.test(port) || port.startsWith('/dev/')));
 
   if (boardLower.includes('micro:bit') && action !== 'verify') {
     const code = files['main.py'] ?? files['python/main.py'] ?? Object.entries(files).find(([name]) => name.endsWith('.py'))?.[1] ?? '';
@@ -1987,7 +1895,7 @@ export async function executeWebHardwareAction(params: {
   // 1. If action requires a hardware port ('upload' or 'flash-firmware'), ensure Web Serial port is selected & verified
   // IMPORTANT: Verify/open Web Serial port BEFORE any network/timer awaits so browser user gesture activation is preserved!
   let targetWebPort: { port: any; address: string; openError?: string } | null = null;
-  const hasLocalBridge = await checkLocalBridgeAvailable();
+  const hasLocalBridge = isLocalComPort && await checkLocalBridgeAvailable();
   const shouldUseBridgeDirect = isLocalComPort && hasLocalBridge && !isPython && action !== 'flash-firmware';
 
   if (action === 'upload' || action === 'flash-firmware') {
@@ -1998,17 +1906,17 @@ export async function executeWebHardwareAction(params: {
     if (!isLocalComPort || isRemoteWebOrigin() || isPython || action === 'flash-firmware' || isWebSerialSupported()) {
       targetWebPort = await ensureWebSerialPort(port, true, 115200);
     }
-    if (!targetWebPort && (isPython || action === 'flash-firmware')) {
+    if (!targetWebPort) {
       onLog({
         text: '⚠️ Pilih port USB perangkat Anda pada jendela popup browser (Web Serial API) untuk melanjutkan.',
         type: 'error',
       });
       return { success: false, error: 'Port Web Serial belum dipilih.' };
     }
-    if (targetWebPort && onPortSelected) {
+    if (targetWebPort?.port && onPortSelected) {
       onPortSelected(targetWebPort.address);
     }
-    if (targetWebPort?.openError && (isRemoteWebOrigin() || isPython || action === 'flash-firmware')) {
+    if (targetWebPort?.openError) {
       onLog({
         text: `❌ [WebSerial] ${targetWebPort.openError}`,
         type: 'error',
@@ -2070,7 +1978,7 @@ export async function executeWebHardwareAction(params: {
       }
     } catch (err: any) {
       if (targetWebPort?.port) {
-        try { await targetWebPort.port.close(); } catch {}
+        try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
       }
       onLog({
         text: `❌ Gagal mem-flash firmware via Web Serial: ${err?.message || err}`,
@@ -2126,7 +2034,7 @@ export async function executeWebHardwareAction(params: {
 
     if (!result || !result.success) {
       if (targetWebPort?.port) {
-        try { await targetWebPort.port.close(); } catch {}
+        try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
       }
       onProgress?.(100);
       const compileErrMsg = result?.error || 'Kompilasi gagal.';
@@ -2147,7 +2055,7 @@ export async function executeWebHardwareAction(params: {
     const shouldUseLocalBridge = (shouldUseBridgeDirect || !targetWebPort) && isLocalComPort && !result.cloudCompiled && hasLocalBridge;
     if (shouldUseLocalBridge) {
       if (targetWebPort?.port) {
-        try { await targetWebPort.port.close(); } catch {}
+        try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
         await sleep(200);
       }
       try {
@@ -2217,7 +2125,7 @@ export async function executeWebHardwareAction(params: {
           type: 'info',
         });
         if (targetWebPort?.port) {
-          try { await targetWebPort.port.close(); } catch {}
+          try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
           await sleep(250);
         }
         try {
@@ -2261,7 +2169,7 @@ export async function executeWebHardwareAction(params: {
           type: 'info',
         });
         if (targetWebPort?.port) {
-          try { await targetWebPort.port.close(); } catch {}
+          try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
           await sleep(250);
         }
         try {
@@ -2305,7 +2213,7 @@ export async function executeWebHardwareAction(params: {
       if (hasLocalBridge) {
         onLog({ text: '⚡ Mengunggah ke Raspberry Pi Pico via Compiler Bridge...', type: 'info' });
         if (targetWebPort?.port) {
-          try { await targetWebPort.port.close(); } catch {}
+          try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
           await sleep(200);
         }
         try {
@@ -2342,7 +2250,7 @@ export async function executeWebHardwareAction(params: {
           onLog({ text: '⚡ Mengirim sinyal 1200 baud untuk mereset Pico ke mode BOOTSEL...', type: 'info' });
           await targetWebPort.port.open({ baudRate: 1200 });
           await sleep(200);
-          await targetWebPort.port.close();
+          await bounded(targetWebPort.port.close(), 'menutup port', 1500);
         } catch {}
       }
 
@@ -2373,7 +2281,7 @@ export async function executeWebHardwareAction(params: {
       if (hasLocalBridge) {
         onLog({ text: '⚡ Mengunggah ke STM32 via Compiler Bridge (ST-Link / STM32CubeProgrammer)...', type: 'info' });
         if (targetWebPort?.port) {
-          try { await targetWebPort.port.close(); } catch {}
+          try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
           await sleep(200);
         }
         try {
@@ -2411,7 +2319,7 @@ export async function executeWebHardwareAction(params: {
     }
 
     if (targetWebPort?.port) {
-      try { await targetWebPort.port.close(); } catch {}
+      try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
     }
     onProgress?.(100);
     return {
@@ -2420,7 +2328,7 @@ export async function executeWebHardwareAction(params: {
     };
   } catch (err: any) {
     if (targetWebPort?.port) {
-      try { await targetWebPort.port.close(); } catch {}
+      try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
     }
     onLog({
       text: `❌ Gagal menghubungi Cloud Compiler: ${err?.message || err}`,

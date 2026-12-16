@@ -4918,7 +4918,12 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   const isHardwareActionRef = useRef(false);
 
   // Fetch and sync active serial ports periodically (Electron IPC + Web Serial API)
+  const pinnedUsb=useRef('');
+  const portRefreshId=useRef(0);
+  const monitorTicket=useRef(0);
+  useEffect(()=>()=>{monitorTicket.current++},[]);
   const refreshPorts = useCallback(async () => {
+    const refreshId=++portRefreshId.current;
     const req = (window as any).__electronRequire || (window as any).require;
     if (req) {
       try {
@@ -4948,7 +4953,14 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       // Web Browser Mode — Web Serial API
       try {
         const webPorts = await getWebSerialPorts();
-        setAvailablePorts(webPorts.map(p => ({ address: p.address, label: p.label })));
+        if(refreshId!==portRefreshId.current)return;
+        const list=webPorts.map(p=>({address:p.address,label:p.label}));
+        if(pinnedUsb.current && !list.some(p=>p.address===pinnedUsb.current)){
+          setAvailablePorts([{address:'none',label:'USB terputus'},...list]);
+          setPort('none');
+          return;
+        }
+        setAvailablePorts(list);
         if (webPorts.length > 0) {
           setPort((prev: string) => {
             if (prev !== 'none' && webPorts.some(p => p.address === prev)) {
@@ -4978,8 +4990,11 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   const handleRequestWebPort = useCallback(async () => {
     const picked = await requestWebSerialPort();
     if (picked) {
-      await refreshPorts();
+      monitorTicket.current++;
+      setAvailablePorts(prev=>[...prev.filter(p=>p.address!==picked.address),{address:picked.address,label:picked.label}]);
+      pinnedUsb.current=picked.address;
       setPort(picked.address);
+      void refreshPorts();
       setInteractiveTerminalLogs(prev => [
         ...prev,
         { text: `🔌 [Web Serial API] Perangkat USB terhubung: ${picked.label}`, type: 'success' }
@@ -8845,9 +8860,14 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     const microbitModules = board === 'BBC micro:bit' ? getMicrobitModules(files) : {};
     const isPython = board === 'BBC micro:bit' || isPythonSourceFile(activeFile);
     const req = (window as any).__electronRequire || (window as any).require;
+    if(!req&&action!=='verify'&&port==='none'&&pinnedUsb.current&&board!=='BBC micro:bit'){
+      setIsTerminalCollapsed(false);setTerminalTab('terminal');
+      setInteractiveTerminalLogs(prev=>[...prev,{type:'error',text:'USB terputus. Pilih kembali perangkat dari menu Port sebelum mengunggah.'}]);
+      return;
+    }
     const isArduinoOrEsp = !isPython && board !== 'BBC micro:bit';
 
-    if (action === 'upload' && !req && !isLocalBridgeOnline && isArduinoOrEsp && !bypassBridgePrompt) {
+    if (action === 'upload' && !req && !isLocalBridgeOnline && isArduinoOrEsp && !port?.startsWith("WebUSB-") && !bypassBridgePrompt) {
       let skipPrompt = false;
       try {
         skipPrompt = localStorage.getItem('robolab_skip_bridge_upload_prompt') === 'true';
@@ -8938,6 +8958,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     // Legacy desktop uflash only accepts one script. Export the complete filesystem for projects with modules.
     const useDesktopMicrobitHex = Boolean(req) && action !== 'verify' && Object.keys(microbitModules).length > 0;
     if (!req || useDesktopMicrobitHex) {
+      const ticket=++monitorTicket.current;
       isHardwareActionRef.current = true;
       setIsTerminalCollapsed(false);
       setTerminalTab('terminal');
@@ -8982,6 +9003,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             setBuildProgress(pct);
           },
           onPortSelected: (newAddr: string) => {
+            if(newAddr.startsWith('WebUSB-'))pinnedUsb.current=newAddr;
             setPort(newAddr);
             refreshPorts();
           },
@@ -9009,6 +9031,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             setTerminalLogs(prev => [...prev, { text: statusMsg, type: 'info' }]);
             setInteractiveTerminalLogs(prev => [...prev, { text: statusMsg, type: 'output' }]);
             if (!webRes.flashedViaWebUsb) setTimeout(async () => {
+              if(ticket!==monitorTicket.current||isHardwareActionRef.current)return;
               const targetPortAddr = webRes.selectedPort || port;
               const started = await startWebSerialMonitor(
                 targetPortAddr,
@@ -9034,7 +9057,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
               ? 'Upload Failed'
               : 'Flash Firmware Failed'
           );
-          if (!isLocalBridgeOnline && !req) {
+          if (!isLocalBridgeOnline && !req && !webRes.selectedPort) {
             setTerminalLogs(prev => [
               ...prev,
               {
@@ -10067,7 +10090,11 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         board={board}
         setBoard={(b: string) => setBoard(b as any)}
         port={port}
-        setPort={setPort}
+        setPort={(value:string)=>{
+          monitorTicket.current++;
+          pinnedUsb.current=value.startsWith('WebUSB-')?value:'';
+          setPort(value);
+        }}
         availablePorts={availablePorts}
         onRefreshPorts={refreshPorts}
         onRequestWebPort={handleRequestWebPort}
