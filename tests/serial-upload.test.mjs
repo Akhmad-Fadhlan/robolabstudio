@@ -151,7 +151,7 @@ async function recoveryTest(mode){
         }
         if(opcode===3){
           frames.push([opens,seq]);
-          if(seq===5 && (opens===1||mode==='silent')){
+          if((seq===5 && opens===1)||(mode==='silent' && opens===2 && seq===1)){
             if(mode==='disconnect')port.connected=false;
             if(mode==='reader')rx.close();
             if(mode==='partial')rx.enqueue(Uint8Array.from([192,1,3,2]));
@@ -174,12 +174,70 @@ async function recoveryTest(mode){
     assert.equal(opens,2);
     assert.deepEqual(begin,[0,1,1]);
     assert.ok(chunks>20);
-    assert.deepEqual(frames.filter(([n])=>n===2).map(([,seq])=>seq),Array.from({length:ok?9:6},(_,i)=>i));
+    assert.deepEqual(frames.filter(([n])=>n===2).map(([,seq])=>seq),Array.from({length:mode==='erase'?9:ok?5:2},(_,i)=>i));
   }else assert.equal(opens,1);
   assert.equal(progress.at(-1),ok?99:mode==='eraseReject'?68:85);
 }
 for(const mode of ['recover','silent','disconnect','reject','erase','eraseReject','partial','reader'])await recoveryTest(mode);
 console.log('PASS 85% lost ACK, bounded restart, preserved partition, disconnect and ROM rejection');
+// Recreate the reported offsets, payload sizes and lost replies. The 64 bytes
+// are synthetic; no real device payloads are captured or logged.
+async function largeFirmwareTest(){
+  const parts=[[4096,23520],[32768,3072],[65536,952480]].map(([offset,size],i)=>{
+    const bytes=Buffer.alloc(size);
+    for(let k=0;k<size;k++)bytes[k]=(k*17+(k>>10)+i)&255;
+    return {offset,bytes,dataBase64:bytes.toString('base64')};
+  });
+  const flash=Buffer.alloc(1100000,255), starts=[],logs=[];
+  const losses=new Set([0x19000,0x1f800]);
+  let sessions=0;
+  const port={getInfo:info,connected:true,async setSignals(){},async open(){
+    sessions++;
+    let rx,frame=[],base=0,seq=0;
+    this.readable=new ReadableStream({start(c){rx=c}});
+    this.writable=new WritableStream({write(chunk){
+      frame.push(...chunk);
+      if(frame.at(-1)!==192)return;
+      const decoded=[];
+      for(let i=1;i<frame.length-1;i++){
+        const b=frame[i];
+        decoded.push(b===219?(frame[++i]===220?192:219):b);
+      }
+      frame=[];
+      const data=Buffer.from(decoded),op=data[1];
+      if(op===4)return;
+      if(op===2){
+        base=data.readUInt32LE(20);seq=0;starts.push(base);
+        assert.equal(base%4096,0);
+        const erase=data.readUInt32LE(8);
+        flash.fill(255,base,base+Math.ceil(erase/4096)*4096);
+      }
+      if(op===3){
+        assert.equal(data.readUInt32LE(12),seq);
+        const at=base+1024*seq++;
+        if(at!==0x1f800||!losses.has(at))data.copy(flash,at,24);
+        if(losses.delete(at)){
+          rx.enqueue(Buffer.alloc(64,0x55));return;
+        }
+        if(at===0x20000)rx.enqueue(Buffer.alloc(64,0x55));
+      }
+      rx.enqueue(Uint8Array.from([192,1,op,4,0,0,0,0,0,0,0,0,0,192]));
+    }});
+  },async close(){this.readable=null;this.writable=null}};
+  const result=await service.flashEspViaWebSerial(port,parts,l=>logs.push(l.text),'ESP32 DevKit V1');
+  assert.ok(result.success,result.error);
+  assert.equal(sessions,3);
+  assert.deepEqual(starts,[4096,32768,65536,0x19000,0x1f000]);
+  for(const p of parts)assert.ok(p.bytes.equals(flash.subarray(p.offset,p.offset+p.bytes.length)));
+  for(const block of [37,63])assert.ok(logs.some(l=>l.includes('#'+block+'/931')&&l.includes('64 byte masuk')));
+  console.log('PASS 952480-byte firmware, 64-byte noise at blocks 37 and 63, both ACK loss cases and byte-for-byte flash comparison');
+}
+const scaledTimeout=globalThis.setTimeout;
+globalThis.setTimeout=(fn,ms,...args)=>{
+  if(ms===2||ms===4){queueMicrotask(()=>fn(...args));return}
+  return scaledTimeout(fn,ms,...args);
+};
+try{await largeFirmwareTest()}finally{globalThis.setTimeout=scaledTimeout}
   const slow=await flash('slow');
   assert.ok(slow.result.success,JSON.stringify(slow));
   assert.equal(slow.writes,3);
