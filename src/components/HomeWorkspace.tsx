@@ -5,6 +5,7 @@ import './LandingPoster.css'
 
 type Template = {name?:string; board?:string; description?:string; components?:string[]; libraryName?:string; isCustom?:boolean; isGitHubLib?:boolean; isLibraryExample?:boolean; category?:string}
 type Props = {
+  children?:import('react').ReactNode
   projects: Template[]
   language:string
   dark:boolean
@@ -48,7 +49,7 @@ function Preview({index,color,label,close}:{index:number;color:string;label:stri
   </dialog>
 }
 
-export default function HomeWorkspace({projects,language,dark,color,user,account,current,launch,open,resume,folder,commands}:Props){
+export default function HomeWorkspace({projects,language,dark,color,user,account,current,launch,open,resume,folder,commands,children}:Props){
   const tr=(id:string,en:string)=>language==='id'?id:en
   const [query,setQuery]=useState('')
   const [board,setBoard]=useState('')
@@ -86,7 +87,8 @@ export default function HomeWorkspace({projects,language,dark,color,user,account
           <button className="hw-primary" onClick={resume}><Code2/>{tr('Buka editor','Open editor')}</button>
         </div>
       </div>
-      {current&&<button className="hw-resume" onClick={resume}>{tr('Lanjutkan','Resume')} · {current}<ArrowUpRight/></button>}
+      {children}
+      {!children&&current&&<button className="hw-resume" onClick={resume}>{tr('Lanjutkan','Resume')} · {current}<ArrowUpRight/></button>}
       <div className="hw-tools hw-search">
         <label><Search/><input type="search" aria-label={search} placeholder={search} value={query} onChange={e=>{setQuery(e.target.value);setLimit(12)}}/></label>
         <select aria-label="Board" value={board} onChange={e=>{setBoard(e.target.value);setLimit(12)}}><option value="">{tr('Semua board','All boards')}</option>{boards.map(b=><option key={b}>{b}</option>)}</select>

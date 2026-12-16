@@ -1,0 +1,25 @@
+.app-root :is(button,summary,input,select,a):focus-visible{outline:3px solid var(--accent-primary,#0891b2)!important;outline-offset:2px;box-shadow:0 0 0 2px var(--lab-surface,#fff)!important}
+.app-root .studio-copies,.studio-options{padding:14px;border:1px solid #8395a755;border-radius:16px;background:var(--lab-surface);color:inherit;font-size:14px}
+.studio-copies>div,.studio-copies details>div,.studio-options label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.studio-copies strong{margin-right:auto}
+.studio-copies details>div{padding:8px 0;border-top:1px solid #8798aa44}
+.studio-copies details>div button:nth-child(2){flex:1 1 180px;text-align:left;overflow-wrap:anywhere}
+.studio-copies summary,.studio-options label{cursor:pointer;padding:8px 0}
+.studio-copies button,.studio-warning button{border-radius:10px;padding:8px 11px;min-height:38px;background:color-mix(in srgb,var(--accent-primary,#0891b2) 12%,transparent);color:inherit;font-weight:600;cursor:pointer}
+.studio-copies button:disabled{opacity:.6;cursor:default}
+.studio-copies button:enabled:hover,.studio-copies button[aria-pressed=true]{background:color-mix(in srgb,var(--accent-primary,#0891b2) 42%,#102035);color:white}
+.studio-warning{background:#782314;color:white;padding:8px;text-align:center;font-size:14px}
+.studio-warning button{border:1px solid;margin-left:8px}
+.app-root[data-motion=true] :is(*,*::before,*::after){transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+@media(min-width:768px){
+.app-root[data-compact=true] :is(.rl-views,.studio-strip){padding-block:2px!important;gap:4px!important}
+.app-root[data-compact=true] :is(.rl-views,.studio-strip) button{padding-block:3px!important;min-height:32px!important}
+.app-root[data-present=true] :is(.rl-views,.studio-strip,.rl-nav,.studio-copies,.rl-builder) :is(button,label,summary){font-size:15px!important;min-height:40px}
+.app-root[data-present=true] .rl-views{overflow-x:auto}
+}
+@media(max-width:767px){
+.app-root .rl-views{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:3px;padding:3px}
+.app-root .rl-views button{flex:1 0 auto;min-height:42px;font-size:12px}
+.studio-copies strong{width:100%}
+.studio-copies button{min-height:44px}
+}

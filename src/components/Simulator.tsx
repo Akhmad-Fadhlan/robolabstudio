@@ -378,6 +378,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
   onRobotRunComplete,
 }) => {
   const isLight = themeMode === 'light';
+  const [wireQuery,searchWire]=useState("");
   const [localSimMode, setLocalSimMode] = useState<'robot' | 'circuit'>('circuit');
   const [localLab,setLocalLab] = useState(initialLabOpen);
   const labOpen = onLabChange ? initialLabOpen : localLab;
@@ -4919,8 +4920,10 @@ export const Simulator: React.FC<SimulatorProps> = ({
                Connections ({wires.length})
                <span className="text-[8px] opacity-75 normal-case font-medium">Klik warna untuk ubah</span>
              </span>
+             <input type="search" aria-label="Cari koneksi pin" className="bg-transparent rounded-lg border text-xs p-2 w-full" placeholder="Cari pin atau komponen" value={wireQuery} onChange={e=>searchWire(e.target.value)}/>
+             {!wires.some(w=>(w.from+' '+w.to).toLowerCase().includes(wireQuery.trim().toLowerCase()))&&<small role="status">Koneksi tidak ditemukan</small>}
              <div className="max-h-[140px] overflow-y-auto space-y-1.5 scrollbar-thin pr-1">
-                {wires.map((w, idx) => (
+                {wires.map((w, idx) => (w.from+' '+w.to).toLowerCase().includes(wireQuery.trim().toLowerCase())&&(
                   <div
                     key={idx}
                     className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border transition-colors ${
@@ -4953,7 +4956,7 @@ export const Simulator: React.FC<SimulatorProps> = ({
                         setWires(newWires);
                       }}
                       className="text-slate-400 hover:text-rose-500 transition-colors cursor-pointer p-0.5"
-                      title="Hapus koneksi kabel"
+                      aria-label={`Hapus kabel ${w.from} ke ${w.to}`} title="Hapus koneksi kabel"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

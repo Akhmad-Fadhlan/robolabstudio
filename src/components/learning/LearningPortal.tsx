@@ -35,6 +35,7 @@ export interface LearningLessonItem {
 }
 
 interface LearningPortalProps {
+  account:string;
   language: LangCode;
   themeMode: 'light' | 'dark';
   learningCategory: 'fundamental' | 'micropython' | 'hardware';
@@ -54,9 +55,9 @@ interface LearningPortalProps {
 
 const PROGRESS_STORAGE_KEY = 'robolab_learning_completed_v1';
 
-function loadCompletedMap(): Record<string, boolean> {
+function loadCompletedMap(storageKey:string): Record<string, boolean> {
   try {
-    const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
@@ -76,7 +77,7 @@ function formatProseInline(text: string): string {
 }
 
 export const LearningPortal: React.FC<LearningPortalProps> = ({
-  language,
+  language,account,
   themeMode,
   learningCategory,
   setLearningCategory,
@@ -95,7 +96,9 @@ export const LearningPortal: React.FC<LearningPortalProps> = ({
   const isLight = themeMode === 'light';
   const [viewMode, setViewMode] = useState<'split' | 'blocks' | 'code'>('split');
   const [copied, setCopied] = useState(false);
-  const [completed, setCompleted] = useState<Record<string, boolean>>(() => loadCompletedMap());
+  const storageKey=PROGRESS_STORAGE_KEY+':'+account;
+  const [failed,setFailed]=useState(false);
+  const [completed, setCompleted] = useState<Record<string, boolean>>(() => loadCompletedMap(storageKey));
 
   useEffect(() => {
     setCopied(false);
@@ -106,15 +109,12 @@ export const LearningPortal: React.FC<LearningPortalProps> = ({
   const trackCompletedCount = currentLessons.filter((_, idx) => completed[`${learningCategory}:${idx}`]).length;
 
   const markLessonCompleted = (key: string, value = true) => {
-    setCompleted((prev) => {
-      const next = { ...prev, [key]: value };
-      try {
-        localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+    const next={...completed,[key]:value};
+    setCompleted(next);
+    try{
+      localStorage.setItem(storageKey,JSON.stringify(next));
+      setFailed(false);
+    }catch{setFailed(true)}
   };
 
   const handleCopyCode = () => {
@@ -247,7 +247,7 @@ export const LearningPortal: React.FC<LearningPortalProps> = ({
                     Daftar Materi
                   </span>
                   <span className={`font-mono text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                    {trackCompletedCount}/{currentLessons.length} selesai
+                    {trackCompletedCount}/{currentLessons.length} {language==='en'?'completed':'selesai'} {failed&&<span role="alert">· Gagal disimpan</span>}
                   </span>
                 </div>
                 <div className={`w-full h-1.5 rounded-full overflow-hidden ${isLight ? 'bg-slate-100' : 'bg-slate-800'}`}>
@@ -704,3 +704,4 @@ export const LearningPortal: React.FC<LearningPortalProps> = ({
     </div>
   );
 };
+

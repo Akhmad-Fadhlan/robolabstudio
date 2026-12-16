@@ -233,7 +233,7 @@ function AuthGuard() {
           >×</button>
         </div>
       )}
-      <App
+      <App key={user.id}
         authUser={{
           id: user.id,
           email: user.email ?? '',
@@ -269,6 +269,7 @@ createRoot(document.getElementById('root')!).render(
     {new URLSearchParams(location.search).get('film')==='greenhouse' ? <GreenhouseFilm/> : <AuthGuard />}
   </StrictMode>,
 )
+
 
 
 

@@ -141,6 +141,7 @@ export function LoginPage({ onSignIn, error, loading }: LoginPageProps) {
           </div>
         </div>}
         <div className="rl-actions">
+          <span role="status" className="sr-only">{state==='loading'?t('Memuat pratinjau','Loading preview'):state==='simple'?t('Gambar statis','Static preview'):t('Pratinjau siap','Preview ready')}</span>
           {state==='ready'&&<button aria-label={t('Putar kiri','Rotate left')} onClick={()=>scene.current?.rotate(-1)}><ChevronLeft/></button>}
           <button aria-pressed={active} onClick={toggle}><Action/>{tab===0&&state!=='ready' ? active?t('Tutup label','Hide labels'):t('Lihat komponen','Show parts') : item[active?5:4]}</button>
           {state==='ready'&&<button aria-label={t('Putar kanan','Rotate right')} onClick={()=>scene.current?.rotate(1)}><ChevronRight/></button>}

@@ -671,8 +671,9 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-3 w-full lg:w-auto">
-            <div className="clay-lib-search flex-1 lg:w-80">
+          <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+            <p className="text-xs leading-relaxed max-w-xs">Library untuk board fisik dapat memerlukan perangkat asli. Periksa ketersediaan komponen di katalog simulator.</p>
+              <div className="clay-lib-search flex-1 lg:w-80">
               <Search
                 className={`w-4 h-4 ml-3.5 shrink-0 ${
                   isLight ? 'text-slate-500' : 'text-slate-400'
@@ -680,7 +681,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
               />
               <input
                 type="text"
-                placeholder="Cari sensor, OLED, servo, RFID, Blynk..."
+                aria-label="Cari paket" placeholder="Cari sensor, OLED, servo, RFID, Blynk..."
                 value={pkgSearch}
                 onChange={(e) => setPkgSearch(e.target.value)}
                 className={`w-full bg-transparent px-2.5 py-2.5 text-xs sm:text-[13px] font-semibold outline-none ${
@@ -1362,7 +1363,7 @@ export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({
                   type="text"
                   value={libSearchQuery}
                   onChange={(e) => setLibSearchQuery(e.target.value)}
-                  placeholder="Cari DHT11, OLED, Servo, Blynk, RFID..."
+                  aria-label="Cari library" placeholder="Cari DHT11, OLED, Servo, Blynk, RFID..."
                   className={`w-full bg-transparent px-2.5 py-2.5 text-xs font-semibold outline-none ${
                     isLight
                       ? 'text-slate-800 placeholder-slate-400'
@@ -1506,3 +1507,4 @@ export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({
     document.body
   );
 };
+

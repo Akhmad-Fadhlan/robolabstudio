@@ -840,6 +840,23 @@ export default function Lab3D(p:Props){
  },[layout,sel,p.light,p.asset,JSON.stringify(p.devices)])
  const links=dev?.links||[]
  const range=(name:string,n:number,max:number,fn:(v:number)=>void,min=0,step=1)=><label>{name} {n} <input type="range" min={min} max={max} step={step} value={n} onChange={e=>fn(+e.target.value)}/></label>
+ function duplicateSelected(){
+  if(!obj||!(structure[obj.k]||equipment[obj.k]))return
+  const id='piece-'+crypto.randomUUID()
+  const step=(snap||1)/100
+  const width=boxA?boxA.max.x-boxA.min.x:1
+  set([...items,{...obj,id,locked:false,group:undefined,test:false,x:obj.x+Math.ceil(width/step)*step}])
+  mark([]);select(id);reference(obj.id);edit('');startWire('');choose('');move(false);inspect(true)
+ }
+ useEffect(()=>{
+  function keydown(e:KeyboardEvent){
+   if(e.defaultPrevented||e.repeat||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='d'||p.workspace!=='Design'||!obj||!(structure[obj.k]||equipment[obj.k]))return
+   if((e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable]'))return
+   e.preventDefault();duplicateSelected()
+  }
+  document.addEventListener('keydown',keydown)
+  return ()=>document.removeEventListener('keydown',keydown)
+ })
  return <div className="rl-builder ds" data-dark={!p.light} data-view={p.workspace}>
  <div className="ds-bar">
  {!coding&&!monitor&&<>
@@ -1060,12 +1077,8 @@ export default function Lab3D(p:Props){
 </details></>}
  <div className="design-flex"> {obj&&<>
  {(structure[obj.k]||equipment[obj.k])&&<button onClick={()=>{
-  const id='piece-'+crypto.randomUUID()
-  const step=(snap||1)/100
-  const width=boxA?boxA.max.x-boxA.min.x:1
-  set([...items,{...obj,id,locked:false,group:undefined,test:false,x:obj.x+Math.ceil(width/step)*step}])
-  mark([]);select(id);reference(obj.id);edit('');startWire('');choose('');move(false);inspect(true)
- }}>Duplikat</button>}
+  duplicateSelected()
+ }} title="Duplikat (Ctrl+D)">Duplikat</button>}
  <button disabled={obj.locked} onClick={()=>{edit('');startWire('');move(true);choose('');if(small())closeDock()}}>Pindah</button>
  <button onClick={()=>editItem({r:(obj.r+1)%4})}>Putar 90°</button>
  <button onClick={()=>editItem({sx:1,sy:1,sz:1,rx:0,rz:0,r:0})}>Pulihkan bentuk</button>

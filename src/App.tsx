@@ -1,3 +1,4 @@
+import './StudioUX.css';
 import { MicrobitPxtWorkspace } from './components/MicrobitPxtWorkspace';
 import { uploadPxtHex } from './services/microbitPxtFirmware';
 import HomeWorkspace from './components/HomeWorkspace';
@@ -673,8 +674,8 @@ import machine
 import time
 
 # === LANGKAH 1: Koneksi ke WiFi ===
-SSID = "NamaWiFi"
-PASSWORD = "passwordwifi"
+SSID = "YOUR_SSID"
+PASSWORD = "YOUR_PASSWORD"
 
 wifi = network.WLAN(network.STA_IF)
 wifi.active(True)
@@ -721,8 +722,8 @@ while True:
 #include <WiFi.h>
 #include <WebServer.h>
 
-const char* ssid     = "NamaWiFi";
-const char* password = "passwordwifi";
+const char* ssid     = "YOUR_SSID";
+const char* password = "YOUR_PASSWORD";
 const int led = 2;
 WebServer server(80);
 
@@ -857,8 +858,8 @@ void loop() {
 import websocket
 import time
 
-SSID = "NamaWiFi"
-PASSWORD = "passwordwifi"
+SSID = "YOUR_SSID"
+PASSWORD = "YOUR_PASSWORD"
 WS_URL = "ws://192.168.1.50/ws"
 
 wifi = network.WLAN(network.STA_IF)
@@ -894,8 +895,8 @@ print("WebSocket Ditutup.")
 #include <WiFi.h>
 #include <WebSocketsClient.h>
 
-const char* ssid     = "NamaWiFi";
-const char* password = "passwordwifi";
+const char* ssid     = "YOUR_SSID";
+const char* password = "YOUR_PASSWORD";
 
 WebSocketsClient webSocket;
 
@@ -951,8 +952,8 @@ led = machine.Pin(2, machine.Pin.OUT)
 led.value(0)
 
 # Ganti dengan SSID dan Password WiFi Anda
-ssid = "WIFI_SSID_ANDA"
-password = "WIFI_PASSWORD_ANDA"
+ssid = "YOUR_SSID"
+password = "YOUR_PASSWORD"
 
 # ==========================================
 # SETUP KONEKSI WIFI
@@ -1000,7 +1001,7 @@ html = """<!DOCTYPE html>
 
     <script>
         // GANTI DENGAN API KEY GEMINI ANDA
-        const GEMINI_API_KEY = 'MASUKKAN_API_KEY_ANDA_DISINI';
+        const GEMINI_API_KEY = 'YOUR_API_KEY';
         
         // Inisialisasi WebSocket ke ESP32
         const ws = new WebSocket('ws://' + location.host + '/ws');
@@ -1199,11 +1200,11 @@ from machine import I2S, Pin
 # ==========================================
 # KONFIGURASI WIFI & PIN
 # ==========================================
-ssid = "WIFI_ANDA"
-password = "PASSWORD_WIFI"
+ssid = "YOUR_SSID"
+password = "YOUR_PASSWORD"
 
 # Ganti dengan API Key Gemini Anda (Gemini 1.5 Flash mendukung input audio)
-GEMINI_API_KEY = "MASUKKAN_API_KEY_ANDA_DISINI"
+GEMINI_API_KEY = "YOUR_API_KEY"
 
 # Inisialisasi LED Pin 2 (Built-in LED ESP32)
 led = Pin(2, Pin.OUT)
@@ -1498,7 +1499,7 @@ const evalPrintArgs = (argStr: string, vars: { [key: string]: any }, sensorData?
       return `('${ip}', '255.255.255.0', '192.168.1.1', '8.8.8.8')`;
     }
     if (arg === 'wifi.config(\'essid\')' || arg === "wifi.config('essid')") {
-      return wifiSimVars?.ssid || 'MyWiFi';
+      return wifiSimVars?.ssid || 'YOUR_SSID';
     }
     
     // Check if variable is defined
@@ -3087,7 +3088,7 @@ if __name__ == '__main__':
     description: "Kirim request HTTP GET/POST dan pantau komunikasi realtime dari server via WebSocket menggunakan library WiFi.",
     iconColor: "blue",
     components: ['led'],
-    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="arduino_setup" x="10" y="10"><statement name="STACK"><block type="esp32_wifi_connect"><value name="SSID"><shadow type="text"><field name="TEXT">MyWiFi</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">password123</field></shadow></value><next><block type="esp32_websocket_connect"><value name="HOST"><shadow type="text"><field name="TEXT">echo.websocket.events</field></shadow></value><value name="PORT"><shadow type="math_number"><field name="NUM">80</field></shadow></value><value name="PATH"><shadow type="text"><field name="TEXT">/</field></shadow></value></block></next></block></statement></block><block type="arduino_loop" x="10" y="200"><statement name="STACK"><block type="esp32_websocket_loop"><next><block type="controls_if"><value name="IF0"><block type="esp32_websocket_has_message"></block></value><statement name="DO0"><block type="arduino_serial_print"><field name="NEWLINE">TRUE</field><value name="TEXT"><block type="esp32_websocket_get_message"></block></value></block></statement><next><block type="arduino_serial_print"><field name="NEWLINE">TRUE</field><value name="TEXT"><block type="esp32_http_get"><value name="URL"><shadow type="text"><field name="TEXT">http://httpbin.org/get</field></shadow></value></block></value><next><block type="arduino_serial_print"><field name="NEWLINE">TRUE</field><value name="TEXT"><block type="esp32_http_post"><value name="URL"><shadow type="text"><field name="TEXT">http://httpbin.org/post</field></shadow></value><value name="CONTENT_TYPE"><shadow type="text"><field name="TEXT">application/json</field></shadow></value><value name="DATA"><shadow type="text"><field name="TEXT">{\"suhu\": 30}</field></shadow></value></block></value><next><block type="arduino_delay"><field name="MS">5000</field></block></next></block></next></block></next></block></next></block></statement></block></xml>',
+    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="arduino_setup" x="10" y="10"><statement name="STACK"><block type="esp32_wifi_connect"><value name="SSID"><shadow type="text"><field name="TEXT">YOUR_SSID</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">YOUR_PASSWORD</field></shadow></value><next><block type="esp32_websocket_connect"><value name="HOST"><shadow type="text"><field name="TEXT">echo.websocket.events</field></shadow></value><value name="PORT"><shadow type="math_number"><field name="NUM">80</field></shadow></value><value name="PATH"><shadow type="text"><field name="TEXT">/</field></shadow></value></block></next></block></statement></block><block type="arduino_loop" x="10" y="200"><statement name="STACK"><block type="esp32_websocket_loop"><next><block type="controls_if"><value name="IF0"><block type="esp32_websocket_has_message"></block></value><statement name="DO0"><block type="arduino_serial_print"><field name="NEWLINE">TRUE</field><value name="TEXT"><block type="esp32_websocket_get_message"></block></value></block></statement><next><block type="arduino_serial_print"><field name="NEWLINE">TRUE</field><value name="TEXT"><block type="esp32_http_get"><value name="URL"><shadow type="text"><field name="TEXT">http://httpbin.org/get</field></shadow></value></block></value><next><block type="arduino_serial_print"><field name="NEWLINE">TRUE</field><value name="TEXT"><block type="esp32_http_post"><value name="URL"><shadow type="text"><field name="TEXT">http://httpbin.org/post</field></shadow></value><value name="CONTENT_TYPE"><shadow type="text"><field name="TEXT">application/json</field></shadow></value><value name="DATA"><shadow type="text"><field name="TEXT">{\"suhu\": 30}</field></shadow></value></block></value><next><block type="arduino_delay"><field name="MS">5000</field></block></next></block></next></block></next></block></next></block></statement></block></xml>',
     ino: `// Proyek: ESP32 HTTP & WebSocket Client
 #if defined(ESP8266)
 #include <ESP8266WiFi.h>
@@ -3111,7 +3112,7 @@ void webSocketEvent(WStype_t type, uint8_t * payload, size_t length) {
 
 void setup() {
   Serial.begin(115200);
-  WiFi.begin("MyWiFi", "password123");
+  WiFi.begin("YOUR_SSID", "YOUR_PASSWORD");
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print(".");
@@ -3136,7 +3137,7 @@ import robolab as robot
 
 def loop():
     robot.connect("COM4")
-    robot.wifi_connect("MyWiFi", "password123")
+    robot.wifi_connect("YOUR_SSID", "YOUR_PASSWORD")
     robot.websocket_connect("echo.websocket.events", 80, "/")
     while True:
         robot.websocket_loop()
@@ -3155,7 +3156,7 @@ if __name__ == '__main__':
     description: "Kontrol Relay / Pin Output via HTTP GET request dari server API secara optimal.",
     iconColor: "cyan",
     components: ['led'],
-    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="arduino_setup" x="40" y="40"><statement name="STACK"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="esp32_wifi_connect"><value name="SSID"><shadow type="text"><field name="TEXT">NamaWiFiAnda</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">PasswordWiFi</field></shadow></value></block></next></block></next></block></statement></block><block type="arduino_loop" x="40" y="200"><statement name="STACK"><block type="arduino_serial_print"><field name="NEWLINE">TRUE</field><value name="TEXT"><block type="esp32_http_get"><value name="URL"><shadow type="text"><field name="TEXT">http://pymasterclass.codestechno.com/api1.php</field></shadow></value></block></value><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="esp32_http_get"><value name="URL"><shadow type="text"><field name="TEXT">http://pymasterclass.codestechno.com/api1.php</field></shadow></value></block></value><value name="B"><shadow type="text"><field name="TEXT">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">HIGH</field></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="esp32_http_get"><value name="URL"><shadow type="text"><field name="TEXT">http://pymasterclass.codestechno.com/api1.php</field></shadow></value></block></value><value name="B"><shadow type="text"><field name="TEXT">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">LOW</field></block></next></block></statement><next><block type="arduino_delay"><field name="MS">2000</field></block></next></block></next></block></next></block></statement></block></xml>',
+    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="arduino_setup" x="40" y="40"><statement name="STACK"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field><next><block type="esp32_wifi_connect"><value name="SSID"><shadow type="text"><field name="TEXT">YOUR_SSID</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">YOUR_PASSWORD</field></shadow></value></block></next></block></next></block></statement></block><block type="arduino_loop" x="40" y="200"><statement name="STACK"><block type="arduino_serial_print"><field name="NEWLINE">TRUE</field><value name="TEXT"><block type="esp32_http_get"><value name="URL"><shadow type="text"><field name="TEXT">http://pymasterclass.codestechno.com/api1.php</field></shadow></value></block></value><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="esp32_http_get"><value name="URL"><shadow type="text"><field name="TEXT">http://pymasterclass.codestechno.com/api1.php</field></shadow></value></block></value><value name="B"><shadow type="text"><field name="TEXT">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">HIGH</field></block></next></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="esp32_http_get"><value name="URL"><shadow type="text"><field name="TEXT">http://pymasterclass.codestechno.com/api1.php</field></shadow></value></block></value><value name="B"><shadow type="text"><field name="TEXT">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">0</field><field name="STATE">LOW</field></block></next></block></statement><next><block type="arduino_delay"><field name="MS">2000</field></block></next></block></next></block></next></block></statement></block></xml>',
     ino: `// Proyek: ESP8266 HTTP Relay Control
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
@@ -3170,7 +3171,7 @@ void setup() {
   digitalWrite(4, HIGH);
   digitalWrite(5, HIGH);
 
-  WiFi.begin("NamaWiFiAnda", "PasswordWiFi");
+  WiFi.begin("YOUR_SSID", "YOUR_PASSWORD");
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print(".");
@@ -3203,7 +3204,7 @@ import time
 import robolab as robot
 
 def loop():
-    robot.wifi_connect("i", "12345678")
+    robot.wifi_connect("YOUR_SSID", "YOUR_PASSWORD")
     while True:
         res = robot.http_get("http://pymasterclass.codestechno.com/api1.php")
         print(res)
@@ -3224,12 +3225,12 @@ if __name__ == '__main__':
     description: "Kontrol arah gerak robot mobil (V2: Maju, V3: Mundur, V1: Belok Kanan, V0: Belok Kiri) via WiFi menggunakan aplikasi Blynk IoT Cloud & driver motor L298N/L293D.",
     iconColor: "emerald",
     components: ['motorDC', 'led'],
-    xml: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"blynk_on_write\" id=\"Wg:S~A=Z0Ihsn}.k-=G6\" x=\"113\" y=\"-62\"><field name=\"VPIN\">V2</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"3Il/1-i/sA[{.OyRgla?\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"XJFMre@pMtVUj4am^2di\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"_4iX`w?riFiBsSKD5;gx\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"4V35$#vo?OstJ2p?p[gs\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"ShibxuKk7G-%`I^P8{va\"><field name=\"PIN\">2</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"oL~]/S23:.#U!ItYrO0H\"><field name=\"PIN\">0</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"us=7a_.9$ww*v2F,;P=o\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"%5.xU4su7OMOG6DMC-W,\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"Mg}Tx;{hDz@Do2X$VBc8\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"{Py?%v!Bvf]Q30SEFPX}\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"XI^qi,*J{n(L?SGMb{r)\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"I_5?,O6WF;kEH(F`RRrt\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"GZ|IAMokh*6%__jKMQx3\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"HJz{z0G/BwNTaBNoMNNo\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"blynk_on_write\" id=\"Zey4Rv:of}i%tt)Whl6F\" x=\"588\" y=\"-37\"><field name=\"VPIN\">V0</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"N16u1fp1}Frog.U#K$O%\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"]}}#FVQ[C1Yvs?tH_W2`\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"ccG~NbD_jpPj5cohrbj(\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"6N)((Q`W@5.~6()DT3Zm\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"4_aVO${oulBPS{F[lgJ^\"><field name=\"PIN\">2</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"F0!M4@4f[E973{=O)0aj\"><field name=\"PIN\">0</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"r3zjx+R(`K4QY4ojwua5\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"~FJ7EDU?V6Pv(46xdBw/\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\";OInnN_5AhE8nf+j_dS3\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"ZH5;aD6Q`H.QCRq9f`vf\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"(+k6s(?6v=i26#m@tbY%\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"mfu:[`4cDhq3NuhL{y^o\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"ZCwYOcZIfZ$g:Baj8D3T\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"nk1H~[]B:%.{68SHS:}f\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"blynk_on_write\" id=\".`OK[gn/3?U6=2/=~$58\" x=\"1113\" y=\"-37\"><field name=\"VPIN\">V1</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"kSx~Sau:Bg63|6ovYIK)\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"Q`T{@DzQ/,Hqq@vg?O3*\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"mi@y|QP7/6RO)mlSUOiN\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"yjc~Rm(.ER.L:BQ|@aLS\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"-cvzdWWYtbpf^6KV)2;}\"><field name=\"PIN\">2</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"l!+x0|,_ieVv%$qee=9x\"><field name=\"PIN\">0</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"r7YCBilf+kvnI}n}XoS9\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"4KC.rxlhN(Flp#w3/@.J\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"n_BW_`w[IY?]jYo90ejz\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"Ko)nvf8?eH/MhKZ7~ASV\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"V~G]?`Ao^xwFjTXBx(v1\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\")yF3h%M-PHAm{s54#?f}\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\";5ed{ts|MD]P:g3)$lai\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"rD?$33ptmZG~/b=A/l3=\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"arduino_setup\" id=\"uuq|p^`nk#%FP~3p7m#l\" x=\"-462\" y=\"138\"><statement name=\"STACK\"><block type=\"pin_digital_write\" id=\"}Ps*-8uu9AGhrBhV_`aJ\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"QYS}4t[RIZOv7!fuqpE}\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field><next><block type=\"blynk_config\" id=\"Fh1oa~jgbkj[f$o[u7o5\"><value name=\"TEMPLATE_ID\"><shadow type=\"text\" id=\"L.h@txw,1atYmziYyUsr\"><field name=\"TEXT\">TMPL6_74poyiq</field></shadow></value><value name=\"TEMPLATE_NAME\"><shadow type=\"text\" id=\"rBZf%h0`}[HXpANqAd5H\"><field name=\"TEXT\">rc</field></shadow></value><value name=\"AUTH_TOKEN\"><shadow type=\"text\" id=\"trF?$]Y0bXp2h2MvmBV}\"><field name=\"TEXT\">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value><next><block type=\"blynk_begin\" id=\"B85oZ*+8jWU$Q^6oncX;\"><value name=\"AUTH\"><shadow type=\"text\" id=\"TyTdz,0PAO;c%/4w*av*\"><field name=\"TEXT\">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value><value name=\"SSID\"><shadow type=\"text\" id=\"x7@SACWX[c[vo~p9gsy2\"><field name=\"TEXT\">i</field></shadow></value><value name=\"PASS\"><shadow type=\"text\" id=\"oi~wW{a]/NSd_h8g8x),\"><field name=\"TEXT\">12345678</field></shadow></value></block></next></block></next></block></next></block></statement></block><block type=\"blynk_on_write\" id=\"1*D1@G@fgTOn@S;5P{IN\" x=\"1688\" y=\"63\"><field name=\"VPIN\">V3</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"+zsS3$+|)nv/~`;GN4{[\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"t?:iop[[nHFA:Y0JoA1L\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"%u3%)h/PTba{akyQEDyt\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"ZK1l8p|=:9Qg|A3R5fyy\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"rR/=Im4g]|:#[CT^cjsH\"><field name=\"PIN\">2</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"8Db$b9UE+BQB{O.BON7D\"><field name=\"PIN\">0</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"19J!p]R.0@:Uu(R%7#_i\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"zJzan?,7:|GVhIvD=TS-\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"/szF!hfG%O^9Qt(_=D}T\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"iK3:BoTMFZ=dCArT(FAW\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"if38t(Bv:BMf81.NJarN\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"X(Yh6(lq0xqNYeh3QtKf\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"[nt0K^PrXpfEHpq4ZjV?\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"{ILe;-fSoG$FS2u+5LQy\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"arduino_loop\" id=\"tsPL7$,+#$wz@K_F|ALk\" x=\"-412\" y=\"638\"><statement name=\"STACK\"><block type=\"blynk_run\" id=\"3[t_iZoc-FU]_6Yna)Cz\"></block></statement></block></xml>",
+    xml: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"blynk_on_write\" id=\"Wg:S~A=Z0Ihsn}.k-=G6\" x=\"113\" y=\"-62\"><field name=\"VPIN\">V2</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"3Il/1-i/sA[{.OyRgla?\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"XJFMre@pMtVUj4am^2di\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"_4iX`w?riFiBsSKD5;gx\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"4V35$#vo?OstJ2p?p[gs\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"ShibxuKk7G-%`I^P8{va\"><field name=\"PIN\">2</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"oL~]/S23:.#U!ItYrO0H\"><field name=\"PIN\">0</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"us=7a_.9$ww*v2F,;P=o\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"%5.xU4su7OMOG6DMC-W,\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"Mg}Tx;{hDz@Do2X$VBc8\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"{Py?%v!Bvf]Q30SEFPX}\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"XI^qi,*J{n(L?SGMb{r)\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"I_5?,O6WF;kEH(F`RRrt\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"GZ|IAMokh*6%__jKMQx3\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"HJz{z0G/BwNTaBNoMNNo\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"blynk_on_write\" id=\"Zey4Rv:of}i%tt)Whl6F\" x=\"588\" y=\"-37\"><field name=\"VPIN\">V0</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"N16u1fp1}Frog.U#K$O%\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"]}}#FVQ[C1Yvs?tH_W2`\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"ccG~NbD_jpPj5cohrbj(\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"6N)((Q`W@5.~6()DT3Zm\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"4_aVO${oulBPS{F[lgJ^\"><field name=\"PIN\">2</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"F0!M4@4f[E973{=O)0aj\"><field name=\"PIN\">0</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"r3zjx+R(`K4QY4ojwua5\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"~FJ7EDU?V6Pv(46xdBw/\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\";OInnN_5AhE8nf+j_dS3\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"ZH5;aD6Q`H.QCRq9f`vf\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"(+k6s(?6v=i26#m@tbY%\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"mfu:[`4cDhq3NuhL{y^o\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"ZCwYOcZIfZ$g:Baj8D3T\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"nk1H~[]B:%.{68SHS:}f\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"blynk_on_write\" id=\".`OK[gn/3?U6=2/=~$58\" x=\"1113\" y=\"-37\"><field name=\"VPIN\">V1</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"kSx~Sau:Bg63|6ovYIK)\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"Q`T{@DzQ/,Hqq@vg?O3*\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"mi@y|QP7/6RO)mlSUOiN\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"yjc~Rm(.ER.L:BQ|@aLS\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"-cvzdWWYtbpf^6KV)2;}\"><field name=\"PIN\">2</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"l!+x0|,_ieVv%$qee=9x\"><field name=\"PIN\">0</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"r7YCBilf+kvnI}n}XoS9\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"4KC.rxlhN(Flp#w3/@.J\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"n_BW_`w[IY?]jYo90ejz\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"Ko)nvf8?eH/MhKZ7~ASV\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"V~G]?`Ao^xwFjTXBx(v1\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\")yF3h%M-PHAm{s54#?f}\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\";5ed{ts|MD]P:g3)$lai\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"rD?$33ptmZG~/b=A/l3=\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"arduino_setup\" id=\"uuq|p^`nk#%FP~3p7m#l\" x=\"-462\" y=\"138\"><statement name=\"STACK\"><block type=\"pin_digital_write\" id=\"}Ps*-8uu9AGhrBhV_`aJ\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"QYS}4t[RIZOv7!fuqpE}\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field><next><block type=\"blynk_config\" id=\"Fh1oa~jgbkj[f$o[u7o5\"><value name=\"TEMPLATE_ID\"><shadow type=\"text\" id=\"L.h@txw,1atYmziYyUsr\"><field name=\"TEXT\">TMPL6_74poyiq</field></shadow></value><value name=\"TEMPLATE_NAME\"><shadow type=\"text\" id=\"rBZf%h0`}[HXpANqAd5H\"><field name=\"TEXT\">rc</field></shadow></value><value name=\"AUTH_TOKEN\"><shadow type=\"text\" id=\"trF?$]Y0bXp2h2MvmBV}\"><field name=\"TEXT\">YOUR_BLYNK_AUTH_TOKEN</field></shadow></value><next><block type=\"blynk_begin\" id=\"B85oZ*+8jWU$Q^6oncX;\"><value name=\"AUTH\"><shadow type=\"text\" id=\"TyTdz,0PAO;c%/4w*av*\"><field name=\"TEXT\">YOUR_BLYNK_AUTH_TOKEN</field></shadow></value><value name=\"SSID\"><shadow type=\"text\" id=\"x7@SACWX[c[vo~p9gsy2\"><field name=\"TEXT\">YOUR_SSID</field></shadow></value><value name=\"PASS\"><shadow type=\"text\" id=\"oi~wW{a]/NSd_h8g8x),\"><field name=\"TEXT\">YOUR_PASSWORD</field></shadow></value></block></next></block></next></block></next></block></statement></block><block type=\"blynk_on_write\" id=\"1*D1@G@fgTOn@S;5P{IN\" x=\"1688\" y=\"63\"><field name=\"VPIN\">V3</field><statement name=\"STACK\"><block type=\"controls_if\" id=\"+zsS3$+|)nv/~`;GN4{[\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"t?:iop[[nHFA:Y0JoA1L\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"%u3%)h/PTba{akyQEDyt\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"ZK1l8p|=:9Qg|A3R5fyy\"><field name=\"NUM\">0</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"rR/=Im4g]|:#[CT^cjsH\"><field name=\"PIN\">2</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"8Db$b9UE+BQB{O.BON7D\"><field name=\"PIN\">0</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"19J!p]R.0@:Uu(R%7#_i\"><field name=\"PIN\">5</field><field name=\"STATE\">HIGH</field><next><block type=\"pin_digital_write\" id=\"zJzan?,7:|GVhIvD=TS-\"><field name=\"PIN\">4</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"/szF!hfG%O^9Qt(_=D}T\"><value name=\"IF0\"><block type=\"robolab_logic_compare\" id=\"iK3:BoTMFZ=dCArT(FAW\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"blynk_param_as_int\" id=\"if38t(Bv:BMf81.NJarN\"></block></value><value name=\"B\"><shadow type=\"math_number\" id=\"X(Yh6(lq0xqNYeh3QtKf\"><field name=\"NUM\">1</field></shadow></value></block></value><statement name=\"DO0\"><block type=\"pin_digital_write\" id=\"[nt0K^PrXpfEHpq4ZjV?\"><field name=\"PIN\">4</field><field name=\"STATE\">LOW</field><next><block type=\"pin_digital_write\" id=\"{ILe;-fSoG$FS2u+5LQy\"><field name=\"PIN\">5</field><field name=\"STATE\">LOW</field></block></next></block></statement></block></next></block></statement></block><block type=\"arduino_loop\" id=\"tsPL7$,+#$wz@K_F|ALk\" x=\"-412\" y=\"638\"><statement name=\"STACK\"><block type=\"blynk_run\" id=\"3[t_iZoc-FU]_6Yna)Cz\"></block></statement></block></xml>",
     ino: `// RoboLab Studio - Generated Arduino Code
 // Blocks in workspace: blynk_on_write, blynk_on_write, blynk_on_write, arduino_setup, blynk_on_write, arduino_loop, controls_if, controls_if, controls_if, pin_digital_write, controls_if, blynk_run, robolab_logic_compare, pin_digital_write, controls_if, robolab_logic_compare, pin_digital_write, controls_if, robolab_logic_compare, pin_digital_write, controls_if, pin_digital_write, robolab_logic_compare, pin_digital_write, controls_if, blynk_param_as_int, math_number, pin_digital_write, robolab_logic_compare, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, robolab_logic_compare, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, robolab_logic_compare, pin_digital_write, blynk_config, blynk_param_as_int, math_number, pin_digital_write, robolab_logic_compare, pin_digital_write, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, text, text, text, blynk_begin, pin_digital_write, blynk_param_as_int, math_number, pin_digital_write, pin_digital_write, pin_digital_write, pin_digital_write, text, text, text, pin_digital_write
 #define BLYNK_TEMPLATE_ID "TMPL6_74poyiq"
 #define BLYNK_TEMPLATE_NAME "rc"
-#define BLYNK_AUTH_TOKEN "RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0"
+#define BLYNK_AUTH_TOKEN "YOUR_BLYNK_AUTH_TOKEN"
 
 #define BLYNK_PRINT Serial
 #include <ESP8266WiFi.h>
@@ -3303,7 +3304,7 @@ void setup() {
   digitalWrite(4, LOW);
   digitalWrite(5, LOW);
   WiFi.mode(WIFI_STA);
-  WiFi.begin("i", "12345678");
+  WiFi.begin("YOUR_SSID", "YOUR_PASSWORD");
   int _wifi_retry = 0;
   while ((WiFi.status() != WL_CONNECTED || WiFi.localIP() == IPAddress(0, 0, 0, 0)) && _wifi_retry < 60) {
     delay(500);
@@ -3369,7 +3370,7 @@ pin0 = machine.Pin(0, machine.Pin.OUT)
 
 pin4.value(0)
 pin5.value(0)
-robot.blynk_begin("RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0", "i", "12345678")
+robot.blynk_begin("YOUR_BLYNK_AUTH_TOKEN", "YOUR_SSID", "YOUR_PASSWORD")
 
 while True:
     robot.blynk_run()`
@@ -3380,12 +3381,12 @@ while True:
     description: "Kontrol LED Builtin (Pin 2) dan Relay Output ESP32 secara realtime via WiFi menggunakan Blynk IoT Cloud (Virtual Pin V0 - V3).",
     iconColor: "emerald",
     components: ['led'],
-    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="blynk_config" x="40" y="40"><value name="TEMPLATE_ID"><shadow type="text"><field name="TEXT">TMPL6_74poyiq</field></shadow></value><value name="TEMPLATE_NAME"><shadow type="text"><field name="TEXT">rc</field></shadow></value><value name="AUTH_TOKEN"><shadow type="text"><field name="TEXT">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value></block><block type="blynk_on_write" x="40" y="160"><field name="VPIN">V0</field><statement name="STACK"><block type="controls_if"><mutation else="1"></mutation><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="blynk_virtual_write"><field name="VPIN">V1</field><value name="VALUE"><block type="text"><field name="TEXT">Status: ON</field></block></value></block></next></block></statement><statement name="ELSE"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="blynk_virtual_write"><field name="VPIN">V1</field><value name="VALUE"><block type="text"><field name="TEXT">Status: OFF</field></block></value></block></next></block></statement></block></statement></block><block type="blynk_on_write" x="40" y="480"><field name="VPIN">V2</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="740"><field name="VPIN">V3</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></statement></block></next></block></statement></block><block type="arduino_setup" x="40" y="1000"><statement name="STACK"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field><next><block type="blynk_begin"><value name="AUTH"><shadow type="text"><field name="TEXT">RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0</field></shadow></value><value name="SSID"><shadow type="text"><field name="TEXT">NamaWiFiAnda</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">PasswordWiFi</field></shadow></value></block></next></block></next></block></next></block></statement></block><block type="arduino_loop" x="40" y="1220"><statement name="STACK"><block type="blynk_run"></block></statement></block></xml>',
+    xml: '<xml xmlns="https://developers.google.com/blockly/xml"><block type="blynk_config" x="40" y="40"><value name="TEMPLATE_ID"><shadow type="text"><field name="TEXT">TMPL6_74poyiq</field></shadow></value><value name="TEMPLATE_NAME"><shadow type="text"><field name="TEXT">rc</field></shadow></value><value name="AUTH_TOKEN"><shadow type="text"><field name="TEXT">YOUR_BLYNK_AUTH_TOKEN</field></shadow></value></block><block type="blynk_on_write" x="40" y="160"><field name="VPIN">V0</field><statement name="STACK"><block type="controls_if"><mutation else="1"></mutation><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">HIGH</field><next><block type="blynk_virtual_write"><field name="VPIN">V1</field><value name="VALUE"><block type="text"><field name="TEXT">Status: ON</field></block></value></block></next></block></statement><statement name="ELSE"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="blynk_virtual_write"><field name="VPIN">V1</field><value name="VALUE"><block type="text"><field name="TEXT">Status: OFF</field></block></value></block></next></block></statement></block></statement></block><block type="blynk_on_write" x="40" y="480"><field name="VPIN">V2</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">HIGH</field></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field></block></statement></block></next></block></statement></block><block type="blynk_on_write" x="40" y="740"><field name="VPIN">V3</field><statement name="STACK"><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">1</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">HIGH</field></block></statement><next><block type="controls_if"><value name="IF0"><block type="robolab_logic_compare"><field name="OP">EQ</field><value name="A"><block type="blynk_param_as_int"></block></value><value name="B"><shadow type="math_number"><field name="NUM">0</field></shadow></value></block></value><statement name="DO0"><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field></block></statement></block></next></block></statement></block><block type="arduino_setup" x="40" y="1000"><statement name="STACK"><block type="pin_digital_write"><field name="PIN">2</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">4</field><field name="STATE">LOW</field><next><block type="pin_digital_write"><field name="PIN">5</field><field name="STATE">LOW</field><next><block type="blynk_begin"><value name="AUTH"><shadow type="text"><field name="TEXT">YOUR_BLYNK_AUTH_TOKEN</field></shadow></value><value name="SSID"><shadow type="text"><field name="TEXT">YOUR_SSID</field></shadow></value><value name="PASS"><shadow type="text"><field name="TEXT">YOUR_PASSWORD</field></shadow></value></block></next></block></next></block></next></block></statement></block><block type="arduino_loop" x="40" y="1220"><statement name="STACK"><block type="blynk_run"></block></statement></block></xml>',
     ino: `// RoboLab Studio - Generated Arduino Code
 // Blocks in workspace: blynk_config, blynk_on_write, arduino_setup, arduino_loop, blynk_run
 #define BLYNK_TEMPLATE_ID "TMPL6_74poyiq"
 #define BLYNK_TEMPLATE_NAME "rc"
-#define BLYNK_AUTH_TOKEN "RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0"
+#define BLYNK_AUTH_TOKEN "YOUR_BLYNK_AUTH_TOKEN"
 
 #define BLYNK_PRINT Serial
 #include <WiFi.h>
@@ -3434,7 +3435,7 @@ void setup() {
   digitalWrite(4, LOW);
   digitalWrite(5, LOW);
   // Gunakan port 80 resmi Blynk IoT Cloud (blynk.cloud)
-  Blynk.begin(BLYNK_AUTH_TOKEN, "RoboLab-WiFi", "12345678", "blynk.cloud", 80);
+  Blynk.begin(BLYNK_AUTH_TOKEN, "YOUR_SSID", "YOUR_PASSWORD", "blynk.cloud", 80);
 }
 
 void loop() {
@@ -3445,7 +3446,7 @@ import time
 import robolab as robot
 
 def loop():
-    robot.blynk_begin("RbfgJnZIpY-LEQ9Sry2wfEujUcRrOBG0", "RoboLab-WiFi", "12345678")
+    robot.blynk_begin("YOUR_BLYNK_AUTH_TOKEN", "YOUR_SSID", "YOUR_PASSWORD")
     while True:
         robot.blynk_run()
         time.sleep(0.1)
@@ -3465,6 +3466,25 @@ interface AuthUser {
 }
 
 function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => void }) {
+  const [saveError,reportError]=useState(false);
+  const draft=useMemo(()=>{
+    const prefix=JSON.stringify(['studio',authUser?.id||'local'])+':';
+    function getItem(k:string){try{return localStorage.getItem(prefix+k)}catch{return null}}
+    function setItem(k:string,v:string){
+      try{localStorage.setItem(prefix+k,v);return true}catch{reportError(true);return false}
+    }
+    function removeItem(k:string){try{localStorage.removeItem(prefix+k)}catch{reportError(true)}}
+    function load(k:string){try{return JSON.parse(getItem(k)||'null')}catch{return null}}
+    return {getItem,setItem,removeItem,load}
+  },[authUser?.id]);
+  useEffect(()=>{
+    if(!saveError)return;
+    const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn)
+  },[saveError]);
+  const [comfort,setComfort]=useState(()=>({compact:false,motion:false,large:false,...draft.load('comfort')}));
+  useEffect(()=>{draft.setItem('comfort',JSON.stringify(comfort))},[comfort,draft]);
   const [libraryFocus,setLibraryFocus] = useState('');
   function openLibraryBlocks(name: string) {
     setLibraryFocus(name);
@@ -3480,9 +3500,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     setCurrentTab('ide');
   }
   // Navigation
-  const [currentTab, setCurrentTab] = useState<'home' | 'ide' | 'packages' | 'learning' | 'settings' | 'simulator'>('ide');
+  const [currentTab, setCurrentTab] = useState<'home' | 'ide' | 'packages' | 'learning' | 'settings' | 'simulator'>(authUser?'home':'ide');
   const [projectName, setProjectName] = useState<string | null>(() => {
-    return localStorage.getItem('robolab_project_name') || null;
+    return draft.getItem('robolab_project_name') || null;
   });
   const [showExplorer, setShowExplorer] = useState<boolean>(() => {
     const saved = localStorage.getItem('robolab_show_explorer');
@@ -3491,14 +3511,14 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
   useEffect(() => {
     if (projectName) {
-      localStorage.setItem('robolab_project_name', projectName);
+      draft.setItem('robolab_project_name', projectName);
     } else {
-      localStorage.removeItem('robolab_project_name');
+      draft.removeItem('robolab_project_name');
     }
   }, [projectName]);
 
   useEffect(() => {
-    localStorage.setItem('robolab_show_explorer', JSON.stringify(showExplorer));
+    try{localStorage.setItem('robolab_show_explorer', JSON.stringify(showExplorer))}catch{reportError(true)}
   }, [showExplorer]);
 
   const [designMode,setDesignMode]=useState<'Design'|'Wiring'|'Code'|'Simulate'>('Design');
@@ -3635,8 +3655,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     document.body.classList.add(`theme-${themeMode}`);
     document.body.classList.add(`color-${themeColor}`);
     
-    localStorage.setItem('robolab_theme_mode', themeMode);
-    localStorage.setItem('robolab_theme_color', themeColor);
+    try{localStorage.setItem('robolab_theme_mode', themeMode);
+    localStorage.setItem('robolab_theme_color', themeColor)}catch{reportError(true)}
   }, [themeMode, themeColor]);
 
   // ── Trial Status Init ─────────────────────────────────────────────────────
@@ -3668,7 +3688,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   // File system
   const [files, setFiles] = useState<{ [filename: string]: string }>(() => {
     try {
-      const saved = localStorage.getItem('robolab_files');
+      const saved = draft.getItem('robolab_files');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
@@ -3680,7 +3700,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   });
   const [savedFiles, setSavedFiles] = useState<{ [filename: string]: string }>(() => {
     try {
-      const saved = localStorage.getItem('robolab_savedFiles');
+      const saved = draft.getItem('robolab_savedFiles');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === 'object') return parsed;
@@ -3690,11 +3710,11 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   }); // tracks last-saved content
   const [activeFile, setActiveFile] = useState<string>(() => {
     try {
-      const savedFilesRaw = localStorage.getItem('robolab_files');
+      const savedFilesRaw = draft.getItem('robolab_files');
       const parsedFiles = savedFilesRaw ? JSON.parse(savedFilesRaw) : {};
       const fileKeys = Object.keys(parsedFiles || {});
       if (fileKeys.length === 0) return '';
-      const savedActive = localStorage.getItem('robolab_activeFile');
+      const savedActive = draft.getItem('robolab_activeFile');
       if (savedActive && parsedFiles[savedActive] !== undefined) {
         return savedActive;
       }
@@ -3712,25 +3732,25 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
   useEffect(() => {
     if (Object.keys(files).length > 0) {
-      localStorage.setItem('robolab_files', JSON.stringify(files));
+      draft.setItem('robolab_files', JSON.stringify(files));
     } else {
-      localStorage.removeItem('robolab_files');
+      draft.removeItem('robolab_files');
     }
   }, [files]);
 
   useEffect(() => {
     if (activeFile) {
-      localStorage.setItem('robolab_activeFile', activeFile);
+      draft.setItem('robolab_activeFile', activeFile);
     } else {
-      localStorage.removeItem('robolab_activeFile');
+      draft.removeItem('robolab_activeFile');
     }
   }, [activeFile]);
 
   useEffect(() => {
     if (Object.keys(savedFiles).length > 0) {
-      localStorage.setItem('robolab_savedFiles', JSON.stringify(savedFiles));
+      draft.setItem('robolab_savedFiles', JSON.stringify(savedFiles));
     } else {
-      localStorage.removeItem('robolab_savedFiles');
+      draft.removeItem('robolab_savedFiles');
     }
   }, [savedFiles]);
 
@@ -3991,18 +4011,18 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   const [syncStatuses, setSyncStatuses] = useState<Record<string, boolean>>(() => {
     const defaults: Record<string, boolean> = { 'firmware/main.ino': true, 'python/main.py': true };
     try {
-      const saved = JSON.parse(localStorage.getItem('robolab_syncStatuses') ?? '{}');
+      const saved = JSON.parse(draft.getItem('robolab_syncStatuses') ?? '{}');
       return { ...saved, ...defaults };
     } catch {
       return defaults;
     }
   });
   useEffect(() => {
-    localStorage.setItem('robolab_syncStatuses', JSON.stringify(syncStatuses));
+    draft.setItem('robolab_syncStatuses', JSON.stringify(syncStatuses));
   }, [syncStatuses]);
   const [workspaceXmls, setWorkspaceXmls] = useState<{ [filename: string]: string }>(() => {
     try {
-      const saved = localStorage.getItem('robolab_workspaceXmls');
+      const saved = draft.getItem('robolab_workspaceXmls');
       return saved ? JSON.parse(saved) : {};
     } catch (e) {
       return {};
@@ -4010,8 +4030,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   });
 
   useEffect(() => {
-    if (Object.keys(workspaceXmls).length > 0) {
-      localStorage.setItem('robolab_workspaceXmls', JSON.stringify(workspaceXmls));
+    {
+      draft.setItem('robolab_workspaceXmls', JSON.stringify(workspaceXmls));
     }
   }, [workspaceXmls]);
   const canSyncActiveSource = (fileExtension(activeFile) === 'ino' || isPythonSourceFile(activeFile))
@@ -4052,28 +4072,30 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     try { localStorage.setItem('robolab_sim_coding_width', String(simCodingWidth)); } catch {}
   }, [simCodingWidth]);
   const [simulatorMode, setSimulatorMode] = useState<'robot' | 'circuit'>('circuit');
-  const [robotHardwareConfig, setRobotHardwareConfig] = useState<RobotHardwareConfig>(() => initialRobotSetup.hw);
-  const [robotPlans, setRobotPlans] = useState<RobotPlan[]>(() => initialRobotSetup.plans);
-  const [activeRobotPlanId, setActiveRobotPlanId] = useState<number>(1);
+  const [circuit]=useState(()=>draft.load('circuit'));
+  const [arena]=useState(()=>draft.load('robot'));
+  const [robotHardwareConfig, setRobotHardwareConfig] = useState<RobotHardwareConfig>(() => arena?.hw??initialRobotSetup.hw);
+  const [robotPlans, setRobotPlans] = useState<RobotPlan[]>(() => arena?.plans??initialRobotSetup.plans);
+  const [activeRobotPlanId, setActiveRobotPlanId] = useState<number>(arena?.planId??1);
   const [activeRobotHighlight, setActiveRobotHighlight] = useState<ActiveExecutionHighlight | null>(null);
 
   const [simBoard, setSimBoard] = useState<string>(() => {
-    return localStorage.getItem('robolab_sim_board') || 'ESP32 DevKit V1';
+    return circuit?.board || 'ESP32 DevKit V1';
   });
   const [simFiles, setSimFiles] = useState<{ [filename: string]: string }>(() => {
-    return BLANK_SIM_FILES;
+    return circuit?.files??BLANK_SIM_FILES;
   });
   const [simActiveFile, setSimActiveFile] = useState<string>(() => {
-    const saved = localStorage.getItem('robolab_sim_activeFile');
+    const saved = circuit?.activeFile;
     if (saved === 'firmware/main.ino' || saved === 'python/main.py') return saved;
     return 'firmware/main.ino';
   });
-  const [simSyncStatuses, setSimSyncStatuses] = useState<{ [filename: string]: boolean }>({
+  const [simSyncStatuses, setSimSyncStatuses] = useState<{ [filename: string]: boolean }>(circuit?.sync??{
     'firmware/main.ino': true,
     'python/main.py': true
   });
   const [simWorkspaceXmls, setSimWorkspaceXmls] = useState<{ [filename: string]: string }>(() => {
-    return {
+    return circuit?.xmls??{
       'firmware/main.ino': BLANK_SIM_XML,
       'python/main.py': BLANK_SIM_XML,
     };
@@ -4142,7 +4164,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     activeFile: string;
     components: string[];
     wires: Wire[];
-  }>>>({});
+  }>>>(arena?{robot:arena}:{});
 
   const isRobotPlanGeneratedCode = (code?: string) =>
     Boolean(code && (code.includes('Robot Plan Executor') || code.includes('MOTOR_PWM_L') || code.includes('PLAN_COUNT')));
@@ -4167,6 +4189,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       components: simulatorMode === 'circuit' ? simulatorActiveComponents : [],
       wires: simulatorMode === 'circuit' ? simulatorWires : [],
     };
+    draft.setItem(simulatorMode,JSON.stringify({...simulatorWorkspaces.current[simulatorMode],...(simulatorMode==='robot'?{hw:robotHardwareConfig,plans:robotPlans,planId:activeRobotPlanId}:{positions:simulatorPositions})}));
     setSimulatorMode(nextMode);
     const saved = simulatorWorkspaces.current[nextMode];
     if (saved && !(nextMode === 'circuit' && isRobotPlanGeneratedCode(saved.files['firmware/main.ino']))) {
@@ -4200,28 +4223,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     }
   };
 
-  useEffect(() => {
-    localStorage.setItem('robolab_sim_board', simBoard);
-  }, [simBoard]);
-
-  useEffect(() => {
-    if (Object.keys(simFiles).length > 0) {
-      localStorage.setItem('robolab_sim_files_v2', JSON.stringify(simFiles));
-    }
-  }, [simFiles]);
-
-  useEffect(() => {
-    localStorage.setItem('robolab_sim_activeFile', simActiveFile);
-  }, [simActiveFile]);
-
-  useEffect(() => {
-    if (Object.keys(simWorkspaceXmls).length > 0) {
-      localStorage.setItem('robolab_sim_workspaceXmls_v2', JSON.stringify(simWorkspaceXmls));
-    }
-  }, [simWorkspaceXmls]);
-
   // Board Connection (Real Hardware Device)
-  const [board, setBoard] = useState<string>('ESP32 DevKit V1');
+  const [board, setBoard] = useState<string>(()=>draft.getItem('board')||'ESP32 DevKit V1');
   const [pxtWorkspace, setPxtWorkspace] = useState<{ scope: string; dependency: string | null } | null>(null);
   // Electron currently runs with webSecurity disabled and a Node-enabled parent.
   const canOpenPxtWorkspace = typeof (window as Window & { __electronRequire?: unknown }).__electronRequire !== 'function';
@@ -4247,8 +4250,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   // Shared simulator states for synchronization between sidebar and expanded view
   const [simulatorPotValue, setSimulatorPotValue] = useState(50);
   const [simulatorButtonPressed, setSimulatorButtonPressed] = useState(false);
-  const [simulatorActiveComponents, setSimulatorActiveComponents] = useState<string[]>([]);
-  const [simulatorPositions, setSimulatorPositions] = useState<{ [key: string]: { x: number; y: number } }>({
+  const [simulatorActiveComponents, setSimulatorActiveComponents] = useState<string[]>(circuit?.components??[]);
+  const [simulatorPositions, setSimulatorPositions] = useState<{ [key: string]: { x: number; y: number } }>(circuit?.positions??{
     board: { x: 95, y: 24 },
     breadboard: { x: 24, y: 345 },
     led: { x: 24, y: 345 },
@@ -4261,7 +4264,21 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     dht11: { x: 200, y: 650 },
     rfid: { x: 375, y: 650 }
   });
-  const [simulatorWires, setSimulatorWires] = useState<Wire[]>([]);
+  const [simulatorWires, setSimulatorWires] = useState<Wire[]>(circuit?.wires??[]);
+  useEffect(()=>{draft.setItem('board',board)},[board,draft]);
+  useEffect(()=>{
+    if(currentTab==='ide'||currentTab==='simulator')draft.setItem('last',currentTab==='ide'?'ide':startInLab&&simulatorMode==='circuit'?'greenhouse':simulatorMode)
+  },[currentTab,simulatorMode,startInLab,draft]);
+  useEffect(()=>{
+    const extra=simulatorMode==='robot'?{hw:robotHardwareConfig,plans:robotPlans,planId:activeRobotPlanId}:
+      {components:simulatorActiveComponents,wires:simulatorWires,positions:simulatorPositions};
+    const flush=()=>draft.setItem(simulatorMode,JSON.stringify({files:simFiles,xmls:simWorkspaceXmls,sync:simSyncStatuses,board:simBoard,activeFile:simActiveFile,...extra}));
+    const onHide=()=>{if(document.hidden)flush()};
+    document.addEventListener('visibilitychange',onHide);
+    const timer=setTimeout(flush,350);
+    window.addEventListener('pagehide',flush);
+    return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',onHide);window.removeEventListener('pagehide',flush)}
+  },[draft,simulatorMode,simFiles,simWorkspaceXmls,simSyncStatuses,simBoard,simActiveFile,robotHardwareConfig,robotPlans,activeRobotPlanId,simulatorActiveComponents,simulatorWires,simulatorPositions]);
   const [microbitFrames, setMicrobitFrames] = useState<string[]>([]);
   
   // Shared Virtual WiFi simulator state
@@ -5246,7 +5263,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     }
 
     // 2. Extract SSID if variable name (like 'ssid') was passed
-    if (!ssid || ssid === 'ssid' || ssid === 'WiFi' || ssid === 'SSID' || ssid === 'MyWiFi') {
+    if (!ssid || ssid === 'ssid' || ssid === 'WiFi' || ssid === 'SSID' || ssid === 'YOUR_SSID') {
       const ssidMatch = 
         codeText.match(/char\s+ssid\s*\[\s*\]\s*=\s*["']([^"']+)["']/) ||
         codeText.match(/(?:const\s+char\*|String)\s+ssid\s*=\s*["']([^"']+)["']/) ||
@@ -5826,7 +5843,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const isMobile = windowWidth <= 640;
+  const isMobile = windowWidth <= 767;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -5845,7 +5862,27 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     { text: 'Ketik "help" untuk melihat daftar perintah tersedia.', type: 'output' }
   ]);
 
+  const snapshot=()=>({files,activeFile,board,xmls:workspaceXmls,sync:syncStatuses});
+  type Copy=ReturnType<typeof snapshot>&{name:string,id:string,star:boolean};
+  const [copies,setCopies]=useState<Copy[]>(()=>draft.load('copies')||[]);
+  function updateCopies(next:Copy[]){
+    if(!draft.setItem('copies',JSON.stringify(next)))return false;
+    setCopies(next);return true
+  }
+  function backup(){
+    if(!Object.keys(files).length)return true;
+    const data=snapshot();
+    if(copies.some(({name,id,star,...rest})=>JSON.stringify(rest)===JSON.stringify(data)))return true;
+    return updateCopies([{...data,name:(projectName||activeFile||'Editor')+' · '+new Date().toLocaleString(),id:crypto.randomUUID(),star:false},...copies])
+  }
+  function downloadCopy(data:object){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+    a.download='robolab-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+  }
   const handleCloseFolder = () => {
+    if(!backup()&&!confirm('Cadangan gagal. Tetap tutup proyek?'))return;
+    setWorkspaceXmls({});setSyncStatuses({});
     setFiles({});
     setSavedFiles({});
     setActiveFile('');
@@ -5854,11 +5891,11 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     setProjectPath('');
     setWorkspaceXmls({});
     setSyncStatuses({});
-    localStorage.removeItem('robolab_workspaceXmls');
-    localStorage.removeItem('robolab_files');
-    localStorage.removeItem('robolab_savedFiles');
-    localStorage.removeItem('robolab_activeFile');
-    localStorage.removeItem('robolab_project_name');
+    draft.removeItem('robolab_workspaceXmls');
+    draft.removeItem('robolab_files');
+    draft.removeItem('robolab_savedFiles');
+    draft.removeItem('robolab_activeFile');
+    draft.removeItem('robolab_project_name');
     setTerminalLogs(prev => [...prev, { text: '✓ Folder proyek ditutup.', type: 'info' }]);
   };
 
@@ -7415,7 +7452,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           const authArg = blynkConfigCallMatch[1].split(',')[0].trim().replace(/^['"]|['"]$/g, '');
           queue.push({
             type: 'blynk_begin',
-            value: { auth: authArg || 'AuthToken', ssid: 'i', pass: '' }
+            value: { auth: authArg || 'AuthToken', ssid: 'YOUR_SSID', pass: '' }
           });
           continue;
         }
@@ -8383,7 +8420,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         const creds = extractBlynkCredentials(activeCodeText, auth, ssid, pass);
 
         const targetSsid = creds.ssid || 'Local_WiFi';
-        const targetPass = creds.pass || '12345678';
+        const targetPass = creds.pass || 'YOUR_PASSWORD';
 
         updateSimulatorNetwork(true);
         setSelectedWifi(targetSsid);
@@ -9302,7 +9339,11 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     } catch(e) {}
   };
 
+  const runStart=useRef(0);
+  const [attempts,countRun]=useState(0);
+  const [duration,recordRun]=useState('');
   const completeRobotRun = useCallback(() => {
+    if(runStart.current){recordRun(((performance.now()-runStart.current)/1000).toFixed(1)+' s');runStart.current=0}
     isRunningRef.current = false;
     setIsRunning(false);
   }, []);
@@ -9327,6 +9368,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       } else if (!robotPlans.some(plan => plan.items.length > 0)) {
         return;
       }
+      runStart.current=performance.now();countRun(n=>n+1);recordRun('');
       isRunningRef.current = true;
       setIsRunning(true);
     }
@@ -9540,7 +9582,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     setShowExplorer(true);
     const proj = allProjectsList.find(p => p.name === name) || PROJECTS_LIST.find(p => p.name === name);
     if (!proj) return;
-
+    if((Object.keys(files).length||simulatorActiveComponents.length||simulatorWires.length||Object.values(simFiles).some(code=>code.trim()))&&!confirm('Buka contoh dan ganti isi editor serta kode simulator? File editor saat ini akan dicadangkan di Proyek saya.'))return;
+    if(!backup())return;
+    handleSimulatorModeChange('circuit');
+    setFilePaths({});setProjectPath('');setSavedFiles({});
     if (isRunningRef.current) handleStopCode();
 
     // Choose active file based on board
@@ -9635,8 +9680,8 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     // Aktifkan auto-sync secara default untuk template proyek
     const hasBlocksInXml = !!(targetXml && (targetXml.includes('<block') || targetXml.includes('<statement name="STACK">') || targetXml.includes('custom_library_')));
     const nextSync = {
-      'firmware/main.ino': hasBlocksInXml || true,
-      'python/main.py': hasBlocksInXml || true
+      'firmware/main.ino': hasBlocksInXml,
+      'python/main.py': hasBlocksInXml
     };
     setSyncStatuses(nextSync);
     setSimSyncStatuses(nextSync);
@@ -9900,12 +9945,15 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
   return (
     <div 
+      data-compact={comfort.compact} data-motion={comfort.motion} data-present={comfort.large}
       className={`w-screen h-screen flex flex-col font-sans overflow-hidden relative app-root theme-${themeMode} color-${themeColor}`}
       onDragOver={handleDragOver}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      {saveError&&<div role="alert" className="studio-warning">Penyimpanan lokal gagal. Unduh cadangan sebelum keluar.
+        <button onClick={()=>downloadCopy({editor:snapshot(),simFiles,simWorkspaceXmls,simulatorMode,simulatorWires,simulatorActiveComponents,robotPlans,robotHardwareConfig})}>Unduh JSON</button></div>}
       {/* 0. BLOCKING UPDATE OVERLAY */}
       {['available', 'downloading', 'downloaded'].includes(updateStatus.status) && (() => {
         const status = updateStatus.status;
@@ -10100,7 +10148,29 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
               folder={() => { setCurrentTab('ide'); void handleNativeOpenFolder() }}
               open={(name,target) => { setStartInLab(false); handleOpenTemplate(name,target) }}
               launch={launchSimulation}
-            />
+            >
+              <section className="studio-copies">
+                <div><strong>{language==='en'?'My projects · Local editor':'Proyek saya · Editor lokal'}</strong>
+                {draft.getItem('last')&&<button onClick={()=>{const mode=draft.getItem('last');if(mode==='robot'||mode==='greenhouse'||mode==='circuit')launchSimulation(mode);else setCurrentTab('ide')}}>
+                  {language==='en'?'Resume':'Lanjutkan'} · {draft.getItem('last')==='greenhouse'?'3D Design':draft.getItem('last')?.toUpperCase()}</button>}
+                <button disabled={!Object.keys(files).length} onClick={()=>{const name=prompt('Nama salinan',projectName||activeFile)?.trim();if(name)updateCopies([{...snapshot(),id:crypto.randomUUID(),star:false,name},...copies])}}>{language==='en'?'Save a copy':'Simpan salinan'}</button></div>
+                {!copies.length&&<small>{language==='en'?'Save editor files on this browser.':'Simpan berkas editor di browser ini agar bisa dibuka kembali.'}</small>}
+                {copies.length>0&&<details><summary>{copies.length} {language==='en'?'saved copies':'salinan tersimpan'}</summary>
+                {[...copies].sort((a,b)=>Number(b.star)-Number(a.star)).map(c=><div key={c.id}>
+                  <button aria-label="Favorit" aria-pressed={c.star} onClick={()=>updateCopies(copies.map(x=>x===c?{...x,star:!x.star}:x))}>{c.star?'★':'☆'}</button>
+                  <button onClick={()=>{
+                    if(!backup())return;
+                    if(isRunningRef.current)handleStopCode();
+                    setFiles(c.files);setSavedFiles({});setFilePaths({});setProjectPath('');setBoard(c.board);setProjectName(c.name);
+                    setWorkspaceXmls(c.xmls);setSyncStatuses(c.sync);setActiveFile(c.activeFile);setLearningLessonLoadedCount(n=>n+1);setCurrentTab('ide')
+                  }}>{c.name} · {c.board}</button>
+                  <button onClick={()=>{const name=prompt('Nama proyek',c.name)?.trim();if(name)updateCopies(copies.map(x=>x===c?{...x,name}:x))}}>{language==='en'?'Rename':'Ganti nama'}</button>
+                  <button onClick={()=>updateCopies([{...c,id:crypto.randomUUID(),name:c.name+' (2)'},...copies])}>{language==='en'?'Duplicate':'Duplikat'}</button>
+                  <button onClick={()=>downloadCopy(c)}>JSON</button>
+                  <button onClick={()=>{if(confirm('Hapus '+c.name+'?'))updateCopies(copies.filter(x=>x!==c))}}>{language==='en'?'Delete':'Hapus'}</button>
+                </div>)}</details>}
+              </section>
+            </HomeWorkspace>
           )}
 
           {/* TAB 2: IDE WORKSPACE SCREEN */}
@@ -10138,7 +10208,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                   {isMobile ? <>
                     <button type="button" className="lab-control rounded-lg px-2.5 py-2 text-xs" aria-expanded={mobileProjectFiles} onClick={() => setMobileProjectFiles(open => !open)}>Berkas</button>
                     {(['blockly', 'code', 'split'] as const).map(view => <button key={view} type="button" className="lab-control rounded-lg px-2.5 py-2 text-xs" aria-pressed={uiMode === 'student' ? view === (studentSubMode === 'block' ? 'blockly' : 'code') : workspaceMode === view}
-                      onClick={() => { setUiMode('pro'); setWorkspaceMode(view); setIsBlocklyCollapsed(false); setIsEditorCollapsed(false); }}>
+                      onClick={() => { if(uiMode==='student'&&view!=='split')setStudentSubMode(view==='blockly'?'block':'code');else{setUiMode('pro');setWorkspaceMode(view)} setIsBlocklyCollapsed(false); setIsEditorCollapsed(false); }}>
                       {view === 'blockly' ? 'Blok' : view === 'code' ? 'Kode' : 'Keduanya'}
                     </button>)}
                   </> : <>
@@ -10627,6 +10697,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                   </button>
                   <button type="button" className="lab-control rounded-lg px-2.5 py-2 text-xs font-semibold"
                     aria-pressed={startInLab && simulatorMode==='circuit'} onClick={()=>launchSimulation('greenhouse')}>3D Design</button>
+                  {simulatorMode==='robot'&&attempts>0&&<output className="text-xs whitespace-nowrap">Run {attempts} {duration}</output>}
                   {simulatorMode === 'robot' && (
                     <button
                       type="button"
@@ -10752,6 +10823,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                   {/* Reset Simulator Workspace Code */}
                   <button
                     onClick={() => {
+                      if(!confirm('Reset kode simulator? Perubahan saat ini akan hilang.'))return;
                       handleStopCode();
                       setActiveRobotHighlight(null);
                       if (simulatorMode === 'robot') {
@@ -11296,7 +11368,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
             };
 
             return (
-              <LearningPortal
+              <LearningPortal account={authUser?.id||"local"}
                 language={language}
                 themeMode={themeMode}
                 learningCategory={learningCategory}
@@ -11860,7 +11932,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
       {/* 7. SETTINGS MODAL (Redesigned: User-Friendly, Stylish & Elegant Studio Preferences) */}
       {showSettingsModal && (
-        <div
+        <div role="dialog" aria-label="Settings" onKeyDown={e=>{if(e.key==='Escape')setShowSettingsModal(false)}}
           className={`fixed inset-0 flex items-center justify-center z-[99999] select-none p-4 ${
             themeMode === 'light' ? 'bg-slate-900/35 backdrop-blur-md' : 'bg-black/70 backdrop-blur-md'
           }`}
@@ -11926,6 +11998,11 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
             {/* Scrollable Settings Body */}
             <div className="p-6 space-y-5 overflow-y-auto scrollbar-thin">
+              <fieldset className="studio-options">
+                <legend>{language==='en'?'Workspace':'Ruang kerja'}</legend>
+                {(['compact','large','motion'] as const).map((k,i)=><label key={k}><input type="checkbox" checked={comfort[k]} onChange={e=>setComfort({...comfort,[k]:e.target.checked,...(k==='large'&&e.target.checked?{compact:false}:k==='compact'&&e.target.checked?{large:false}:{})})}/>
+                {(language==='en'?['Compact toolbar','Presentation · larger labels','Reduce motion']:['Toolbar ringkas','Presentasi · perbesar label','Kurangi animasi'])[i]}</label>)}
+              </fieldset>
               {/* Section 1: Appearance & Theme */}
               <div
                 className={`p-4 rounded-2xl border space-y-4 ${
