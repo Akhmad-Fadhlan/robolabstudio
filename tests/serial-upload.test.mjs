@@ -79,6 +79,50 @@ async function flash(mode){
   return {result,progress,writes,logs};
 }
 try {
+// Decode escaped SLIP bytes independently. Reject the second block and check
+// that a replay never changes its checksum, sequence, padding or payload.
+async function checksumTest(failures){
+  const frames=[],progress=[],sizes=[],logs=[];
+  let rx,frame=[],rejected=0,largest=0;
+  const payload=Buffer.alloc(2100,0xdb);
+  payload[1024]=0xc0;
+  const port={getInfo:info,async setSignals(){},async close(){},
+    readable:new ReadableStream({start(c){rx=c}}),
+    writable:new WritableStream({write(chunk){
+      largest=Math.max(largest,chunk.length);
+      frame.push(...chunk);
+      if(frame.at(-1)!==192)return;
+      const bytes=[];
+      for(let i=1;i<frame.length-1;i++){
+        const b=frame[i];
+        bytes.push(b===219?(frame[++i]===220?192:219):b);
+      }
+      frame=[];
+      const data=Buffer.from(bytes);
+      const op=data[1];
+      let error=0;
+      if(op===3){
+        const seq=data.readUInt32LE(12);
+        frames.push(seq);sizes.push(largest);
+        const expected=Buffer.alloc(1024,255);
+        payload.copy(expected,0,seq*1024,(seq+1)*1024);
+        assert.deepEqual(data.subarray(24),expected);
+        assert.equal(data.readUInt32LE(4),expected.reduce((v,b)=>v^b,239));
+        if(seq===1 && rejected++<failures)error=7;
+      }
+      largest=0;
+      if(op!==4)rx.enqueue(Uint8Array.from([192,1,op,4,0,0,0,0,0,error?1:0,error,0,0,192]));
+    }})};
+  const result=await service.flashEspViaWebSerial(port,[{offset:65536,dataBase64:payload.toString('base64')}],l=>logs.push(l.text),'ESP32',n=>progress.push(n));
+  assert.equal(result.success,failures<3,JSON.stringify(result));
+  assert.deepEqual(frames,failures===3?[0,1,1,1]:failures===2?[0,1,1,1,2]:[0,1,1,2]);
+  assert.equal(sizes[2],256);
+  if(failures>=2)assert.equal(sizes[3],128);
+  assert.deepEqual(progress,failures===3?[76]:[76,87,99]);
+  if(failures===3)assert.match(result.error,/ROM 0x07.*blok #2/);
+}
+for(const failures of [1,2,3])await checksumTest(failures);
+console.log('PASS ROM 0x07 retry, SLIP escaping, payload, padding, checksum and progress');
 // Drop the response immediately after 6 of 10 confirmed blocks (85% overall).
 async function recoveryTest(mode){
   let opens=0,closed=0,frames=[],begin=[],progress=[],chunks=0;

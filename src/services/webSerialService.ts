@@ -1589,7 +1589,7 @@ async function runEspSession(
         }
 
         // Check if this is a genuine ESP ROM Bootloader SLIP response packet (direction === 0x01)
-        if (decoded.length >= 10 && decoded[0] === 0x01) {
+        if (decoded.length >= 10 && decoded[0] === 0x01 && decoded.length === 8 + (decoded[2] | (decoded[3] << 8))) {
           // Valid SLIP frame: consume including the closing 0xC0 at endIdx
           rxBuffer.splice(0, endIdx + 1);
           if (decoded[1] === expectedOpcode) {
@@ -1750,6 +1750,7 @@ async function runEspSession(
 
     const blockSize = 1024;
     let confirmed = 0;
+    let paced = recovery;
     let lastProgress = -1;
     const counts = partitions.map(part => Math.ceil(
       Math.floor(part.dataBase64.replace(/\s|=/g,'').length * 3 / 4) / blockSize
@@ -1814,25 +1815,32 @@ async function runEspSession(
         bdv.setUint32(12, 0, true);
         blockPayload.set(padded, 16);
 
-        const chk = computeEspChecksum(padded);
-        rxBuffer.length = 0;
-        const packet = buildEspCommandPacket(0x03, blockPayload, chk);
-        // Preserve one SLIP frame and one ACK per ROM block, even on a slow USB adapter.
-        if (recovery) {
-          for (let pos=0;pos<packet.length;pos+=256) {
-            await bounded(writer.write(packet.subarray(pos,pos+256)), `mengirim blok ESP ${seq+1}/${numBlocks}`, 20000);
-            if (pos+256<packet.length) await sleep(4);
+        const packet = buildEspCommandPacket(0x03, blockPayload, computeEspChecksum(padded));
+        const location = `partisi ${partitionIndex+1}, blok #${seq+1}/${numBlocks}, alamat 0x${(offset+seq*blockSize).toString(16)}`;
+        // Only an explicit ROM checksum rejection permits replaying this exact frame.
+        // A missing ACK still requires a fresh session because write status is unknown.
+        for (let retry = 0; ; retry++) {
+          if (port.connected === false || disconnected.has(port)) throw new Error('USB terputus saat mengirim '+location);
+          rxBuffer.length = 0;
+          const chunk = retry === 2 ? 128 : paced ? 256 : packet.length;
+          for (let pos=0;pos<packet.length;pos+=chunk) {
+            await bounded(writer.write(packet.subarray(pos,pos+chunk)), 'mengirim '+location, 20000);
+            if (pos+chunk<packet.length) await sleep(retry === 2 ? 8 : 4);
           }
-        } else {
-          await bounded(writer.write(packet), `mengirim blok ESP ${seq+1}/${numBlocks}`, 20000);
-        }
-        const dataRes = await waitForSlipResponse(0x03, 30000);
-        if (!dataRes.ok) {
-          const location = `partisi ${partitionIndex+1}, blok #${seq+1}/${numBlocks}, alamat 0x${(offset+seq*blockSize).toString(16)}`;
-          if (dataRes.errCode !== undefined) {
-            throw new Error(`ESP menolak ${location} (kode error ROM: 0x${dataRes.errCode.toString(16)})`);
+          const reply = await waitForSlipResponse(0x03, 30000);
+          if (reply.ok) break;
+          if (reply.errCode === undefined) {
+            throw new EspBlockTimeout(`Timeout menunggu konfirmasi ESP pada ${location}${lastReadError ? ' · USB '+lastReadError : ''}`);
           }
-          throw new EspBlockTimeout(`Timeout menunggu konfirmasi ESP pada ${location}${lastReadError ? ' · USB '+lastReadError : ''}`);
+          if (reply.errCode !== 0x07) {
+            throw new Error(`ESP menolak ${location} (kode error ROM: 0x${reply.errCode.toString(16)})`);
+          }
+          if (retry === 2) {
+            throw new Error(`Checksum tidak cocok (ROM 0x07) pada ${location} setelah 3 percobaan. Coba kabel data lain atau port USB langsung tanpa hub.`);
+          }
+          paced = true;
+          onLog({type:'info',text:`Checksum ROM 0x07 pada ${location}. Mengirim ulang ${retry+1}/2 dengan paket USB lebih kecil.`});
+          await sleep(120 * (retry+1));
         }
 
         confirmed++;
