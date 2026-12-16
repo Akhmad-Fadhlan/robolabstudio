@@ -258,13 +258,14 @@ async function bounded<T>(operation: Promise<T>, stage: string, ms = 3000): Prom
   try {
     return await Promise.race([operation, new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new SerialTimeout(
-        'USB tidak merespons saat ' + stage + '. Tutup Serial Monitor lain, cabut dan pasang kembali board lalu coba lagi.'
+        'USB tidak merespons saat ' + stage + '. Periksa koneksi USB dan coba lagi.'
       )), ms);
     })]);
   } finally { clearTimeout(timer); }
 }
 
 // Active Web Serial Monitor state
+let monitorSession = 0;
 let activeMonitorPort: any = null;
 let activeMonitorReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 let activeMonitorKeepReading = false;
@@ -414,6 +415,10 @@ export async function requestWebSerialPort(usbVendorId?: number): Promise<WebSer
  */
 async function tryOpenSerialPort(rawPort: any, baudRate = 115200, maxAttempts = 4): Promise<boolean> {
   if (!rawPort) return false;
+  if (rawPort.connected === false || disconnected.has(rawPort)) throw new Error('USB terputus. Pilih kembali port perangkat.');
+  // A cancelled read or a pending write may still be releasing its lock.
+  for(let n=0;n<20 && (rawPort.readable?.locked || rawPort.writable?.locked);n++) await sleep(50);
+  if(rawPort.readable?.locked || rawPort.writable?.locked) throw new Error('Aliran data USB masih terkunci di tab ini. Tunggu operasi sebelumnya selesai lalu coba lagi.');
   // If port is already open and its streams are not locked, reuse it directly
   if (rawPort.readable && rawPort.writable && !rawPort.readable.locked && !rawPort.writable.locked) {
     return true;
@@ -438,6 +443,11 @@ async function tryOpenSerialPort(rawPort: any, baudRate = 115200, maxAttempts = 
     } catch (err: any) {
       if (err instanceof SerialTimeout) throw err;
       const msg = String(err?.message || err || '');
+      if (err?.name === 'SecurityError' || err?.name === 'NotAllowedError') throw new Error('Izin USB ditolak. Pilih ulang port dan izinkan akses browser.');
+      if (rawPort.connected === false || disconnected.has(rawPort)) throw new Error('Perangkat USB terputus saat membuka port.');
+      if (attempt === maxAttempts - 1 && !(rawPort.readable && rawPort.writable)) {
+        throw new Error('Port USB gagal dibuka setelah ' + maxAttempts + ' percobaan (' + (err?.name || 'USB') + ': ' + msg + '). Periksa koneksi dan driver USB.');
+      }
       if (msg.includes('already open') && rawPort.readable && rawPort.writable && !rawPort.readable.locked && !rawPort.writable.locked) {
         return true;
       }
@@ -480,18 +490,18 @@ export async function ensureWebSerialPort(
   const { address } = registerPort(raw);
   if (!verifyOpen) return { port:raw, address };
   try {
-    if (raw.connected !== false && await tryOpenSerialPort(raw, baudRate)) {
+    if (await tryOpenSerialPort(raw, baudRate)) {
       return { port:raw, address };
     }
   } catch (error) {
     return { port:raw, address, openError:String(error) };
   }
   return { port:raw, address, openError:
-    'Port ' + address + ' sibuk atau terputus. Tutup Arduino IDE, Serial Monitor atau tab lain yang memakai port ini lalu coba lagi.' };
+    'Port ' + address + ' belum siap. Periksa sambungan USB.' };
 }
 
 async function openAvailableWebSerialPort(port: any, baudRate: number): Promise<{ port: any; address?: string }> {
-  if (!await tryOpenSerialPort(port, baudRate)) throw new Error('Port USB sibuk atau terputus. Tutup aplikasi lain yang memakai port ini.');
+  if (!await tryOpenSerialPort(port, baudRate)) throw new Error('Port USB belum siap. Periksa sambungan USB.');
   return {port, address:registerPort(port).address};
 }
 
@@ -572,7 +582,15 @@ async function startLocalBridgeSerialMonitor(
   return { success: false, error: 'Gagal membuka Local Serial Monitor.' };
 }
 
-export async function startWebSerialMonitor(
+let monitorStarting: Promise<{success:boolean;address?:string;error?:string}> | undefined;
+let hardwareBusy = false;
+export async function startWebSerialMonitor(...args: Parameters<typeof startMonitor>) {
+  if (hardwareBusy || monitorStarting) return {success:false,error:'USB sedang digunakan RoboLab. Tunggu sampai proses selesai.',address:undefined};
+  monitorStarting = startMonitor(...args);
+  try { return await monitorStarting; } finally { monitorStarting = undefined; }
+}
+
+async function startMonitor(
   portAddress: string,
   baudRate: number,
   onData: (chunk: string) => void,
@@ -594,7 +612,7 @@ export async function startWebSerialMonitor(
 
   const target = await ensureWebSerialPort(portAddress, false, baudRate || 115200, allowPrompt);
   if (!target || !target.port) {
-    if (portAddress?.startsWith('WebUSB-')) return {success:false,error:'Monitor USB tidak tersedia. Periksa kabel dan tutup aplikasi serial lain.'};
+    if (portAddress?.startsWith('WebUSB-')) return {success:false,error:'Port USB terputus. Pilih ulang port.'};
     const fallbackLocal = await startLocalBridgeSerialMonitor(portAddress, baudRate || 115200, onData, onDisconnect);
     if (fallbackLocal.success) return fallbackLocal;
     return { success: false, error: 'Tidak ada port Web Serial yang dipilih.' };
@@ -610,7 +628,7 @@ export async function startWebSerialMonitor(
       await bounded(port.setSignals({ dataTerminalReady: false, requestToSend: false }), 'inisialisasi monitor').catch(() => {});
     }
   } catch (openErr: any) {
-    if (portAddress?.startsWith('WebUSB-')) return {success:false,error:'Monitor USB tidak tersedia. Periksa kabel dan tutup aplikasi serial lain.'};
+    if (portAddress?.startsWith('WebUSB-')) return {success:false,error:openErr?.message || String(openErr)};
     const fallbackLocal = await startLocalBridgeSerialMonitor(portAddress, baudRate || 115200, onData, onDisconnect);
     if (fallbackLocal.success) return fallbackLocal;
     return { success: false, error: `Gagal membuka port ${address}: ${openErr?.message || openErr}` };
@@ -619,16 +637,19 @@ export async function startWebSerialMonitor(
   activeMonitorPort = port;
   activeMonitorKeepReading = true;
   const decoder = new TextDecoder();
+  const session = ++monitorSession;
 
   onData(`--- Web Serial Monitor Connected to ${address} @ ${baudRate} baud ---\r\n`);
 
   // Start async read loop (resilient to BreakError / FramingError / BufferOverrunError on ESP32 reset)
   (async () => {
-    while (port.readable && activeMonitorKeepReading) {
+    while (port.readable && activeMonitorKeepReading && session === monitorSession) {
+      const stream = port.readable;
+      let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
       try {
-        const reader = port.readable.getReader();
+        reader = stream.getReader() as ReadableStreamDefaultReader<Uint8Array>;
         activeMonitorReader = reader;
-        while (activeMonitorKeepReading) {
+        while (activeMonitorKeepReading && session === monitorSession) {
           const { value, done } = await reader.read();
           if (done) break;
           if (value) {
@@ -646,24 +667,24 @@ export async function startWebSerialMonitor(
           errName.includes('Framing') ||
           errName.includes('Overrun');
         if (!isRecoverableUartErr) {
-          if (activeMonitorKeepReading) {
+          if (activeMonitorKeepReading && session === monitorSession) {
             console.warn('[WebSerial Monitor] Read stream error:', err);
           }
           break;
         }
       } finally {
-        if (activeMonitorReader) {
+        if (reader && reader === activeMonitorReader) {
           try {
-            activeMonitorReader.releaseLock();
+            reader.releaseLock();
           } catch {}
           activeMonitorReader = null;
         }
       }
-      if (activeMonitorKeepReading) {
+      if (activeMonitorKeepReading && session === monitorSession) {
         await new Promise((r) => setTimeout(r, 15));
       }
     }
-    if (onDisconnect) onDisconnect();
+    if (session === monitorSession && onDisconnect) onDisconnect();
   })();
 
   return { success: true, address };
@@ -1436,7 +1457,7 @@ export async function flashEspViaWebSerial(
     writer = activePort.writable.getWriter();
 
     const signal = async (signals: Record<string,boolean>) => {
-      try { await bounded(port.setSignals(signals), 'reset ESP', 1800); }
+      try { await bounded(port.setSignals(signals), 'reset ESP', 5000); }
       catch (error: any) {
         if (error?.name !== 'NotSupportedError') throw error;
       }
@@ -1802,10 +1823,14 @@ export async function flashEspViaWebSerial(
 
     // Pulse RTS to hard-reset ESP out of bootloader so user sketch runs immediately
     if (typeof port.setSignals === 'function') {
-      await signal({ dataTerminalReady: false, requestToSend: true });
-      await sleep(120);
-      await signal({ dataTerminalReady: false, requestToSend: false });
-      await sleep(100);
+      try {
+        await signal({ dataTerminalReady: false, requestToSend: true });
+        await sleep(120);
+        await signal({ dataTerminalReady: false, requestToSend: false });
+        await sleep(100);
+      } catch {
+        onLog({type:'info',text:'Semua blok terkirim. Reset otomatis gagal. Tekan EN atau RESET untuk menjalankan program.'});
+      }
     }
 
     reading = false;
@@ -1816,7 +1841,7 @@ export async function flashEspViaWebSerial(
     try { await bounded(port.close(), 'menutup port', 1500); } catch {}
 
     onLog({ text: 'Semua blok firmware dikonfirmasi ESP.', type: 'stdout' });
-    onLog({ text: 'Leaving... Hard resetting via RTS pin...', type: 'stdout' });
+
     onLog({ text: '🎉 [esptool-web] Firmware berhasil di-flash ke board via Web Serial!', type: 'success' });
     return { success: true };
   } catch (err: any) {
@@ -1835,7 +1860,22 @@ export async function flashEspViaWebSerial(
 // UNIFIED WEB HARDWARE ACTION EXECUTOR (VERIFY, UPLOAD, FLASH-FIRMWARE)
 // ============================================================================
 
-export async function executeWebHardwareAction(params: {
+export async function executeWebHardwareAction(params: Parameters<typeof runHardwareAction>[0]): ReturnType<typeof runHardwareAction> {
+  if (params.action === 'verify') return runHardwareAction(params);
+  if (hardwareBusy) return {success:false,error:'Operasi USB sebelumnya belum selesai.'};
+  hardwareBusy = true;
+  try {
+    if (monitorStarting) await bounded(monitorStarting, 'menunggu koneksi monitor', 10000);
+    await stopWebSerialMonitor();
+    return await runHardwareAction(params);
+  } catch(error) {
+    const message = error instanceof Error ? error.message : String(error);
+    params.onLog({type:'error',text:message});
+    return {success:false,error:message};
+  } finally { hardwareBusy = false; }
+}
+
+async function runHardwareAction(params: {
   board: string;
   port: string;
   action: 'verify' | 'upload' | 'flash-firmware';
@@ -1934,7 +1974,9 @@ export async function executeWebHardwareAction(params: {
 
   if ((action === 'upload' || action === 'flash-firmware') && !shouldUseBridgeDirect) {
     if (!isLocalComPort || isRemoteWebOrigin() || isPython || action === 'flash-firmware' || isWebSerialSupported()) {
-      targetWebPort = await ensureWebSerialPort(port, true, 115200);
+      // Reserve the selected identity now but open ESP only when the image is ready.
+      const deferOpen = !isPython && (boardLower.includes('esp') || boardLower.includes('nodemcu'));
+      targetWebPort = await ensureWebSerialPort(port, !deferOpen, 115200);
     }
     if (!targetWebPort) {
       onLog({

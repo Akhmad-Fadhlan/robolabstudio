@@ -127,7 +127,6 @@ import {
   getWebSerialPorts,
   requestWebSerialPort,
   executeWebHardwareAction,
-  startWebSerialMonitor,
   stopWebSerialMonitor,
   openFileInBrowser,
   openFolderInBrowser,
@@ -4920,8 +4919,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   // Fetch and sync active serial ports periodically (Electron IPC + Web Serial API)
   const pinnedUsb=useRef('');
   const portRefreshId=useRef(0);
-  const monitorTicket=useRef(0);
-  useEffect(()=>()=>{monitorTicket.current++},[]);
   const refreshPorts = useCallback(async () => {
     const refreshId=++portRefreshId.current;
     const req = (window as any).__electronRequire || (window as any).require;
@@ -4990,7 +4987,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   const handleRequestWebPort = useCallback(async () => {
     const picked = await requestWebSerialPort();
     if (picked) {
-      monitorTicket.current++;
       setAvailablePorts(prev=>[...prev.filter(p=>p.address!==picked.address),{address:picked.address,label:picked.label}]);
       pinnedUsb.current=picked.address;
       setPort(picked.address);
@@ -8958,7 +8954,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     // Legacy desktop uflash only accepts one script. Export the complete filesystem for projects with modules.
     const useDesktopMicrobitHex = Boolean(req) && action !== 'verify' && Object.keys(microbitModules).length > 0;
     if (!req || useDesktopMicrobitHex) {
-      const ticket=++monitorTicket.current;
       isHardwareActionRef.current = true;
       setIsTerminalCollapsed(false);
       setTerminalTab('terminal');
@@ -8978,11 +8973,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       );
 
       try {
-        if (isSerialConnected) {
-          setIsSerialConnected(false);
-        }
-        await stopWebSerialMonitor();
-
+        if (action !== 'verify') handleSetIsSerialConnected(false);
         const webRes = await executeWebHardwareAction({
           action,
           board,
@@ -9027,27 +9018,10 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
           if (action === 'upload') {
             const statusMsg = webRes.flashedViaWebUsb
               ? 'Firmware dan program telah dikirim. Lihat hasilnya pada micro:bit.'
-              : 'Program telah dikirim ke board. Buka Serial Monitor untuk melihat output.';
+              : 'Program terkirim. Untuk membaca output, buka Serial lalu pilih Hubungkan.';
             setTerminalLogs(prev => [...prev, { text: statusMsg, type: 'info' }]);
             setInteractiveTerminalLogs(prev => [...prev, { text: statusMsg, type: 'output' }]);
-            if (!webRes.flashedViaWebUsb) setTimeout(async () => {
-              if(ticket!==monitorTicket.current||isHardwareActionRef.current)return;
-              const targetPortAddr = webRes.selectedPort || port;
-              const started = await startWebSerialMonitor(
-                targetPortAddr,
-                uploadBaudrate,
-                (chunk: string) => setSerialRawOutput(prev => (prev + chunk).slice(-50000)),
-                () => setIsSerialConnected(false)
-              );
-              if (started.success) {
-                setIsSerialConnected(true);
-                setConnectedPort(started.address || targetPortAddr);
-                setTerminalTab('serial');
-              } else {
-                const message = started.error || 'Gagal membuka Serial Monitor.';
-                setInteractiveTerminalLogs(previous => [...previous, { text: message, type: 'error' }]);
-              }
-            }, 800);
+
           }
         } else {
           setBuildStatusText(
@@ -10091,7 +10065,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         setBoard={(b: string) => setBoard(b as any)}
         port={port}
         setPort={(value:string)=>{
-          monitorTicket.current++;
           pinnedUsb.current=value.startsWith('WebUSB-')?value:'';
           setPort(value);
         }}

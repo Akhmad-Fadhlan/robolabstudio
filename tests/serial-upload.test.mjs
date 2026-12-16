@@ -25,7 +25,7 @@ const otherAddress=(await service.ensureWebSerialPort('none',false,115200,false)
 assert.equal(otherAddress,null);
 await service.ensureWebSerialPort('WebUSB-999 (CH340)',false,115200,false);
 ports=[board,other];
-assert.match((await ensure()).openError,/sibuk/);
+assert.match((await ensure()).openError,/busy/);
 assert.equal(otherOpens,0);
 assert.equal(prompts,1);
 const hang=()=>new Promise(()=>{});
@@ -96,3 +96,53 @@ try {
   globalThis.performance=realClock;
   globalThis.setTimeout=realTimeout;
 }
+
+// Real Web Streams, controlled USB and compiler. A manual monitor start can overlap Upload.
+const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+assert.doesNotMatch(app,/startWebSerialMonitor\s*\(/);
+let opens=0, closes=0, compiled=0, resetFail=false;
+const device={
+  getInfo:()=>({usbVendorId:0x10c4}),
+  async open(){
+    opens++;
+    await delay(15);
+    let rx;
+    this.readable=new ReadableStream({start(controller){rx=controller}});
+    this.writable=new WritableStream({write(packet){
+      const op=packet[2];
+      rx.enqueue(Uint8Array.from([192,1,op,2,0,0,0,0,0,0,0,192]));
+      if(op===4)resetFail=true;
+    }});
+  },
+  async setSignals(){if(resetFail)throw new Error('reset unavailable')},
+  async close(){
+    assert.ok(!this.readable.locked&&!this.writable.locked);
+    closes++;this.readable=null;this.writable=null;resetFail=false;
+  }
+};
+serial.requestPort=async()=>device;
+const picked=await service.requestWebSerialPort();
+const savedFetch=globalThis.fetch;
+const logs=[];
+globalThis.fetch=async url=>{
+  if(!String(url).endsWith('/api/compile'))return new Response('',{status:404});
+  assert.equal(device.readable,null);
+  compiled++;
+  return Response.json({success:true,binaryType:'esp-bin',partitions:[{offset:0,dataBase64:'AQID'}]});
+};
+const start=()=>service.startWebSerialMonitor(picked.address,115200,()=>{});
+const upload=()=>service.executeWebHardwareAction({board:'ESP32 DevKit V1',action:'upload',port:picked.address,fileExt:'ino',files:{'main.ino':'void setup(){} void loop(){}'},onLog:l=>logs.push(l.text)});
+try{
+  const pending=start();
+  const first=upload();
+  assert.equal((await start()).success,false);
+  assert.equal((await pending).success,true);
+  for(const result of [await first,await upload()])assert.ok(result.success,JSON.stringify({result,logs}));
+  assert.equal(opens,3);assert.equal(closes,3);assert.equal(compiled,2);
+  assert.ok(logs.some(l=>l.includes('Reset otomatis gagal')));
+  assert.ok(!logs.some(l=>/tutup serial monitor/i.test(l)));
+  device.open=async()=>{throw new DOMException('denied','NotAllowedError')};
+  const denied=await service.ensureWebSerialPort(picked.address,true);
+  assert.match(denied.openError,/Izin USB ditolak/);
+  console.log('PASS monitor race, two uploads, clean locks, deferred open, reset warning and permission denial');
+}finally{globalThis.fetch=savedFetch}
