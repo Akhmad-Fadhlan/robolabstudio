@@ -27,7 +27,7 @@ const writeBlynkVirtualPin = blynkBridge ? blynkBridge.writeBlynkVirtualPin : bl
 const pollBlynkSession = blynkBridge ? blynkBridge.pollBlynkSession : blynkUnavailable;
 const disconnectBlynkHardware = blynkBridge ? blynkBridge.disconnectBlynkHardware : () => ({ success: true, connected: false });
 
-const BRIDGE_VERSION = '1.5.0';
+const BRIDGE_VERSION = '1.5.1';
 const PORT = Number(process.env.ROBOLAB_COMPILE_PORT || process.env.PORT) || 3001;
 // If the preferred port is taken by another program, the bridge moves to the next free port
 // (the browser scans 3001-3010 and finds it automatically).
@@ -1611,9 +1611,19 @@ function isAllowedOrigin(origin) {
   if (ALLOWED_ORIGINS.has(origin)) return true;
   try {
     const u = new URL(origin);
-    if (u.protocol === 'https:' && /^robolab[a-z0-9-]*\.vercel\.app$/i.test(u.hostname)) return true; // RoboLab production & preview deployments
-    return (u.protocol === 'http:' || u.protocol === 'https:') &&
-      (u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]');
+    const host = u.hostname.toLowerCase();
+    if (u.protocol === 'https:' && (
+      /^robolab[a-z0-9-]*\.vercel\.app$/i.test(host) ||
+      /(^|\.)robolab(\.|studio)/i.test(host) ||
+      /(^|\.)pymasterclass\./i.test(host)
+    )) {
+      return true;
+    }
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return true;
+      if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -1641,11 +1651,16 @@ function createApiMiddleware() {
     // The health probe only reveals "a RoboLab bridge is running"; it is readable from any origin so
     // detection never fails because of a custom domain / unknown origin (compile & upload stay protected).
     if (rawUrl.startsWith('/api/health') && (req.method === 'GET' || req.method === 'OPTIONS')) {
+      const requestedHeaders = req.headers['access-control-request-headers'];
       res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
-      res.setHeader('Vary', 'Origin');
+      res.setHeader('Vary', 'Origin, Access-Control-Request-Headers, Access-Control-Request-Private-Network');
       res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        requestedHeaders || 'Content-Type, Cache-Control, Pragma, Accept'
+      );
       res.setHeader('Access-Control-Allow-Private-Network', 'true');
+      res.setHeader('Access-Control-Max-Age', '86400');
       res.setHeader('Cache-Control', 'no-store');
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
@@ -1653,7 +1668,11 @@ function createApiMiddleware() {
         return;
       }
       const probeOrigin = req.headers.origin || '';
-      if (probeOrigin && !probeOrigin.startsWith(`http://127.0.0.1:${global.__robolabBridgePort || PORT}`)) {
+      const activePortNum = global.__robolabBridgePort || PORT;
+      const isSelfDashboard =
+        probeOrigin.startsWith(`http://127.0.0.1:${activePortNum}`) ||
+        probeOrigin.startsWith(`http://localhost:${activePortNum}`);
+      if (probeOrigin && !isSelfDashboard) {
         const wasStale = !bridgeState.lastWebPingAt || (Date.now() - bridgeState.lastWebPingAt) > 25000;
         const originChanged = bridgeState.lastWebOrigin !== probeOrigin;
         bridgeState.lastWebPingAt = Date.now();
@@ -1670,7 +1689,7 @@ function createApiMiddleware() {
           service: 'RoboLab Studio Web Cloud Compiler',
           bridge: true,
           version: BRIDGE_VERSION,
-          port: global.__robolabBridgePort || PORT,
+          port: activePortNum,
           arduinoCliPath: cliPath,
           arduinoCliExists: fs.existsSync(cliPath),
           blynkBridge: Boolean(blynkBridge),
@@ -1679,21 +1698,27 @@ function createApiMiddleware() {
       return;
     }
 
-    // CORS headers for browser access (including Chrome Private Network Access)
+    // CORS headers for browser access (including Chrome/Edge Private & Local Network Access)
     const requestOrigin = req.headers.origin;
+    const requestedHeaders = req.headers['access-control-request-headers'];
     if (!isAllowedOrigin(requestOrigin)) {
       // Reject server-side too: CORS alone does not stop "simple" cross-site POSTs.
+      res.setHeader('Access-Control-Allow-Private-Network', 'true');
       res.writeHead(403, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Origin not allowed' }));
       return;
     }
     if (requestOrigin) {
       res.setHeader('Access-Control-Allow-Origin', requestOrigin);
-      res.setHeader('Vary', 'Origin');
+      res.setHeader('Vary', 'Origin, Access-Control-Request-Headers, Access-Control-Request-Private-Network');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Stream-Logs');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      requestedHeaders || 'Content-Type, Authorization, X-Stream-Logs, Cache-Control, Pragma, Accept'
+    );
     res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    res.setHeader('Access-Control-Max-Age', '86400');
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -2071,19 +2096,31 @@ function startCompileServer(port = PORT) {
   server.on('listening', () => {
     const p = server.address().port;
     global.__robolabBridgePort = p;
+    // Also listen on IPv6 loopback (::1) on the same port so laptops where `localhost` resolves
+    // to ::1 (Windows 10/11, macOS, Firefox/Safari/Brave) connect seamlessly without ECONNREFUSED.
+    try {
+      if (!global.__robolabActiveCompileServerV6) {
+        const serverV6 = http.createServer((req, res) => middleware(req, res));
+        serverV6.on('error', () => {
+          // Best-effort: ignore on IPv4-only systems or if ::1 is already bound.
+        });
+        serverV6.listen({ host: '::1', port: p, ipv6Only: true });
+        global.__robolabActiveCompileServerV6 = serverV6;
+      }
+    } catch {}
     const cliPath = getArduinoCliPath();
     const dashboardUrl = `http://127.0.0.1:${p}`;
     console.log('');
     console.log(`  RoboLab Compiler Bridge v${BRIDGE_VERSION}`);
     console.log(`  Status    : Aktif`);
-    console.log(`  Dashboard : ${dashboardUrl}`);
+    console.log(`  Dashboard : ${dashboardUrl} (juga aktif di http://localhost:${p})`);
     console.log(`  Endpoint  : ${dashboardUrl}/api/health`);
     console.log(`  Toolchain : ${cliPath}`);
     if (p !== PORT) {
       console.log(`  Info      : Port ${PORT} sedang digunakan, otomatis beralih ke port ${p}.`);
     }
     console.log('');
-    recordBridgeEvent('ok', `Bridge aktif di ${dashboardUrl} (Node ${process.version})`);
+    recordBridgeEvent('ok', `Bridge aktif di ${dashboardUrl} & http://localhost:${p} (Node ${process.version})`);
     recordBridgeEvent(
       fs.existsSync(cliPath) ? 'info' : 'warn',
       fs.existsSync(cliPath) ? `Arduino CLI terdeteksi: ${cliPath}` : `Arduino CLI belum ditemukan di path lokal (${cliPath})`

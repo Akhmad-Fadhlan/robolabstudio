@@ -27,16 +27,77 @@ const COMPILE_SERVER_URL =
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-let _localBridgeCache: { available: boolean; checkedAt: number } = {
+export interface BridgeDiagnostics {
+  online: boolean;
+  host: string;
+  port: number;
+  origin: string;
+  version?: string;
+  arduinoCliExists?: boolean;
+  permissionState: 'granted' | 'prompt' | 'denied' | 'unsupported';
+  suspectedCause: 'ok' | 'permission_denied' | 'permission_prompt' | 'browser_blocked' | 'not_running';
+  browserHint: 'chrome_lna' | 'brave_shields' | 'safari_mixed' | 'firefox_mixed' | 'generic';
+  lastError?: string;
+  checkedAt: number;
+}
+
+const BRIDGE_STORAGE_KEY = 'robolab_bridge_endpoint_v1';
+
+let _localBridgeCache: { available: boolean; checkedAt: number; consecutiveFails: number } = {
   available: false,
   checkedAt: 0,
+  consecutiveFails: 0,
 };
 
 // The bridge normally listens on 3001 but moves to 3002..3010 if another program already uses 3001.
 const BRIDGE_PORTS = [3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009, 3010];
 let _bridgePort = 3001;
-const bridgeBase = () => `http://127.0.0.1:${_bridgePort}`;
-const bridgeBaseLocalhost = () => `http://localhost:${_bridgePort}`;
+let _bridgeHost: '127.0.0.1' | 'localhost' = '127.0.0.1';
+let _customBridgePort: number | null = null;
+let _inflightBridgeCheck: Promise<boolean> | null = null;
+let _bridgeDiagnostics: BridgeDiagnostics = {
+  online: false,
+  host: '127.0.0.1',
+  port: 3001,
+  origin: 'http://127.0.0.1:3001',
+  permissionState: 'unsupported',
+  suspectedCause: 'not_running',
+  browserHint: 'generic',
+  checkedAt: 0,
+};
+
+// Hydrate last working host/port from localStorage so page reloads reconnect immediately.
+try {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    const raw = window.localStorage.getItem(BRIDGE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Number.isInteger(parsed.port) && parsed.port >= 1024 && parsed.port <= 65535) {
+        _bridgePort = parsed.port;
+      }
+      if (parsed && (parsed.host === '127.0.0.1' || parsed.host === 'localhost')) {
+        _bridgeHost = parsed.host;
+      }
+      if (parsed && Number.isInteger(parsed.customPort) && parsed.customPort >= 1024 && parsed.customPort <= 65535) {
+        _customBridgePort = parsed.customPort;
+      }
+    }
+  }
+} catch {}
+
+function persistBridgeEndpoint() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(
+        BRIDGE_STORAGE_KEY,
+        JSON.stringify({ host: _bridgeHost, port: _bridgePort, customPort: _customBridgePort })
+      );
+    }
+  } catch {}
+}
+
+const bridgeBase = () => `http://${_bridgeHost}:${_bridgePort}`;
+const bridgeBaseAlt = () => `http://${_bridgeHost === '127.0.0.1' ? 'localhost' : '127.0.0.1'}:${_bridgePort}`;
 
 function isRemoteWebOrigin(): boolean {
   if (typeof window === 'undefined') return false;
@@ -44,68 +105,358 @@ function isRemoteWebOrigin(): boolean {
   return h !== 'localhost' && h !== '127.0.0.1' && !h.startsWith('192.168.');
 }
 
-async function probeBridgePort(host: string, port: number, stamp: number): Promise<boolean> {
+function isHttpsPage(): boolean {
+  return typeof window !== 'undefined' && window.location.protocol === 'https:';
+}
+
+function detectBrowserHint(): BridgeDiagnostics['browserHint'] {
+  if (typeof navigator === 'undefined') return 'generic';
+  const ua = navigator.userAgent || '';
+  if ((navigator as any).brave) return 'brave_shields';
+  if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg|OPR/i.test(ua)) return 'safari_mixed';
+  if (/Firefox/i.test(ua)) return 'firefox_mixed';
+  if (/Chrome|Chromium|Edg|OPR/i.test(ua)) return 'chrome_lna';
+  return 'generic';
+}
+
+async function queryLocalNetworkPermission(): Promise<BridgeDiagnostics['permissionState']> {
+  if (typeof navigator === 'undefined' || !navigator.permissions || typeof navigator.permissions.query !== 'function') {
+    return 'unsupported';
+  }
+  for (const name of ['local-network-access', 'loopback-network']) {
+    try {
+      const status = await navigator.permissions.query({ name: name as PermissionName });
+      if (status && (status.state === 'granted' || status.state === 'prompt' || status.state === 'denied')) {
+        return status.state;
+      }
+    } catch {
+      // Permission descriptor not supported on this browser version.
+    }
+  }
+  return 'unsupported';
+}
+
+/**
+ * Fetch wrapper for loopback endpoints.
+ * On HTTPS origins in Chromium 142+, passes `targetAddressSpace: 'loopback'` so the browser
+ * recognizes the target as a safe local loopback bridge under Local Network Access (LNA)
+ * instead of blocking it as mixed content; falls back cleanly on older browsers.
+ */
+let _supportsTargetAddressSpace: boolean | null = null;
+async function fetchLoopback(url: string, init: RequestInit = {}): Promise<Response> {
+  const baseInit: RequestInit = {
+    mode: 'cors',
+    credentials: 'omit',
+    ...init,
+  };
+  const isLoopbackUrl = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(url);
+  if (isLoopbackUrl && isHttpsPage() && _supportsTargetAddressSpace !== false) {
+    try {
+      const resp = await fetch(url, { ...baseInit, targetAddressSpace: 'loopback' } as RequestInit);
+      _supportsTargetAddressSpace = true;
+      return resp;
+    } catch (err: any) {
+      // Only disable targetAddressSpace if the browser explicitly rejected the option itself
+      const msg = String(err?.message || '');
+      if (err?.name === 'TypeError' && /targetAddressSpace|addressSpace|Failed to execute 'fetch'/i.test(msg)) {
+        _supportsTargetAddressSpace = false;
+      } else {
+        throw err;
+      }
+    }
+  }
+  return fetch(url, baseInit);
+}
+
+interface ProbeSuccess {
+  host: '127.0.0.1' | 'localhost';
+  port: number;
+  version?: string;
+  arduinoCliExists?: boolean;
+}
+
+async function probeBridgePort(
+  host: '127.0.0.1' | 'localhost',
+  port: number,
+  stamp: number,
+  timeoutMs: number = 3200
+): Promise<{ ok: true; info: ProbeSuccess } | { ok: false; error: string }> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2500);
-    const resp = await fetch(`http://${host}:${port}/api/health?t=${stamp}`, {
+    const resp = await fetchLoopback(`http://${host}:${port}/api/health?t=${stamp}`, {
       signal: ctrl.signal,
       cache: 'no-store',
     });
     clearTimeout(timer);
-    if (!resp.ok) return false;
+    if (!resp.ok) return { ok: false, error: `HTTP ${resp.status}` };
     const data = await resp.json().catch(() => ({}));
     if (data && (data.ok || data.status === 'ok') && !data.cloud) {
-      _bridgePort = port;
-      return true;
+      return {
+        ok: true,
+        info: {
+          host,
+          port,
+          version: typeof data.version === 'string' ? data.version : undefined,
+          arduinoCliExists: typeof data.arduinoCliExists === 'boolean' ? data.arduinoCliExists : undefined,
+        },
+      };
     }
-  } catch {}
+    return { ok: false, error: 'Not a local RoboLab bridge response' };
+  } catch (err: any) {
+    clearTimeout(timer);
+    const name = err?.name || 'Error';
+    return { ok: false, error: name === 'AbortError' ? 'Timeout' : String(err?.message || name) };
+  }
+}
+
+/** Races multiple probe promises and resolves as soon as the first one succeeds. */
+function raceFirstBridgeSuccess(
+  probes: Array<Promise<{ ok: true; info: ProbeSuccess } | { ok: false; error: string }>>
+): Promise<{ ok: true; info: ProbeSuccess } | { ok: false; error: string }> {
+  return new Promise((resolve) => {
+    if (probes.length === 0) {
+      resolve({ ok: false, error: 'No probes' });
+      return;
+    }
+    let pending = probes.length;
+    let lastError = 'Unreachable';
+    let settled = false;
+    for (const p of probes) {
+      p.then((res) => {
+        if (settled) return;
+        if (res.ok) {
+          settled = true;
+          resolve(res);
+          return;
+        }
+        lastError = res.error;
+        pending -= 1;
+        if (pending === 0) {
+          settled = true;
+          resolve({ ok: false, error: lastError });
+        }
+      });
+    }
+  });
+}
+
+async function runBridgeDiscovery(forceRefresh: boolean): Promise<boolean> {
+  const now = Date.now();
+  const primaryPorts = Array.from(
+    new Set([
+      ...(_customBridgePort ? [_customBridgePort] : []),
+      _bridgePort,
+    ])
+  );
+
+  // 1. Fast path: try preferred host first; if it hasn't answered within 120ms (or fails), race the
+  // alternate loopback host (localhost <-> 127.0.0.1) in parallel so fast laptops never make redundant calls
+  // while laptops where 127.0.0.1 hangs/is blocked recover in ~120ms instead of waiting 2.5s.
+  const altHost: '127.0.0.1' | 'localhost' = _bridgeHost === '127.0.0.1' ? 'localhost' : '127.0.0.1';
+  const fastTimeout = forceRefresh ? 3800 : 2800;
+  const primaryDone = new Promise<{ ok: true; info: ProbeSuccess } | { ok: false; error: string }>((resolve) => {
+    let settled = false;
+    let altStarted = false;
+    let remaining = primaryPorts.length;
+    let lastError = 'Unreachable';
+
+    const finish = (res: { ok: true; info: ProbeSuccess } | { ok: false; error: string }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(staggerTimer);
+      resolve(res);
+    };
+
+    const startAlt = () => {
+      if (altStarted || settled) return;
+      altStarted = true;
+      remaining += primaryPorts.length;
+      for (const p of primaryPorts) {
+        probeBridgePort(altHost, p, now, fastTimeout).then((res) => {
+          if (settled) return;
+          if (res.ok) {
+            finish(res);
+            return;
+          }
+          lastError = res.error;
+          remaining -= 1;
+          if (remaining === 0) finish({ ok: false, error: lastError });
+        });
+      }
+    };
+
+    const staggerTimer = setTimeout(startAlt, 120);
+
+    for (const p of primaryPorts) {
+      probeBridgePort(_bridgeHost, p, now, fastTimeout).then((res) => {
+        if (settled) return;
+        if (res.ok) {
+          finish(res);
+          return;
+        }
+        lastError = res.error;
+        remaining -= 1;
+        // Primary failed fast -> immediately start alternate host without waiting for staggerTimer
+        if (!altStarted) startAlt();
+        if (remaining === 0) finish({ ok: false, error: lastError });
+      });
+    }
+  });
+  const fastHit = await primaryDone;
+  if (fastHit.ok) {
+    _bridgeHost = fastHit.info.host;
+    _bridgePort = fastHit.info.port;
+    persistBridgeEndpoint();
+    _localBridgeCache = { available: true, checkedAt: Date.now(), consecutiveFails: 0 };
+    _bridgeDiagnostics = {
+      online: true,
+      host: _bridgeHost,
+      port: _bridgePort,
+      origin: bridgeBase(),
+      version: fastHit.info.version,
+      arduinoCliExists: fastHit.info.arduinoCliExists,
+      permissionState: await queryLocalNetworkPermission(),
+      suspectedCause: 'ok',
+      browserHint: detectBrowserHint(),
+      checkedAt: Date.now(),
+    };
+    return true;
+  }
+
+  // 2. Fallback port scan: probe remaining ports (3001..3010) on BOTH localhost and 127.0.0.1 in parallel.
+  // Checking both hosts guarantees laptops where 127.0.0.1 is blocked (or localhost resolves to ::1) still detect port 3002..3010.
+  const otherPorts = BRIDGE_PORTS.filter((p) => !primaryPorts.includes(p));
+  const fallbackProbes: Array<Promise<{ ok: true; info: ProbeSuccess } | { ok: false; error: string }>> = [];
+  for (const p of otherPorts) {
+    fallbackProbes.push(probeBridgePort('127.0.0.1', p, now, 2600));
+    fallbackProbes.push(probeBridgePort('localhost', p, now, 2600));
+  }
+  const fallbackHit = await raceFirstBridgeSuccess(fallbackProbes);
+  if (fallbackHit.ok) {
+    _bridgeHost = fallbackHit.info.host;
+    _bridgePort = fallbackHit.info.port;
+    persistBridgeEndpoint();
+    _localBridgeCache = { available: true, checkedAt: Date.now(), consecutiveFails: 0 };
+    _bridgeDiagnostics = {
+      online: true,
+      host: _bridgeHost,
+      port: _bridgePort,
+      origin: bridgeBase(),
+      version: fallbackHit.info.version,
+      arduinoCliExists: fallbackHit.info.arduinoCliExists,
+      permissionState: await queryLocalNetworkPermission(),
+      suspectedCause: 'ok',
+      browserHint: detectBrowserHint(),
+      checkedAt: Date.now(),
+    };
+    return true;
+  }
+
+  // 3. Custom server URL (VITE_COMPILE_SERVER_URL) if configured to a non-default endpoint.
+  if (COMPILE_SERVER_URL && !/^http:\/\/(localhost|127\.0\.0\.1):300[1-9]\/?$/i.test(COMPILE_SERVER_URL)) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      const resp = await fetchLoopback(`${COMPILE_SERVER_URL}/api/health?t=${now}`, { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(timer);
+      if (resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        if (data && (data.ok || data.status === 'ok') && !data.cloud) {
+          _localBridgeCache = { available: true, checkedAt: Date.now(), consecutiveFails: 0 };
+          _bridgeDiagnostics = {
+            online: true,
+            host: _bridgeHost,
+            port: Number(data.port) || _bridgePort,
+            origin: COMPILE_SERVER_URL,
+            version: typeof data.version === 'string' ? data.version : undefined,
+            arduinoCliExists: typeof data.arduinoCliExists === 'boolean' ? data.arduinoCliExists : undefined,
+            permissionState: await queryLocalNetworkPermission(),
+            suspectedCause: 'ok',
+            browserHint: detectBrowserHint(),
+            checkedAt: Date.now(),
+          };
+          return true;
+        }
+      }
+    } catch {}
+  }
+
+  // Transient grace period: if bridge was just online and a single background poll timed out under heavy CPU load,
+  // avoid flickering the UI offline until a second consecutive check (or explicit forceRefresh) also fails.
+  const nextFails = _localBridgeCache.consecutiveFails + 1;
+  if (!forceRefresh && _localBridgeCache.available && nextFails < 2) {
+    _localBridgeCache = { available: true, checkedAt: Date.now(), consecutiveFails: nextFails };
+    return true;
+  }
+
+  const permissionState = await queryLocalNetworkPermission();
+  const browserHint = detectBrowserHint();
+  const lastError = fastHit.error || fallbackHit.error || 'Unreachable';
+  let suspectedCause: BridgeDiagnostics['suspectedCause'] = 'not_running';
+  if (permissionState === 'denied') {
+    suspectedCause = 'permission_denied';
+  } else if (permissionState === 'prompt') {
+    suspectedCause = 'permission_prompt';
+  } else if (isHttpsPage() && (browserHint === 'brave_shields' || browserHint === 'safari_mixed')) {
+    suspectedCause = 'browser_blocked';
+  }
+
+  _localBridgeCache = { available: false, checkedAt: Date.now(), consecutiveFails: nextFails };
+  _bridgeDiagnostics = {
+    online: false,
+    host: _bridgeHost,
+    port: _bridgePort,
+    origin: bridgeBase(),
+    permissionState,
+    suspectedCause,
+    browserHint,
+    lastError,
+    checkedAt: Date.now(),
+  };
   return false;
 }
 
 export async function checkLocalBridgeAvailable(forceRefresh: boolean = false): Promise<boolean> {
   const now = Date.now();
-  // Positive status cached for 4s; negative status only cached for 700ms so a newly started PC compiler is detected immediately
-  const ttl = _localBridgeCache.available ? 4000 : 700;
+  // Positive status cached for 4s; negative status cached for 800ms so newly started bridges are detected quickly
+  const ttl = _localBridgeCache.available ? 4000 : 800;
   if (!forceRefresh && now - _localBridgeCache.checkedAt < ttl) {
     return _localBridgeCache.available;
   }
 
-  // 1. Fast path: the port that worked last time (127.0.0.1 first, then localhost which may resolve to IPv6).
-  if (await probeBridgePort('127.0.0.1', _bridgePort, now) || await probeBridgePort('localhost', _bridgePort, now)) {
-    _localBridgeCache = { available: true, checkedAt: Date.now() };
-    return true;
+  // Deduplicate overlapping background probes so 2s/7s intervals never pile up on slow laptops.
+  if (_inflightBridgeCheck && !forceRefresh) {
+    return _inflightBridgeCheck;
   }
 
-  // 2. Scan the fallback ports in parallel (bridge moved because 3001 was busy).
-  const others = BRIDGE_PORTS.filter((p) => p !== _bridgePort);
-  const results = await Promise.all(others.map((p) => probeBridgePort('127.0.0.1', p, now)));
-  if (results.some(Boolean)) {
-    _localBridgeCache = { available: true, checkedAt: Date.now() };
-    return true;
-  }
-
-  // 3. Custom server URL (VITE_COMPILE_SERVER_URL).
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2500);
-    const resp = await fetch(`${COMPILE_SERVER_URL}/api/health?t=${now}`, { signal: ctrl.signal, cache: 'no-store' });
-    clearTimeout(timer);
-    if (resp.ok) {
-      const data = await resp.json().catch(() => ({}));
-      if (data && (data.ok || data.status === 'ok') && !data.cloud) {
-        _localBridgeCache = { available: true, checkedAt: Date.now() };
-        return true;
-      }
+  const promise = runBridgeDiscovery(forceRefresh).finally(() => {
+    if (_inflightBridgeCheck === promise) {
+      _inflightBridgeCheck = null;
     }
-  } catch {}
-
-  _localBridgeCache = { available: false, checkedAt: Date.now() };
-  return false;
+  });
+  _inflightBridgeCheck = promise;
+  return promise;
 }
 
 export function getLocalBridgePort(): number {
   return _bridgePort;
+}
+
+export function getLocalBridgeOrigin(): string {
+  return bridgeBase();
+}
+
+export function getBridgeDiagnostics(): BridgeDiagnostics {
+  return { ..._bridgeDiagnostics };
+}
+
+export async function testCustomBridgePort(port: number): Promise<boolean> {
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) return false;
+  _customBridgePort = port;
+  _bridgePort = port;
+  persistBridgeEndpoint();
+  return checkLocalBridgeAvailable(true);
 }
 
 async function fetchCompilerApi(apiPath: string, init?: RequestInit): Promise<Response> {
@@ -127,13 +478,16 @@ async function fetchCompilerApi(apiPath: string, init?: RequestInit): Promise<Re
       throw new Error('Local bridge not active on remote origin');
     }
     candidates = remoteOrigin
-      ? [`${bridgeBase()}${apiPath}`, `${bridgeBaseLocalhost()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`]
-      : [`${bridgeBase()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`, apiPath];
+      ? [`${bridgeBase()}${apiPath}`, `${bridgeBaseAlt()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`]
+      : [`${bridgeBase()}${apiPath}`, `${bridgeBaseAlt()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`, apiPath];
   } else if (hasLocalBridge) {
-    candidates = [`${bridgeBase()}${apiPath}`, `${bridgeBaseLocalhost()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`, apiPath];
+    candidates = [`${bridgeBase()}${apiPath}`, `${bridgeBaseAlt()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`, apiPath];
   } else {
-    candidates = [apiPath, `${bridgeBase()}${apiPath}`, `${bridgeBaseLocalhost()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`];
+    candidates = [apiPath, `${bridgeBase()}${apiPath}`, `${bridgeBaseAlt()}${apiPath}`, `${COMPILE_SERVER_URL}${apiPath}`];
   }
+
+  // Deduplicate candidate URLs while preserving priority order
+  candidates = Array.from(new Set(candidates));
 
   let lastErr: any = null;
   let lastResp: Response | null = null;
@@ -151,7 +505,8 @@ async function fetchCompilerApi(apiPath: string, init?: RequestInit): Promise<Re
         }
         request = { ...init, headers };
       }
-      const resp = await fetch(url, request);
+      const isLoopback = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(url);
+      const resp = isLoopback ? await fetchLoopback(url, request) : await fetch(url, request);
       const ct = resp.headers.get('content-type') || '';
       if (ct.includes('application/json') || ct.includes('application/x-ndjson')) {
         // Never re-send POST /api/compile or /api/upload-local to fallback aliases if server responded with JSON/NDJSON
@@ -556,11 +911,20 @@ async function startLocalBridgeSerialMonitor(
   activeLocalStreamAbort = abortCtrl;
   activeMonitorKeepReading = true;
   const query = `/api/serial-monitor?port=${encodeURIComponent(portAddress || '')}&baud=${encodeURIComponent(String(baudRate || 115200))}`;
-  const urls = [query, `${COMPILE_SERVER_URL}${query}`, `${bridgeBase()}${query}`];
+  const urls = Array.from(
+    new Set(
+      isRemoteWebOrigin()
+        ? [`${bridgeBase()}${query}`, `${bridgeBaseAlt()}${query}`, `${COMPILE_SERVER_URL}${query}`]
+        : [`${bridgeBase()}${query}`, `${bridgeBaseAlt()}${query}`, query, `${COMPILE_SERVER_URL}${query}`]
+    )
+  );
 
   for (const url of urls) {
     try {
-      const resp = await fetch(url, { signal: abortCtrl.signal });
+      const isLoopback = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(url);
+      const resp = isLoopback
+        ? await fetchLoopback(url, { signal: abortCtrl.signal })
+        : await fetch(url, { signal: abortCtrl.signal });
       if (!resp.ok || !resp.body) continue;
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();

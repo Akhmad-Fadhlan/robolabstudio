@@ -132,7 +132,10 @@ import {
   openFolderInBrowser,
   downloadFileInBrowser,
   checkLocalBridgeAvailable,
+  getBridgeDiagnostics,
+  testCustomBridgePort,
 } from './services/webSerialService';
+import type { BridgeDiagnostics } from './services/webSerialService';
 
 // const DEFAULT_FILES = {};
 
@@ -3569,18 +3572,19 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   const [dontShowBridgePromptAgain, setDontShowBridgePromptAgain] = useState(false);
   const [isLocalBridgeOnline, setIsLocalBridgeOnline] = useState(false);
   const [isCheckingBridge, setIsCheckingBridge] = useState(false);
+  const [bridgeDiagnostics, setBridgeDiagnostics] = useState<BridgeDiagnostics>(() => getBridgeDiagnostics());
   const [appVersion, setAppVersion] = useState('0.8.0');
-
-
 
   const checkBridgeStatus = useCallback(async (force = false) => {
     setIsCheckingBridge(true);
     try {
       const ok = await checkLocalBridgeAvailable(force);
       setIsLocalBridgeOnline(ok);
+      setBridgeDiagnostics(getBridgeDiagnostics());
       return ok;
     } catch {
       setIsLocalBridgeOnline(false);
+      setBridgeDiagnostics(getBridgeDiagnostics());
       return false;
     } finally {
       setIsCheckingBridge(false);
@@ -3593,7 +3597,18 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     const timer = setInterval(() => {
       checkBridgeStatus();
     }, interval);
-    return () => clearInterval(timer);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        checkBridgeStatus(true);
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
   }, [checkBridgeStatus, showCompilerBridgeModal, showUploadBridgePrompt]);
 
   // ── Trial System ──────────────────────────────────────────────────────────
@@ -12753,6 +12768,18 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
         isOnline={isLocalBridgeOnline}
         isChecking={isCheckingBridge}
         onCheckStatus={() => checkBridgeStatus(true)}
+        diagnostics={bridgeDiagnostics}
+        onTestPort={async (portNum) => {
+          setIsCheckingBridge(true);
+          try {
+            const ok = await testCustomBridgePort(portNum);
+            setIsLocalBridgeOnline(ok);
+            setBridgeDiagnostics(getBridgeDiagnostics());
+            return ok;
+          } finally {
+            setIsCheckingBridge(false);
+          }
+        }}
         themeMode={themeMode}
         themeColor={themeColor}
       />

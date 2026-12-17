@@ -8,8 +8,14 @@ import {
   RefreshCw,
   ExternalLink,
   ChevronDown,
+  AlertTriangle,
+  ShieldAlert,
 } from 'lucide-react';
-import { getLocalBridgePort } from '../services/webSerialService';
+import {
+  getLocalBridgeOrigin,
+  getLocalBridgePort,
+  type BridgeDiagnostics,
+} from '../services/webSerialService';
 import { RoboLabMark } from './icons/RoboLabLogo';
 
 export interface CompilerBridgeModalProps {
@@ -18,6 +24,8 @@ export interface CompilerBridgeModalProps {
   isOnline: boolean;
   isChecking: boolean;
   onCheckStatus: () => void;
+  diagnostics?: BridgeDiagnostics;
+  onTestPort?: (port: number) => Promise<boolean>;
   themeMode?: string;
   themeColor?: string;
 }
@@ -82,6 +90,8 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
   isOnline,
   isChecking,
   onCheckStatus,
+  diagnostics,
+  onTestPort,
   themeMode = 'dark',
 }) => {
   const isLight = themeMode === 'light';
@@ -89,6 +99,8 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
   const [shellTab, setShellTab] = useState<ShellTab>('powershell');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(false);
+  const [customPortInput, setCustomPortInput] = useState(() => String(getLocalBridgePort()));
+  const [portTestMessage, setPortTestMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const userAgent = window.navigator.userAgent || '';
@@ -107,17 +119,40 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    setCustomPortInput(String(diagnostics?.port || getLocalBridgePort()));
+    setPortTestMessage(null);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, diagnostics?.port]);
 
   if (!isOpen) return null;
 
-  const activePort = getLocalBridgePort();
-  const dashboardUrl = `http://127.0.0.1:${activePort}`;
+  const activePort = diagnostics?.port || getLocalBridgePort();
+  const activeHost = diagnostics?.host || '127.0.0.1';
+  const dashboardUrl = diagnostics?.origin || getLocalBridgeOrigin() || `http://127.0.0.1:${activePort}`;
+
+  const handleManualPortTest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedPort = Number(customPortInput.trim());
+    if (!Number.isInteger(parsedPort) || parsedPort < 1024 || parsedPort > 65535) {
+      setPortTestMessage('Masukkan nomor port valid antara 1024–65535 (standar: 3001).');
+      return;
+    }
+    setPortTestMessage(null);
+    if (onTestPort) {
+      const ok = await onTestPort(parsedPort);
+      setPortTestMessage(
+        ok
+          ? `Berhasil terhubung ke port ${parsedPort}!`
+          : `Belum merespons di port ${parsedPort}. Cek izin Local Network Access browser atau pastikan bridge berjalan.`
+      );
+    } else {
+      onCheckStatus();
+    }
+  };
 
   const siteOrigin =
     typeof window !== 'undefined' && window.location.origin.startsWith('http')
@@ -198,7 +233,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                       : 'bg-zinc-800/80 text-zinc-300 border-zinc-700'
                   }`}
                 >
-                  v1.5.0
+                  v1.5.1
                 </span>
               </div>
               <p className={`text-xs truncate ${mutedText}`}>
@@ -263,7 +298,8 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                           : 'bg-emerald-500/15 text-emerald-300'
                       }`}
                     >
-                      127.0.0.1:{activePort}
+                      {activeHost}:{activePort}
+                      {diagnostics?.version ? ` · v${diagnostics.version}` : ''}
                     </span>
                   )}
                 </div>
@@ -306,6 +342,87 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Diagnostic & Browser Unblock Helper when bridge is offline */}
+          {!isOnline && (
+            <div
+              className={`rounded-xl border px-4 py-3 space-y-2.5 ${
+                diagnostics?.suspectedCause === 'permission_denied' || diagnostics?.suspectedCause === 'browser_blocked'
+                  ? isLight
+                    ? 'bg-amber-50/90 border-amber-300 text-amber-950'
+                    : 'bg-amber-950/30 border-amber-700/60 text-amber-100'
+                  : subtleBg
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                {diagnostics?.suspectedCause === 'permission_denied' || diagnostics?.suspectedCause === 'browser_blocked' ? (
+                  <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                )}
+                <div className="text-xs space-y-1 min-w-0 flex-1">
+                  <div className="font-semibold">
+                    {diagnostics?.suspectedCause === 'permission_denied'
+                      ? 'Browser memblokir izin Akses Jaringan Lokal (Local Network Access)'
+                      : diagnostics?.browserHint === 'brave_shields'
+                      ? 'Brave Shields mungkin memblokir koneksi ke 127.0.0.1 / localhost'
+                      : diagnostics?.browserHint === 'safari_mixed'
+                      ? 'Safari membatasi akses dari HTTPS ke localhost'
+                      : 'Compiler sudah aktif di laptop tetapi belum terbaca di web?'}
+                  </div>
+                  <p className={`leading-relaxed ${isLight ? 'text-zinc-700' : 'text-zinc-300'}`}>
+                    {diagnostics?.suspectedCause === 'permission_denied'
+                      ? 'Klik ikon pengaturan (di sebelah kiri alamat URL browser) → aktifkan "Local network access / Akses jaringan lokal" → muat ulang atau klik Cek Status.'
+                      : diagnostics?.browserHint === 'brave_shields'
+                      ? 'Klik ikon singa Brave di kanan alamat URL → matikan Brave Shields khusus untuk situs RoboLab ini, lalu klik Cek Status.'
+                      : diagnostics?.browserHint === 'safari_mixed'
+                      ? 'Untuk pengalaman terbaik dengan USB & Compiler Lokal, buka RoboLab Studio di Google Chrome atau Microsoft Edge.'
+                      : 'Di Chrome / Edge terbaru, klik tombol "Cek Status" atau "Uji Port" di bawah lalu pilih Izinkan (Allow) jika muncul permintaan izin Local Network Access. Pastikan tidak terblokir Brave Shields / ekstensi ad-blocker.'}
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleManualPortTest} className="flex flex-wrap items-center gap-2 pt-1">
+                <label className={`text-[11px] font-medium ${mutedText}`} htmlFor="robolab-bridge-port-input">
+                  Port Bridge:
+                </label>
+                <input
+                  id="robolab-bridge-port-input"
+                  type="number"
+                  min={1024}
+                  max={65535}
+                  value={customPortInput}
+                  onChange={(e) => setCustomPortInput(e.target.value)}
+                  className={`w-24 px-2.5 py-1 rounded-lg border text-xs font-mono outline-none ${
+                    isLight
+                      ? 'bg-white border-zinc-300 text-zinc-900'
+                      : 'bg-zinc-900 border-zinc-700 text-zinc-100'
+                  }`}
+                />
+                <button
+                  type="submit"
+                  disabled={isChecking}
+                  className="px-3 py-1 rounded-lg text-xs font-semibold text-white cursor-pointer transition hover:opacity-95 disabled:opacity-50"
+                  style={{ background: 'var(--accent-gradient, #2563eb)' }}
+                >
+                  {isChecking ? 'Menguji…' : 'Uji Port'}
+                </button>
+                <a
+                  href={`http://127.0.0.1:${customPortInput || activePort}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`text-[11px] underline ml-auto ${isLight ? 'text-zinc-600 hover:text-zinc-900' : 'text-zinc-400 hover:text-zinc-200'}`}
+                >
+                  Buka dashboard 127.0.0.1:{customPortInput || activePort}
+                </a>
+              </form>
+              {portTestMessage && (
+                <p className={`text-[11px] font-medium ${isLight ? 'text-zinc-700' : 'text-zinc-300'}`}>
+                  {portTestMessage}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* 3 Platform Download Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
