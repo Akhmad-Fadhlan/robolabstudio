@@ -27,7 +27,7 @@ const writeBlynkVirtualPin = blynkBridge ? blynkBridge.writeBlynkVirtualPin : bl
 const pollBlynkSession = blynkBridge ? blynkBridge.pollBlynkSession : blynkUnavailable;
 const disconnectBlynkHardware = blynkBridge ? blynkBridge.disconnectBlynkHardware : () => ({ success: true, connected: false });
 
-const BRIDGE_VERSION = '1.5.1';
+const BRIDGE_VERSION = '1.5.2';
 const PORT = Number(process.env.ROBOLAB_COMPILE_PORT || process.env.PORT) || 3001;
 // If the preferred port is taken by another program, the bridge moves to the next free port
 // (the browser scans 3001-3010 and finds it automatically).
@@ -213,15 +213,52 @@ function getYamlDirectories() {
   return result;
 }
 
-// Resolve the best ARDUINO_DIRECTORIES_DATA for a given FQBN so installed cores (esp32, avr, etc.) are always found
-function getCliEnv(fqbn = '') {
-  const env = Object.assign({}, process.env);
-  const vendor = (fqbn || '').split(':')[0] || '';
-  const { dataDir: yamlDataDir, userDir: yamlUserDir } = getYamlDirectories();
-  const localAppData = process.env.LOCALAPPDATA || '';
+// Official Board Manager index URLs so arduino-cli can auto-install non-AVR cores on any fresh laptop
+const CORE_ADDITIONAL_URLS = {
+  'esp32:esp32': 'https://espressif.github.io/arduino-esp32/package_esp32_index.json',
+  'esp8266:esp8266': 'https://arduino.esp8266.com/stable/package_esp8266com_index.json',
+  'rp2040:rp2040': 'https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json',
+  'STMicroelectronics:stm32': 'https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json',
+  'MegaCore:avr': 'https://mcudude.github.io/MegaCore/package_MCUdude_MegaCore_index.json',
+};
 
-  const candidateDataDirs = [
+function getAdditionalUrlArgsForCore(coreId = '') {
+  const url = CORE_ADDITIONAL_URLS[coreId];
+  if (url) return ['--additional-urls', url];
+  return [];
+}
+
+// Verify an actual installed platform (contains boards.txt), not just an empty/interrupted hardware folder
+function hasInstalledPlatformInDir(dataDir, vendor, arch = '') {
+  if (!dataDir || !vendor) return false;
+  try {
+    const hwRoot = path.join(dataDir, 'packages', vendor, 'hardware');
+    if (!fs.existsSync(hwRoot)) return false;
+    const archDirs = arch
+      ? [arch]
+      : fs.readdirSync(hwRoot, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+    for (const a of archDirs) {
+      const archPath = path.join(hwRoot, a);
+      if (!fs.existsSync(archPath)) continue;
+      const versions = fs.readdirSync(archPath, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+      for (const ver of versions) {
+        if (fs.existsSync(path.join(archPath, ver, 'boards.txt'))) {
+          return true;
+        }
+      }
+    }
+  } catch {}
+  return false;
+}
+
+function getCandidateDataDirs() {
+  const { dataDir: yamlDataDir } = getYamlDirectories();
+  const localAppData = process.env.LOCALAPPDATA || '';
+  return [
+    process.env.ROBOLAB_DATA_DIR ? path.join(process.env.ROBOLAB_DATA_DIR, 'arduino-data') : '',
     path.join(__dirname, 'arduino-data'),
+    localAppData ? path.join(localAppData, 'RoboLabCompilerBridge', 'arduino-data') : '',
+    localAppData ? path.join(localAppData, 'RoboLabBridge', 'arduino-data') : '',
     yamlDataDir,
     path.join(os.homedir(), 'Library', 'Arduino15'), // macOS
     path.join(os.homedir(), '.arduino15'), // Linux
@@ -230,16 +267,35 @@ function getCliEnv(fqbn = '') {
     path.join(__dirname, '..', '..', 'resources', 'arduino-data'),
     'C:\\KidsBlock Desktop\\resources\\tools\\Arduino',
   ].filter(Boolean);
+}
+
+function isCoreInstalledLocally(fqbn = '') {
+  const parts = (fqbn || '').split(':');
+  const vendor = parts[0] || '';
+  const arch = parts[1] || '';
+  if (!vendor) return false;
+  for (const d of getCandidateDataDirs()) {
+    if (hasInstalledPlatformInDir(d, vendor, arch)) return true;
+  }
+  return false;
+}
+
+// Resolve the best ARDUINO_DIRECTORIES_DATA for a given FQBN so installed cores (esp32, avr, etc.) are always found
+function getCliEnv(fqbn = '') {
+  const env = Object.assign({}, process.env);
+  const parts = (fqbn || '').split(':');
+  const vendor = parts[0] || '';
+  const arch = parts[1] || '';
+  const { userDir: yamlUserDir } = getYamlDirectories();
+  const candidateDataDirs = getCandidateDataDirs();
 
   let chosenDataDir = '';
   if (vendor) {
     for (const d of candidateDataDirs) {
-      try {
-        if (fs.existsSync(path.join(d, 'packages', vendor, 'hardware'))) {
-          chosenDataDir = d;
-          break;
-        }
-      } catch {}
+      if (hasInstalledPlatformInDir(d, vendor, arch)) {
+        chosenDataDir = d;
+        break;
+      }
     }
   }
 
@@ -254,9 +310,24 @@ function getCliEnv(fqbn = '') {
     }
   }
 
+  // Fallback to a guaranteed writable directory for fresh core installs
+  if (!chosenDataDir) {
+    const localAppData = process.env.LOCALAPPDATA || '';
+    chosenDataDir = localAppData
+      ? path.join(localAppData, 'Arduino15')
+      : process.platform === 'darwin'
+      ? path.join(os.homedir(), 'Library', 'Arduino15')
+      : path.join(os.homedir(), '.arduino15');
+  }
+
   if (chosenDataDir) {
     env.ARDUINO_DIRECTORIES_DATA = chosenDataDir;
     env.ARDUINO_DIRECTORIES_DOWNLOADS = path.join(chosenDataDir, 'staging');
+  }
+
+  // Allow slow school/hotspot connections to download large toolchains (e.g. esp32 ~650MB) without premature abort
+  if (!env.ARDUINO_NETWORK_CONNECTION_TIMEOUT) {
+    env.ARDUINO_NETWORK_CONNECTION_TIMEOUT = '600s';
   }
 
   const candidateUserDirs = [
@@ -451,13 +522,18 @@ function killProcessTree(child) {
   }
 }
 
-function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, isAborted = null) {
+function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, isAborted = null, idleTimeoutMs = 0) {
   return new Promise((resolve) => {
     const cliPath = getArduinoCliPath();
     const child = spawn(cliPath, args, { env: getCliEnv(fqbn), windowsHide: true });
     let stdoutText = '';
     let stderrText = '';
     let settled = false;
+    let lastActivityAt = Date.now();
+    const isCoreOp = args[0] === 'core';
+    const isLibOp = args[0] === 'lib';
+    const isUpload = args[0] === 'upload';
+    const effectiveIdleTimeoutMs = idleTimeoutMs > 0 ? idleTimeoutMs : (isCoreOp ? 360000 : 0);
 
     const emitLog = (item) => {
       if (!item || !item.text) return;
@@ -471,17 +547,30 @@ function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, is
 
     const startTime = Date.now();
     const heartbeatTimer = setInterval(() => {
-      const elapsedSec = Math.round((Date.now() - startTime) / 1000);
-      if (elapsedSec > 0) {
-        const isUpload = args[0] === 'upload';
+      const now = Date.now();
+      const elapsedSec = Math.round((now - startTime) / 1000);
+      if (effectiveIdleTimeoutMs > 0 && now - lastActivityAt >= effectiveIdleTimeoutMs) {
+        killProcessTree(child);
         emitLog({
-          text: isUpload
-            ? `⏳ Upload sedang berlangsung (${elapsedSec} detik)...`
-            : `⏳ Kompilasi sedang berlangsung (${elapsedSec} detik)...`,
-          type: 'info',
+          text: isCoreOp
+            ? `⚠️ Unduhan/instalasi core berhenti merespons selama ${Math.round(effectiveIdleTimeoutMs / 1000)} detik (Timeout).`
+            : '⚠️ Proses kompilasi tidak merespons (Timeout).',
+          type: 'error',
         });
+        finish({ success: false, stdout: stdoutText, stderr: stderrText, timedOut: true });
+        return;
       }
-    }, 4000);
+      if (elapsedSec > 0) {
+        const heartbeatText = isUpload
+          ? `⏳ Upload sedang berlangsung (${elapsedSec} detik)...`
+          : isCoreOp
+          ? `⏳ Mengunduh & memasang core board (${elapsedSec} detik)... Hanya sekali di awal, pastikan internet stabil.`
+          : isLibOp
+          ? `⏳ Menginstal library (${elapsedSec} detik)...`
+          : `⏳ Kompilasi sedang berlangsung (${elapsedSec} detik)...`;
+        emitLog({ text: heartbeatText, type: 'info' });
+      }
+    }, isCoreOp ? 8000 : 4000);
 
     const finish = (result) => {
       if (settled) return;
@@ -503,11 +592,17 @@ function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, is
 
     const timer = setTimeout(() => {
       killProcessTree(child);
-      emitLog({ text: '⚠️ Waktu kompilasi/eksekusi habis (Timeout).', type: 'error' });
+      emitLog({
+        text: isCoreOp
+          ? '⚠️ Waktu unduh/instalasi core board habis (Timeout). Pastikan koneksi internet stabil lalu coba lagi.'
+          : '⚠️ Waktu kompilasi/eksekusi habis (Timeout).',
+        type: 'error',
+      });
       finish({ success: false, stdout: stdoutText, stderr: stderrText, timedOut: true });
     }, timeoutMs);
 
     child.stdout.on('data', (d) => {
+      lastActivityAt = Date.now();
       const str = d.toString();
       stdoutText += str;
       if (logs || typeof onLogChunk === 'function') {
@@ -567,6 +662,7 @@ function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, is
     });
 
     child.stderr.on('data', (d) => {
+      lastActivityAt = Date.now();
       const str = d.toString();
       stderrText += str;
       if (logs || typeof onLogChunk === 'function') {
@@ -575,11 +671,11 @@ function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, is
           if (!trimmed) return;
           // Suppress harmless arduino-cli deprecation notice
           if (trimmed.includes('--build-cache-path has been deprecated')) return;
-          const isUploadProgress =
-            /\d+%|\d+\s*%|uploading|writing|reading|erasing|bytes|hard resetting|connecting|leaving|[║╠╚]|SEGMENT|RODATA|ICACHE|IRAM|IROM/i.test(
+          const isUploadOrInstallProgress =
+            /\d+%|\d+\s*%|uploading|writing|reading|erasing|bytes|hard resetting|connecting|leaving|[║╠╚]|SEGMENT|RODATA|ICACHE|IRAM|IROM|downloading|installing|extracting|unpacked|configured|installed|\bkib\b|\bmib\b/i.test(
               trimmed
             );
-          emitLog({ text: trimmed, type: isUploadProgress ? 'stdout' : 'error' });
+          emitLog({ text: trimmed, type: isUploadOrInstallProgress ? 'stdout' : 'error' });
         });
       }
     });
@@ -816,6 +912,94 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
         }
       } catch {}
     }
+
+    // Helper: install missing platform core once with official --additional-urls and in-flight lock
+    const installMissingPlatformCore = async () => {
+      const coreToInstall = fqbn.split(':').slice(0, 2).join(':');
+      const urlArgs = getAdditionalUrlArgsForCore(coreToInstall);
+      const urlHint = CORE_ADDITIONAL_URLS[coreToInstall] ? ` --additional-urls ${CORE_ADDITIONAL_URLS[coreToInstall]}` : '';
+
+      if (!global.__robolabActiveCoreInstalls) {
+        global.__robolabActiveCoreInstalls = new Map();
+      }
+      if (global.__robolabActiveCoreInstalls.has(coreToInstall)) {
+        logs.push({
+          text: `⏳ Menunggu instalasi platform core '${coreToInstall}' yang sedang berjalan...`,
+          type: 'info',
+        });
+        return global.__robolabActiveCoreInstalls.get(coreToInstall);
+      }
+
+      const installPromise = (async () => {
+        logs.push({
+          text: `⚙️ Platform core '${coreToInstall}' belum terpasang di komputer ini. Mengunduh & memasang otomatis (hanya sekali di awal, membutuhkan koneksi internet)...`,
+          type: 'info',
+        });
+        recordBridgeEvent('info', `Memasang platform core '${coreToInstall}' secara otomatis`);
+        const idxRes = await runCli(
+          ['core', 'update-index', ...urlArgs, ...configArgs],
+          logs,
+          180000,
+          fqbn,
+          onLogChunk,
+          isAborted,
+          120000
+        );
+        if (idxRes.aborted) {
+          return { ok: false, aborted: true, error: 'Instalasi core dibatalkan.' };
+        }
+        // Allow up to 30 minutes total on slow school/hotspot Wi-Fi, with 6-minute stall/inactivity guard
+        const instRes = await runCli(
+          ['core', 'install', coreToInstall, ...urlArgs, ...configArgs],
+          logs,
+          1800000,
+          fqbn,
+          onLogChunk,
+          isAborted,
+          360000
+        );
+        if (instRes.aborted) {
+          return { ok: false, aborted: true, error: 'Instalasi core dibatalkan.' };
+        }
+        if (!instRes.success && !isCoreInstalledLocally(fqbn)) {
+          recordBridgeEvent('error', `Gagal memasang platform core '${coreToInstall}'`);
+          if (instRes.timedOut) {
+            return {
+              ok: false,
+              timedOut: true,
+              error: `Waktu unduh/instalasi platform core '${coreToInstall}' habis (Timeout). Pastikan koneksi internet stabil lalu klik Verify/Upload lagi untuk melanjutkan dari unduhan yang tersimpan.`,
+            };
+          }
+          return {
+            ok: false,
+            error: `Platform core '${coreToInstall}' belum terpasang dan instalasi otomatis gagal. Pastikan internet aktif lalu coba lagi, atau jalankan: arduino-cli core install ${coreToInstall}${urlHint}`,
+          };
+        }
+        logs.push({
+          text: `✓ Platform core '${coreToInstall}' berhasil dipasang! Melanjutkan kompilasi...`,
+          type: 'success',
+        });
+        recordBridgeEvent('ok', `Platform core '${coreToInstall}' berhasil dipasang`);
+        return { ok: true };
+      })().finally(() => {
+        global.__robolabActiveCoreInstalls.delete(coreToInstall);
+      });
+
+      global.__robolabActiveCoreInstalls.set(coreToInstall, installPromise);
+      return installPromise;
+    };
+
+    // Pre-check: if the target board core (e.g. esp32:esp32) is not installed anywhere locally yet,
+    // install it immediately with its official Board Manager URL before invoking compile.
+    let coreInstallAttempted = false;
+    if (!isCoreInstalledLocally(fqbn)) {
+      coreInstallAttempted = true;
+      const coreOutcome = await installMissingPlatformCore();
+      if (!coreOutcome.ok) {
+        return { success: false, error: coreOutcome.error, logs };
+      }
+    }
+
     ensureBuildDirStructure(buildDir, fqbn);
     restoreCoreArchive(buildDir, fqbn);
 
@@ -852,11 +1036,15 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
       tempDir,
     ];
 
+    // Give first-ever ESP32/ESP8266 core builds (without core.a cache yet) extra room on low-end laptops
+    const compileTimeoutMs = (isEsp32 || isEsp8266) && !hasPrecompiledCore ? 900000 : 600000;
     const compileArgs = buildCompileArgs(jobCount);
-    let res = await runCli(compileArgs, logs, 600000, fqbn, onLogChunk, isAborted);
+    let res = await runCli(compileArgs, logs, compileTimeoutMs, fqbn, onLogChunk, isAborted, 300000);
 
-    // Check if failure was due to cc1plus.exe OOM, missing ld_h, or parallel race (NOT a user sketch syntax error or missing header)
+    // Check if failure was due to cc1plus.exe OOM, missing ld_h, or parallel race (NOT a user sketch syntax error, missing header, or missing platform)
     const stderrStr = res.stderr || '';
+    const isMissingPlatform =
+      /Platform '([^']+)' not found|Platform ([a-zA-Z0-9_:]+) is not found|platform not installed/i.test(stderrStr);
     const isMissingHeader = /fatal error:\s*[a-zA-Z0-9_\-]+\.h:\s*No such file or directory/i.test(stderrStr);
     const hasSketchSyntaxError =
       /(?:\.ino|\.cpp|\.c|\.h|\.hpp):\d+:\d+:\s*(?:fatal\s+)?error:/i.test(stderrStr) &&
@@ -865,6 +1053,17 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
       /out of memory|cannot allocate|virtual memory|errno=1455|ld_h|local\.eagle\.flash\.ld|cp\.py/i.test(stderrStr);
     const isDepFileError =
       /opening dependency file|\.d:\s*No such file|archive has no index|file format not recognized/i.test(stderrStr);
+
+    // Fallback: if compile still reported missing platform (e.g. broken partial install), run core install once
+    if (!res.success && isMissingPlatform && !coreInstallAttempted) {
+      coreInstallAttempted = true;
+      const coreOutcome = await installMissingPlatformCore();
+      if (!coreOutcome.ok) {
+        return { success: false, error: coreOutcome.error, logs };
+      }
+      ensureBuildDirStructure(buildDir, fqbn);
+      res = await runCli(buildCompileArgs(jobCount), logs, compileTimeoutMs, fqbn, onLogChunk, isAborted, 300000);
+    }
 
     // If build cache has corrupted dependency (.d) or archive (.a) file, fix it immediately
     if (!res.success && isDepFileError) {
@@ -881,14 +1080,14 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
         }
         ensureBuildDirStructure(buildDir, fqbn);
       } catch {}
-      res = await runCli(buildCompileArgs(1), logs, 600000, fqbn, onLogChunk, isAborted);
-    } else if (!res.success && !isMissingHeader && !hasSketchSyntaxError && (isOomOrLdError || jobCount > 1)) {
+      res = await runCli(buildCompileArgs(1), logs, compileTimeoutMs, fqbn, onLogChunk, isAborted, 300000);
+    } else if (!res.success && !res.timedOut && !isMissingPlatform && !isMissingHeader && !hasSketchSyntaxError && (isOomOrLdError || jobCount > 1)) {
       logs.push({
         text: '🔄 Mengoptimalkan penggunaan RAM (mode hemat memori single-job) dan melanjutkan kompilasi...',
         type: 'info',
       });
       ensureBuildDirStructure(buildDir, fqbn);
-      res = await runCli(buildCompileArgs(1), logs, 600000, fqbn, onLogChunk, isAborted);
+      res = await runCli(buildCompileArgs(1), logs, compileTimeoutMs, fqbn, onLogChunk, isAborted, 300000);
 
       // If incremental build still hit OOM partway through the core, run one more single-job pass to finish remaining .o files
       if (!res.success && /out of memory|cannot allocate|virtual memory/i.test(res.stderr || '')) {
@@ -897,7 +1096,7 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
           type: 'info',
         });
         ensureBuildDirStructure(buildDir, fqbn);
-        res = await runCli(buildCompileArgs(1), logs, 600000, fqbn, onLogChunk, isAborted);
+        res = await runCli(buildCompileArgs(1), logs, compileTimeoutMs, fqbn, onLogChunk, isAborted, 300000);
       }
     }
 
@@ -932,28 +1131,20 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
         else if (rawHeader === 'DallasTemperature') libToInstall = 'DallasTemperature';
 
         logs.push({ text: `📦 Menginstal library '${libToInstall}' secara otomatis...`, type: 'info' });
-        await runCli(['lib', 'install', libToInstall, ...configArgs], logs, 240000, fqbn, onLogChunk, isAborted);
+        await runCli(['lib', 'install', libToInstall, ...configArgs], logs, 240000, fqbn, onLogChunk, isAborted, 180000);
         ensureBuildDirStructure(buildDir, fqbn);
-        res = await runCli(buildCompileArgs(jobCount), logs, 600000, fqbn, onLogChunk, isAborted);
+        res = await runCli(buildCompileArgs(jobCount), logs, compileTimeoutMs, fqbn, onLogChunk, isAborted, 300000);
       }
-
-      // Auto-install missing platform core if needed
-      const missingPlatformMatch = res.stderr.match(
-        /Platform '([^']+)' not found|Platform ([a-zA-Z0-9_:]+) is not found|platform not installed/i
-      );
-      if (!res.success && missingPlatformMatch) {
-        const coreToInstall = fqbn.split(':').slice(0, 2).join(':');
-        logs.push({ text: `⚙️ Menginstal platform core '${coreToInstall}' secara otomatis...`, type: 'info' });
-        await runCli(['core', 'update-index', ...configArgs], logs, 120000, fqbn, onLogChunk, isAborted);
-        await runCli(['core', 'install', coreToInstall, ...configArgs], logs, 600000, fqbn, onLogChunk, isAborted);
-        ensureBuildDirStructure(buildDir, fqbn);
-        res = await runCli(buildCompileArgs(jobCount), logs, 600000, fqbn, onLogChunk, isAborted);
-      }
-
-
     }
 
     if (!res.success) {
+      if (res.timedOut) {
+        return {
+          success: false,
+          error: 'Waktu kompilasi habis (Timeout). Pada kompilasi pertama ESP32/ESP8266 di laptop spesifikasi rendah, klik Verify/Upload sekali lagi agar kompilasi melanjutkan dari cache yang sudah terbangun.',
+          logs,
+        };
+      }
       return { success: false, error: 'Kompilasi gagal.', logs };
     }
     lastCompiledHashes[fqbn] = codeHash;
@@ -2068,6 +2259,9 @@ function startCompileServer(port = PORT) {
   }
 
   const server = http.createServer((req, res) => middleware(req, res));
+  // Disable Node 18+ default 5-minute requestTimeout so long first-time ESP32 core installs & compiles never drop mid-stream
+  server.requestTimeout = 0;
+  server.setTimeout(0);
   let attempt = 0;
 
   const isRoboLabOnPort = (p) =>
@@ -2101,6 +2295,8 @@ function startCompileServer(port = PORT) {
     try {
       if (!global.__robolabActiveCompileServerV6) {
         const serverV6 = http.createServer((req, res) => middleware(req, res));
+        serverV6.requestTimeout = 0;
+        serverV6.setTimeout(0);
         serverV6.on('error', () => {
           // Best-effort: ignore on IPv4-only systems or if ::1 is already bound.
         });

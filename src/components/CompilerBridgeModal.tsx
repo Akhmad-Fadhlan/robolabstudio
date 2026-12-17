@@ -233,7 +233,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                       : 'bg-zinc-800/80 text-zinc-300 border-zinc-700'
                   }`}
                 >
-                  v1.5.1
+                  v1.5.2
                 </span>
               </div>
               <p className={`text-xs truncate ${mutedText}`}>
