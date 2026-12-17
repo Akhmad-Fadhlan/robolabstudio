@@ -81,7 +81,9 @@ function workspaceDom(xml: string) {
   // Migrate the old Home examples before Blockly tries to instantiate them.
   for (const block of Array.from(dom.querySelectorAll('block'))) {
     const type = block.getAttribute('type');
-    if (type === 'custom_dht_begin') block.setAttribute('type','dht_init');
+    if (type === 'custom_dht_begin' || type === 'custom_dht_sensor_library_begin') block.setAttribute('type','dht_init');
+    if (type === 'custom_dht_readtemperature' || type === 'custom_dht_sensor_library_readtemperature') block.setAttribute('type','dht_read_temp');
+    if (type === 'custom_dht_readhumidity' || type === 'custom_dht_sensor_library_readhumidity') block.setAttribute('type','dht_read_humi');
     if (type === 'custom_dht_read_func') {
       const field=block.querySelector('field[name="FUNC"]');
       block.setAttribute('type',field?.textContent==='readHumidity'?'dht_read_humi':'dht_read_temp');
@@ -1010,6 +1012,31 @@ try {
       "output": "Number",
       "colour": "#40BF4A",
       "tooltip": "Generate a random number in range",
+      "helpUrl": ""
+    },
+    // 16b. Number to String
+    {
+      "type": "text_number_to_string",
+      "message0": "number to string %1",
+      "args0": [
+        { "type": "input_value", "name": "VALUE" }
+      ],
+      "output": "String",
+      "colour": "#4CBFE6",
+      "tooltip": "Convert a number or sensor value to text (Arduino: String(value))",
+      "helpUrl": ""
+    },
+    // 16c. Number to String with Fixed Decimals
+    {
+      "type": "text_number_to_string_fixed",
+      "message0": "number %1 to string (%2 decimals)",
+      "args0": [
+        { "type": "input_value", "name": "VALUE" },
+        { "type": "field_number", "name": "DECIMALS", "value": 1, "min": 0, "max": 6, "precision": 1 }
+      ],
+      "output": "String",
+      "colour": "#4CBFE6",
+      "tooltip": "Convert a number to text with fixed decimal places (Arduino: String((double)(value), decimals))",
       "helpUrl": ""
     },
     // 17. Arduino Tone (New)
@@ -2689,6 +2716,47 @@ export const isBlockActive = (block: any): boolean => {
   return false;
 };
 
+const isStringOutputBlock = (b: any): boolean => {
+  if (!b) return false;
+  const t = b.type || '';
+  if (
+    t === 'text' ||
+    t === 'text_join' ||
+    t === 'text_number_to_string' ||
+    t === 'text_number_to_string_fixed' ||
+    t === 'esp32_wifi_ip' ||
+    t === 'esp32_http_get' ||
+    t === 'esp32_http_post' ||
+    t === 'esp32_websocket_get_message' ||
+    t === 'lib_rfid_read'
+  ) {
+    return true;
+  }
+  const check = b.outputConnection?.getCheck?.();
+  return Array.isArray(check) && check.includes('String');
+};
+
+const getStringVariableNames = (ws: any): Set<string> => {
+  const stringVars = new Set<string>();
+  if (!ws) return stringVars;
+  const forLoopVars = new Set<string>();
+  ws.getBlocksByType('controls_for', false).forEach((b: any) => {
+    if (!isBlockActive(b)) return;
+    const name = b.getField('VAR')?.getText();
+    if (name) forLoopVars.add(name);
+  });
+  ws.getBlocksByType('variables_set', false).forEach((b: any) => {
+    if (!isBlockActive(b)) return;
+    const name = b.getField('VAR')?.getText();
+    if (!name || forLoopVars.has(name)) return;
+    const valBlock = b.getInputTargetBlock('VALUE');
+    if (isStringOutputBlock(valBlock)) {
+      stringVars.add(name);
+    }
+  });
+  return stringVars;
+};
+
 const isLibraryNeeded = (lib: any, workspace: any): boolean => {
   const libName = (typeof lib === 'string' ? lib : lib?.name) || '';
   const lower = libName.toLowerCase();
@@ -3642,16 +3710,23 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
         generatedCode += '\n';
       }
 
-      // DHT globals
-      const dhtBlock = workspace.getBlocksByType('dht_init').find((b: any) => isBlockActive(b));
-      if (dhtBlock) {
+      // DHT globals: declare DHT object whenever ANY DHT block (init, readTemperature, readHumidity) is active
+      const activeDhtInit = workspace.getBlocksByType('dht_init').find((b: any) => isBlockActive(b));
+      const hasActiveDhtRead = workspace.getBlocksByType('dht_read_temp').some((b: any) => isBlockActive(b)) ||
+                               workspace.getBlocksByType('dht_read_humi').some((b: any) => isBlockActive(b));
+      const hasActiveDht = !!activeDhtInit || hasActiveDhtRead;
+      if (hasActiveDht) {
         if (!generatedCode.includes('#include <DHT.h>')) generatedCode += '#include <DHT.h>\n';
-        let pin = String(dhtBlock.getFieldValue('PIN') || '4').trim();
+        // Prefer active dht_init; fall back to any dht_init on canvas (e.g. unattached), else default Pin 4 / DHT11
+        const dhtCfgBlock = activeDhtInit || workspace.getBlocksByType('dht_init')[0];
+        let pin = String(dhtCfgBlock?.getFieldValue('PIN') || '4').trim();
         const isEsp8266Board = activeBoard.toLowerCase().includes('esp8266') || activeBoard.toLowerCase().includes('nodemcu');
         if (!isEsp8266Board && /^D\d+$/i.test(pin)) pin = pin.slice(1);
         if (isEsp8266Board && /^\d+$/.test(pin)) pin = 'D' + pin;
-        const type = dhtBlock.getFieldValue('TYPE') || 'DHT11';
-        generatedCode += `DHT dht(${pin}, ${type});\n`;
+        const type = dhtCfgBlock?.getFieldValue('TYPE') || 'DHT11';
+        if (!/\bDHT\s+dht\b/.test(generatedCode)) {
+          generatedCode += `DHT dht(${pin}, ${type});\n`;
+        }
       }
 
       // MPU6050 globals
@@ -3923,12 +3998,17 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
           '}\n\n';
       }
 
-      // Declare all Blockly variables globally in Arduino C++
+      // Declare all Blockly variables globally in Arduino C++ (infer String vs double from assigned blocks)
       const variables = workspace.getVariableMap().getAllVariables();
+      const stringVarNames = getStringVariableNames(workspace);
       if (variables.length > 0) {
         generatedCode += '// Global Variables\n';
         variables.forEach((v: any) => {
-          generatedCode += `double ${v.name} = 0;\n`;
+          if (stringVarNames.has(v.name)) {
+            generatedCode += `String ${v.name} = "";\n`;
+          } else {
+            generatedCode += `double ${v.name} = 0;\n`;
+          }
         });
         generatedCode += '\n';
       }
@@ -4031,12 +4111,17 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
         generatedCode += '\n';
       }
 
+      let setupBody = '';
       setupBlocks.forEach(sb => {
         const setupContent = sb.getInputTargetBlock('STACK');
         if (setupContent) {
-          generatedCode += generateBlockCode(setupContent, '  ', 'arduino');
+          setupBody += generateBlockCode(setupContent, '  ', 'arduino');
         }
       });
+      if (hasActiveDht && !/\bdht\.begin\s*\(/.test(setupBody)) {
+        generatedCode += '  dht.begin();\n';
+      }
+      generatedCode += setupBody;
       generatedCode += '}\n\n';
 
       // Render Loop
@@ -4429,6 +4514,12 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       <category name="${language === 'id' ? 'Teks' : 'Text'}" colour="${MICROBIT_CATEGORY_COLOURS['cat-mb-text']}" css-container="cat-mb-text" css-row="cat-mb-text">
         <block type="text"></block>
         <block type="text_join"></block>
+        <block type="text_number_to_string">
+          <value name="VALUE"><shadow type="math_number"><field name="NUM">0</field></shadow></value>
+        </block>
+        <block type="text_number_to_string_fixed">
+          <value name="VALUE"><shadow type="math_number"><field name="NUM">0</field></shadow></value>
+        </block>
       </category>
       <category name="${language === 'id' ? 'Pin &amp; kabel' : 'Pins'}" colour="${MICROBIT_CATEGORY_COLOURS['cat-mb-pins']}" css-container="cat-mb-pins" css-row="cat-mb-pins">
         <block type="pins_digital_write">
@@ -4562,6 +4653,12 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       <category name="Text" colour="#4CBFE6" css-container="cat-text" css-row="cat-text">
         <block type="text"></block>
         <block type="text_join"></block>
+        <block type="text_number_to_string">
+          <value name="VALUE"><shadow type="math_number"><field name="NUM">0</field></shadow></value>
+        </block>
+        <block type="text_number_to_string_fixed">
+          <value name="VALUE"><shadow type="math_number"><field name="NUM">0</field></shadow></value>
+        </block>
       </category>
       <category name="Serial" colour="#4CBFE6" css-container="cat-text" css-row="cat-text">
         ${codeType === 'arduino' ? '<block type="serial_begin"></block>' : ''}
@@ -4733,7 +4830,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     });
 
     // ── Dynamic Custom / GitHub Libraries Generator ────────────────────────
-    const builtinCoreLibs = ['wire', 'spi', 'arduinojson', 'servo', 'esp32servo', 'robolab', 'robolab_core', 'irremote', 'dht', 'mpu6050', 'ultrasonic', 'hcsr04', 'liquidcrystal_i2c', 'liquidcrystal'];
+    const builtinCoreLibs = ['wire', 'spi', 'arduinojson', 'servo', 'esp32servo', 'robolab', 'robolab_core', 'irremote', 'dht', 'dht-sensor-library', 'dht_sensor_library', 'mpu6050', 'ultrasonic', 'hcsr04', 'liquidcrystal_i2c', 'liquidcrystal'];
     const customLibs = (libs || []).filter((lib: any) => {
       const name = (typeof lib === 'string' ? lib : lib?.name) || '';
       const lower = name.toLowerCase().trim();
@@ -5671,16 +5768,38 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     if (block.type === 'text_join') {
       const parts: string[] = [];
       let i = 0;
-      while (true) {
+      while (block.getInput('ADD' + i)) {
         const inputBlock = block.getInputTargetBlock('ADD' + i);
-        if (!inputBlock) break;
-        parts.push(getBlockValue(inputBlock, lang));
+        if (inputBlock) {
+          parts.push(getBlockValue(inputBlock, lang));
+        }
         i++;
       }
+      if (parts.length === 0) return '""';
       if (lang === 'arduino') {
-        return `String(${parts.join(') + String(')})`;
+        const wrapped = parts.map((p) => (/^String\s*\(/.test(p.trim()) ? p : `String(${p})`));
+        return wrapped.join(' + ');
       }
-      return `str(${parts.join(') + str(')})`;
+      const wrapped = parts.map((p) => (/^str\s*\(/.test(p.trim()) ? p : `str(${p})`));
+      return wrapped.join(' + ');
+    }
+    if (block.type === 'text_number_to_string') {
+      const valBlock = block.getInputTargetBlock('VALUE');
+      const val = valBlock ? getBlockValue(valBlock, lang) : '0';
+      if (lang === 'arduino') {
+        return /^String\s*\(/.test(val.trim()) ? val : `String(${val})`;
+      }
+      return /^str\s*\(/.test(val.trim()) ? val : `str(${val})`;
+    }
+    if (block.type === 'text_number_to_string_fixed') {
+      const valBlock = block.getInputTargetBlock('VALUE');
+      const val = valBlock ? getBlockValue(valBlock, lang) : '0';
+      const decRaw = Number(block.getFieldValue('DECIMALS'));
+      const dec = Number.isFinite(decRaw) ? Math.max(0, Math.min(6, Math.round(decRaw))) : 1;
+      if (lang === 'arduino') {
+        return `String((double)(${val}), ${dec})`;
+      }
+      return `"{:.${dec}f}".format(${val})`;
     }
     if (block.type === 'math_single') {
       const op = block.getFieldValue('OP');
@@ -6848,7 +6967,11 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
         const valBlock = currentBlock.getInputTargetBlock('VALUE');
         const valStr = valBlock ? getBlockValue(valBlock, lang) : '0';
         if (lang === 'arduino') {
-          code += `${indent}${varName} = ${valStr};\n`;
+          const isStrVar = getStringVariableNames(currentBlock.workspace).has(varName);
+          const rhs = isStrVar && valBlock && !isStringOutputBlock(valBlock) && !/^String\s*\(/.test(valStr.trim())
+            ? `String(${valStr})`
+            : valStr;
+          code += `${indent}${varName} = ${rhs};\n`;
         } else {
           code += `${indent}${varName} = ${valStr}\n`;
         }

@@ -1313,7 +1313,7 @@ export function parseExpression(expr: string, variables: Record<string, string> 
     const method = libValMatch[2].trim();
     let param = libValMatch[3] ? libValMatch[3].trim().replace(/\\"/g, '"') : '';
     if (param === '""') param = '';
-    const skipInsts = ['math', 'time', 'robot', 'machine', 'display', 'oled', 'lcd', 'pixels', 'FastLED', 'Serial', 'WiFi', 'wifi', 'Blynk', 'blynk'];
+    const skipInsts = ['math', 'time', 'robot', 'machine', 'display', 'oled', 'lcd', 'pixels', 'FastLED', 'Serial', 'SerialBT', 'WiFi', 'wifi', 'Blynk', 'blynk', 'dht', 'mfrc522'];
     if (!skipInsts.includes(inst)) {
       const safeInst = inst.replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
       const safeMethod = method.replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
@@ -1579,16 +1579,10 @@ export function parseExpression(expr: string, variables: Record<string, string> 
     `;
   }
 
-  // 11. Unwrap str(...) or String(...) or int(...) or float(...)
-  match = expr.match(/^(?:str|String|int|float)\(\s*(.+)\s*\)$/);
-  if (match && splitTopLevelArgs(match[1]).length === 1) {
-    return parseExpression(match[1], variables);
-  }
-
-  // 12. Arithmetic (+, -, *, /) or String Join (+)
+  // 11. Arithmetic (+, -, *, /) or String Join (+) — must run BEFORE single-call String(...) matching
   const addSubSplit = splitByTopLevelOp(expr, ['+', '-']);
   if (addSubSplit) {
-    // If '+' and either side is a string literal or String(...)/str(...), use text_join
+    // If '+' and either side is a string literal or String(...)/str(...)/format(...), use text_join
     if (
       addSubSplit.op === '+' &&
       (addSubSplit.left.startsWith('"') || addSubSplit.left.startsWith("'") ||
@@ -1612,6 +1606,50 @@ export function parseExpression(expr: string, variables: Record<string, string> 
         <value name="B">${parseExpression(addSubSplit.right, variables)}</value>
       </block>
     `;
+  }
+
+  // 11b. Fixed-decimal number to string: "{:.2f}".format(x) or String((double)(x), 2) or String(x, 2)
+  const pyFmtMatch = expr.match(/^["']\{:\.(\d+)f\}["']\.format\(\s*(.+)\s*\)$/);
+  if (pyFmtMatch && splitTopLevelArgs(pyFmtMatch[2]).length === 1) {
+    const dec = Math.max(0, Math.min(6, Number(pyFmtMatch[1])));
+    return `
+      <block type="text_number_to_string_fixed">
+        <field name="DECIMALS">${dec}</field>
+        <value name="VALUE">${parseExpression(pyFmtMatch[2], variables)}</value>
+      </block>
+    `;
+  }
+
+  match = expr.match(/^(str|String)\(\s*(.+)\s*\)$/);
+  if (match) {
+    const fnArgs = splitTopLevelArgs(match[2]);
+    if (fnArgs.length === 2 && /^[0-6]$/.test(fnArgs[1].trim())) {
+      const innerVal = fnArgs[0].trim().replace(/^\(\s*(?:double|float)\s*\)\s*/, '');
+      return `
+        <block type="text_number_to_string_fixed">
+          <field name="DECIMALS">${fnArgs[1].trim()}</field>
+          <value name="VALUE">${parseExpression(innerVal, variables)}</value>
+        </block>
+      `;
+    }
+    if (fnArgs.length === 1) {
+      const inner = fnArgs[0].trim();
+      const isStringLiteral = (inner.startsWith('"') && inner.endsWith('"')) || (inner.startsWith("'") && inner.endsWith("'"));
+      if (isStringLiteral) {
+        return parseExpression(inner, variables);
+      }
+      return `
+        <block type="text_number_to_string">
+          <value name="VALUE">${parseExpression(inner, variables)}</value>
+        </block>
+      `;
+    }
+  }
+
+  // 11c. Unwrap int(...) or float(...)
+  match = expr.match(/^(?:int|float)\(\s*(.+)\s*\)$/);
+  if (match && splitTopLevelArgs(match[1]).length === 1) {
+    return parseExpression(match[1], variables);
   }
 
   const mulDivSplit = splitByTopLevelOp(expr, ['*', '/']);
