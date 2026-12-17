@@ -1833,6 +1833,7 @@ export async function flashEspViaWebSerial(
 }
 
 class EspBlockTimeout extends Error {}
+class EspWriteTimeout extends Error {}
 
 async function runEspSession(
   port: any,
@@ -1857,6 +1858,17 @@ async function runEspSession(
     activePort = opened.port;
     port = activePort;
     writer = activePort.writable.getWriter();
+
+    // A stalled write may still be pending in the USB driver. Never queue
+    // another frame on that stream, even when the ROM has not replied yet.
+    const sendFrame = async (bytes: Uint8Array, stage: string, ms = 20000) => {
+      try {
+        await bounded(writer.write(bytes), stage, ms);
+      } catch (error) {
+        if (!(error instanceof SerialTimeout)) throw error;
+        throw new EspWriteTimeout('USB tidak merespons saat ' + stage + ' (' + ms / 1000 + ' detik)');
+      }
+    };
 
     const signal = async (signals: Record<string,boolean>) => {
       try { await bounded(port.setSignals(signals), 'reset ESP', 5000); }
@@ -2062,7 +2074,7 @@ async function runEspSession(
 
     const trySyncAttempts = async (attempts: number, timeoutMs = 180): Promise<boolean> => {
       for (let attempt = 0; attempt < attempts; attempt++) {
-        await bounded(writer.write(syncPacket), 'mengirim data ESP', 4000);
+        await sendFrame(syncPacket, 'sinkronisasi ROM ESP (SYNC)', 10000);
         const syncRes = await waitForSlipResponse(0x08, timeoutMs);
         if (syncRes.ok) {
           return true;
@@ -2165,7 +2177,7 @@ async function runEspSession(
     // Attach SPI Flash (ESP_SPI_ATTACH = 0x0D) — ONLY supported on ESP32 ROM Bootloader, NOT ESP8266!
     if (!isEsp8266) {
       rxBuffer.length = 0;
-      await bounded(writer.write(buildEspCommandPacket(0x0d, new Uint8Array(8), 0)), 'mengirim data ESP', 4000);
+      await sendFrame(buildEspCommandPacket(0x0d, new Uint8Array(8), 0), 'menyiapkan flash ESP (SPI_ATTACH)', 10000);
       await waitForSlipResponse(0x0d, 1500);
     }
 
@@ -2209,7 +2221,7 @@ async function runEspSession(
 
       resetReception();
       const eraseLocation = `partisi ${partitionIndex+1}, alamat 0x${offset.toString(16)}`;
-      await bounded(writer.write(buildEspCommandPacket(0x02, beginData, 0)), 'memulai penghapusan flash ESP', 20000);
+      await sendFrame(buildEspCommandPacket(0x02, beginData, 0), 'memulai penghapusan flash ESP');
       // ESP8266/ESP32 erases flash synchronously during FLASH_BEGIN (can take 5-20 seconds)
       const beginRes = await waitForSlipResponse(0x02, Math.min(180000, 60000 + Math.ceil(eraseSize / 1048576) * 15000), eraseLocation);
       if (!beginRes.ok) {
@@ -2252,7 +2264,7 @@ async function runEspSession(
           resetReception();
           const chunk = retry === 2 || recovery ? 128 : paced ? 256 : 512;
           for (let pos=0;pos<packet.length;pos+=chunk) {
-            await bounded(writer.write(packet.subarray(pos,pos+chunk)), 'mengirim '+location, 20000);
+            await sendFrame(packet.subarray(pos,pos+chunk), 'mengirim '+location);
             if (pos+chunk<packet.length) await sleep(retry === 2 ? 8 : paced ? 4 : 2);
           }
           const reply = await waitForSlipResponse(0x03, 30000, location);
@@ -2325,13 +2337,16 @@ async function runEspSession(
     reading = false;
     try { if (activeReader) await bounded(activeReader.cancel(), 'melepas pembaca', 1000); } catch {}
     try { if (activeReader) activeReader.releaseLock(); } catch {}
+    if (err instanceof EspWriteTimeout && writer?.abort) {
+      try { await bounded(writer.abort(), 'membatalkan pengiriman USB', 2000); } catch {}
+    }
     try { if (writer) writer.releaseLock(); } catch {}
     let closed = false;
     try { await bounded(port.close(), 'menutup port', 3000); closed = true; } catch {}
     const errMsg = err?.message || String(err);
     // A missing ACK does not tell us whether the ROM committed the block.
     // Re-enter ROM and rewrite the uncertain sector from its first byte.
-    if (err instanceof EspBlockTimeout && closed &&
+    if ((err instanceof EspBlockTimeout || err instanceof EspWriteTimeout) && closed && partitions[partitionIndex] &&
         port.connected !== false && !disconnected.has(port) && typeof port.open === 'function') {
       return {success:false,error:errMsg,retryPartition:partitionIndex,retryBlock};
     }

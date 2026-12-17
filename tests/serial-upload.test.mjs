@@ -36,7 +36,7 @@ Object.assign(board,{
   setSignals:hang,async close(){}
 });
 assert.equal((await ensure()).port,board);
-for(const stage of ['reset ESP','mengirim data ESP']){
+for(const stage of ['reset ESP','sinkronisasi ROM ESP (SYNC)']){
   const result=await service.flashEspViaWebSerial(board,[],()=>{},'ESP32');
   assert.equal(result.success,false);
   assert.ok(result.error.includes(stage),result.error);
@@ -129,6 +129,43 @@ async function checksumTest(failures){
 for(const failures of [1,2,3])await checksumTest(failures);
 console.log('PASS ROM 0x07 retry, SLIP escaping, payload, padding, checksum and progress');
 // Drop the response immediately after 6 of 10 confirmed blocks (85% overall).
+async function stalledWrite(opcode, mode) {
+  let opens=0, closes=0, aborts=0, erases=0;
+  const port={getInfo:info,connected:true,async setSignals(){},async open(){
+    opens++;
+    let rx, frame=[];
+    this.readable=new ReadableStream({start(c){rx=c}});
+    this.writable={getWriter(){return {
+      releaseLock(){},async abort(){aborts++},
+      async write(chunk){
+        frame.push(...chunk);
+        const op=frame[2];
+        if(op===opcode && (opens===1 || mode==='persistent')){
+          if(mode==='disconnect')port.connected=false;
+          if(mode!=='slow')return hang();
+          await delay(5500);
+        }
+        if(frame.at(-1)!==192)return;
+        if(op===2)erases++;
+        frame=[];
+        if(op!==4)rx.enqueue(Uint8Array.from([192,1,op,2,0,0,0,0,0,0,0,192]));
+      }
+    }}};
+  },async close(){
+    closes++;
+    if(mode==='busy')throw Error('busy');
+    this.readable=this.writable=null;
+  }};
+  const result=await service.flashEspViaWebSerial(port,[{offset:4096,dataBase64:'AQID'}],()=>{},'ESP32');
+  assert.equal(result.success,['slow','recover'].includes(mode),JSON.stringify(result));
+  assert.equal(opens,['slow','disconnect','busy'].includes(mode)?1:2);
+  assert.equal(closes,opens);
+  assert.equal(aborts,mode==='slow'?0:mode==='persistent'?2:1);
+  if(opcode===8||opcode===13)assert.equal(erases,result.success?1:0);
+}
+for(const op of [8,13,2,3])await stalledWrite(op,'recover');
+for(const mode of ['slow','disconnect','persistent','busy'])await stalledWrite(8,mode);
+console.log('PASS delayed SYNC, stalled SYNC/SPI_ATTACH/erase/data, bounded retries and failed close');
 async function recoveryTest(mode){
   let opens=0,closed=0,frames=[],begin=[],progress=[],chunks=0;
   const port={getInfo:info,connected:true,async setSignals(){},
