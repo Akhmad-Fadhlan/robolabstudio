@@ -768,7 +768,7 @@ export async function requestWebSerialPort(usbVendorId?: number): Promise<WebSer
  * Attempts to open a Web SerialPort with automatic stream lock cleanup and progressive retry.
  * Handles Windows WCH CH340 (CH341SER.SYS) driver teardown delays cleanly.
  */
-async function tryOpenSerialPort(rawPort: any, baudRate = 115200, maxAttempts = 4): Promise<boolean> {
+async function tryOpenSerialPort(rawPort: any, baudRate = 115200, maxAttempts = 6, onLog?: HardwareLogCallback): Promise<boolean> {
   if (!rawPort) return false;
   if (rawPort.connected === false || disconnected.has(rawPort)) throw new Error('USB terputus. Pilih kembali port perangkat.');
   // A cancelled read or a pending write may still be releasing its lock.
@@ -787,6 +787,7 @@ async function tryOpenSerialPort(rawPort: any, baudRate = 115200, maxAttempts = 
   }
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (rawPort.connected === false || disconnected.has(rawPort)) throw new Error('Perangkat USB terputus saat membuka port.');
     try {
       const opening = rawPort.open({ baudRate });
       try { await bounded(opening, 'membuka port', 5000); }
@@ -800,16 +801,15 @@ async function tryOpenSerialPort(rawPort: any, baudRate = 115200, maxAttempts = 
       const msg = String(err?.message || err || '');
       if (err?.name === 'SecurityError' || err?.name === 'NotAllowedError') throw new Error('Izin USB ditolak. Pilih ulang port dan izinkan akses browser.');
       if (rawPort.connected === false || disconnected.has(rawPort)) throw new Error('Perangkat USB terputus saat membuka port.');
-      if (attempt === maxAttempts - 1 && !(rawPort.readable && rawPort.writable)) {
-        throw new Error('Port USB gagal dibuka setelah ' + maxAttempts + ' percobaan (' + (err?.name || 'USB') + ': ' + msg + '). Periksa koneksi dan driver USB.');
+      if (rawPort.readable && rawPort.writable && !rawPort.readable.locked && !rawPort.writable.locked) return true;
+      const transient = err?.name === 'NetworkError' || err?.name === 'InvalidStateError' || /failed to open serial port/i.test(msg);
+      if (!transient || attempt + 1 === maxAttempts) {
+        const detail = (err?.name || 'USB') + ': ' + msg;
+        throw new Error('Port USB gagal dibuka setelah ' + (attempt + 1) + ' percobaan (' + detail + '). ' +
+          'Tutup tab atau aplikasi lain jika sedang memakai port ini. Jika tetap gagal, sambungkan ulang USB dan pilih kembali port.');
       }
-      if (msg.includes('already open') && rawPort.readable && rawPort.writable && !rawPort.readable.locked && !rawPort.writable.locked) {
-        return true;
-      }
-      if (attempt + 1 < maxAttempts) {
-        // Progressive backoff delay (300ms, 600ms, 900ms) for Windows CH340 handle release
-        await sleep(300 * (attempt + 1));
-      }
+      if (attempt === 0 || attempt === 3) onLog?.({type:'info',text:'Port USB belum siap. Mencoba kembali pada perangkat yang sama (' + (attempt+2) + '/' + maxAttempts + ').'});
+      await sleep([350, 700, 1250, 2000, 3000][attempt] ?? 3000);
     }
   }
   return false;
@@ -855,8 +855,8 @@ export async function ensureWebSerialPort(
     'Port ' + address + ' belum siap. Periksa sambungan USB.' };
 }
 
-async function openAvailableWebSerialPort(port: any, baudRate: number): Promise<{ port: any; address?: string }> {
-  if (!await tryOpenSerialPort(port, baudRate)) throw new Error('Port USB belum siap. Periksa sambungan USB.');
+async function openAvailableWebSerialPort(port: any, baudRate: number, onLog?: HardwareLogCallback): Promise<{ port: any; address?: string }> {
+  if (!await tryOpenSerialPort(port, baudRate, 6, onLog)) throw new Error('Port USB belum siap. Periksa sambungan USB.');
   return {port, address:registerPort(port).address};
 }
 
@@ -864,7 +864,17 @@ async function openAvailableWebSerialPort(port: any, baudRate: number): Promise<
 // WEB SERIAL MONITOR (Real-time RX/TX Stream in Browser)
 // ============================================================================
 
-export async function stopWebSerialMonitor(_keepPortOpen = false): Promise<void> {
+let monitorStopping: Promise<void> | undefined;
+export function stopWebSerialMonitor(_keepPortOpen = false): Promise<void> {
+  // UI teardown and Upload must await the same close, including the driver settle time.
+  if (!monitorStopping) {
+    monitorStopping = Promise.resolve().then(releaseMonitor).finally(() => { monitorStopping = undefined; });
+  }
+  return monitorStopping;
+}
+
+async function releaseMonitor(): Promise<void> {
+  ++monitorSession;
   activeMonitorKeepReading = false;
   try {
     if (activeMonitorReader) {
@@ -879,7 +889,7 @@ export async function stopWebSerialMonitor(_keepPortOpen = false): Promise<void>
   let hadPort = false;
   if (activeMonitorPort) {
     try {
-      await bounded(activeMonitorPort.close(), 'menutup monitor', 1500).catch(() => {});
+      await bounded(activeMonitorPort.close(), 'menutup monitor', 5000);
       hadPort = true;
     } catch {}
     activeMonitorPort = null;
@@ -1805,7 +1815,7 @@ export async function flashEspViaWebSerial(
   onProgress?: (pct: number) => void
 ): Promise<{ success: boolean; error?: string }> {
   await stopWebSerialMonitor();
-  onLog({type:'info', text:'[ESP USB v2.1] Web Serial · 115200 baud'});
+  onLog({type:'info', text:'[ESP USB v2.2] Web Serial · 115200 baud'});
   let resumePartition = 0;
   let resumeBlock = 0;
   const maxRecoveries = /esp32/i.test(boardName) ? 4 : 1;
@@ -1853,10 +1863,12 @@ async function runEspSession(
   let reading = false;
 
   let activePort = port;
+  let openedForFlash = false;
   try {
     // Reuse already-open port directly (avoids Windows USB driver 'Failed to open serial port' error on close+reopen)
-    const opened = await openAvailableWebSerialPort(activePort, 115200);
+    const opened = await openAvailableWebSerialPort(activePort, 115200, onLog);
     activePort = opened.port;
+    openedForFlash = true;
     port = activePort;
     writer = activePort.writable.getWriter();
 
@@ -2090,7 +2102,7 @@ async function runEspSession(
     let synced = false;
 
     if (recovery) {
-      onLog({type:'info', text:'[ESP USB v2.1] Menunggu port stabil sebelum reset ulang.'});
+      onLog({type:'info', text:'[ESP USB v2.2] Menunggu port stabil sebelum reset ulang.'});
       await sleep(350);
     }
     // Strategy 0: Standard Classic Auto-Reset (esptool-js / NodeMCU / DevKit V1)
@@ -2348,7 +2360,9 @@ async function runEspSession(
     }
     try { if (writer) writer.releaseLock(); } catch {}
     let closed = false;
-    try { await bounded(port.close(), 'menutup port', 3000); closed = true; } catch {}
+    if (openedForFlash) {
+      try { await bounded(port.close(), 'menutup port', 3000); closed = true; } catch {}
+    }
     const errMsg = err instanceof EspWriteTimeout && !closed
       ? err.message + '. Port belum berhasil ditutup. Cabut dan sambungkan kembali USB sebelum mengunggah ulang.'
       : err?.message || String(err);
