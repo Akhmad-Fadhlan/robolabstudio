@@ -130,8 +130,9 @@ for(const failures of [1,2,3])await checksumTest(failures);
 console.log('PASS ROM 0x07 retry, SLIP escaping, payload, padding, checksum and progress');
 // Drop the response immediately after 6 of 10 confirmed blocks (85% overall).
 async function stalledWrite(opcode, mode) {
-  let opens=0, closes=0, aborts=0, erases=0;
-  const port={getInfo:info,connected:true,async setSignals(){},async open(){
+  let opens=0, closes=0, aborts=0, erases=0, resetAt=0;
+  const logs=[];
+  const port={getInfo:info,connected:true,async setSignals(){resetAt=performance.now()},async open(){
     opens++;
     let rx, frame=[];
     this.readable=new ReadableStream({start(c){rx=c}});
@@ -140,6 +141,7 @@ async function stalledWrite(opcode, mode) {
       async write(chunk){
         frame.push(...chunk);
         const op=frame[2];
+        if(mode==='recover' && opens===2 && op===8 && performance.now()-resetAt<500)return hang();
         if(op===opcode && (opens===1 || mode==='persistent')){
           if(mode==='disconnect')port.connected=false;
           if(mode!=='slow')return hang();
@@ -156,7 +158,9 @@ async function stalledWrite(opcode, mode) {
     if(mode==='busy')throw Error('busy');
     this.readable=this.writable=null;
   }};
-  const result=await service.flashEspViaWebSerial(port,[{offset:4096,dataBase64:'AQID'}],()=>{},'ESP32');
+  const result=await service.flashEspViaWebSerial(port,[{offset:4096,dataBase64:'AQID'}],entry=>logs.push(entry.text),'ESP32');
+  assert.ok(logs.some(line=>line.includes('ESP USB v2.1')));
+  if(mode==='busy')assert.match(result.error,/Port belum berhasil ditutup/);
   assert.equal(result.success,['slow','recover'].includes(mode),JSON.stringify(result));
   assert.equal(opens,['slow','disconnect','busy'].includes(mode)?1:2);
   assert.equal(closes,opens);

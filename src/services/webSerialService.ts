@@ -1805,6 +1805,7 @@ export async function flashEspViaWebSerial(
   onProgress?: (pct: number) => void
 ): Promise<{ success: boolean; error?: string }> {
   await stopWebSerialMonitor();
+  onLog({type:'info', text:'[ESP USB v2.1] Web Serial · 115200 baud'});
   let resumePartition = 0;
   let resumeBlock = 0;
   const maxRecoveries = /esp32/i.test(boardName) ? 4 : 1;
@@ -2088,6 +2089,10 @@ async function runEspSession(
 
     let synced = false;
 
+    if (recovery) {
+      onLog({type:'info', text:'[ESP USB v2.1] Menunggu port stabil sebelum reset ulang.'});
+      await sleep(350);
+    }
     // Strategy 0: Standard Classic Auto-Reset (esptool-js / NodeMCU / DevKit V1)
     if (typeof port.setSignals === 'function' && !synced) {
       await signal({ dataTerminalReady: false, requestToSend: true }); // IO0=HIGH, EN=LOW (reset)
@@ -2095,9 +2100,10 @@ async function runEspSession(
       await signal({ dataTerminalReady: true, requestToSend: false }); // IO0=LOW, EN=HIGH (download boot)
       await sleep(50);
       await signal({ dataTerminalReady: false, requestToSend: false });
-      await sleep(50);
+      // Some USB bridges become writable only after reset has settled.
+      await sleep(recovery ? 650 : 150);
       rxBuffer.length = 0;
-      synced = await trySyncAttempts(6, 200);
+      synced = await trySyncAttempts(6, recovery ? 500 : 200);
     }
 
     // Strategy 1: Continuous Virtual BOOT Hold (keeps DTR=true, RTS=false -> IO0=LOW while EN capacitor charges & during SYNC)
@@ -2343,7 +2349,9 @@ async function runEspSession(
     try { if (writer) writer.releaseLock(); } catch {}
     let closed = false;
     try { await bounded(port.close(), 'menutup port', 3000); closed = true; } catch {}
-    const errMsg = err?.message || String(err);
+    const errMsg = err instanceof EspWriteTimeout && !closed
+      ? err.message + '. Port belum berhasil ditutup. Cabut dan sambungkan kembali USB sebelum mengunggah ulang.'
+      : err?.message || String(err);
     // A missing ACK does not tell us whether the ROM committed the block.
     // Re-enter ROM and rewrite the uncertain sector from its first byte.
     if ((err instanceof EspBlockTimeout || err instanceof EspWriteTimeout) && closed && partitions[partitionIndex] &&
