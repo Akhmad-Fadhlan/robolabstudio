@@ -15,6 +15,9 @@ const serial = {
   async getPorts(){return ports}
 };
 Object.defineProperty(globalThis,'navigator',{value:{serial},configurable:true});
+let channel;
+globalThis.document={};
+globalThis.BroadcastChannel=class {constructor(){channel=this} postMessage(){}};
 const service = await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
 const selected = await service.requestWebSerialPort();
 const address = selected.address;
@@ -159,7 +162,7 @@ async function stalledWrite(opcode, mode) {
     this.readable=this.writable=null;
   }};
   const result=await service.flashEspViaWebSerial(port,[{offset:4096,dataBase64:'AQID'}],entry=>logs.push(entry.text),'ESP32');
-  assert.ok(logs.some(line=>line.includes('ESP USB v2.2')));
+  assert.ok(logs.some(line=>line.includes('ESP USB v2.3')));
   if(mode==='busy')assert.match(result.error,/Port belum berhasil ditutup/);
   assert.equal(result.success,['slow','recover'].includes(mode),JSON.stringify(result));
   assert.equal(opens,['slow','disconnect','busy'].includes(mode)?1:2);
@@ -344,6 +347,15 @@ try{
   assert.equal(opens,3);assert.equal(closes,3);assert.equal(compiled,2);
   assert.ok(logs.some(l=>l.includes('Reset otomatis gagal')));
   assert.ok(!logs.some(l=>/tutup serial monitor/i.test(l)));
+  device.getInfo=()=>({usbVendorId:4292,usbProductId:60000});
+  ports=[device,{getInfo:device.getInfo}];
+  assert.ok((await start()).success);
+  const request={data:{type:'release',key:'4292/60000'}};
+  await channel.onmessage(request);
+  assert.ok(device.readable);
+  ports=[device];
+  await channel.onmessage(request);
+  assert.equal(device.readable,null);
   assert.ok((await start()).success);
   const beforeStop=closes;
   const oldClose=device.close;
@@ -374,3 +386,27 @@ try{
   assert.match(denied.openError,/Izin USB ditolak/);
   console.log('PASS monitor race, two uploads, clean locks, deferred open, reset warning and permission denial');
 }finally{globalThis.fetch=savedFetch}
+globalThis.setTimeout=(fn,ms,...args)=>realTimeout(fn,ms/speed,...args);
+globalThis.window={location:{hostname:'robolabstudios.vercel.app'},prompt:()=>null};
+device.open=async()=>{throw new DOMException('Failed to open serial port.','NetworkError')};
+const sent=[];
+globalThis.fetch=async(url,opt)=>{
+  const path=new URL(url,'https://robolabstudios.vercel.app').pathname;
+  if(path==='/api/health')return Response.json({ok:true,bridge:true});
+  if(path==='/api/ports')return Response.json({ports:[{address:'COM9',isBluetooth:true},{address:'COM4'},{address:'COM6'}]});
+  if(path==='/api/compile')return Response.json({success:true,binaryType:'esp-bin',partitions:[{offset:0,dataBase64:'AQID'}]});
+  if(path==='/api/upload-local'){
+    sent.push(JSON.parse(opt.body).port);
+    return Response.json({success:true,port:'COM6'});
+  }
+  return Response.json({},{status:404});
+};
+try{
+  for(const choice of [null,'COM9','com6']){
+    window.prompt=()=>choice;
+    const result=await upload();
+    assert.equal(result.success,choice==='com6',JSON.stringify({result,logs:logs.slice(-4)}));
+  }
+  assert.deepEqual(sent,['COM6']);
+  console.log('PASS blocked WebUSB, cancelled and invalid selections, explicit COM6 via Bridge');
+}finally{globalThis.fetch=savedFetch;delete globalThis.window}
