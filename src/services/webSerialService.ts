@@ -790,6 +790,44 @@ if (monitorChannel) monitorChannel.onmessage = async ({data}) => {
   if (key === data.key && current === activeMonitorPort && !hardwareBusy) await stopWebSerialMonitor();
 };
 
+function is8266Target(name: string): boolean {
+  return !/esp32/i.test(name) && /esp8266|nodemcu|lolin|wemos|d1 mini/i.test(name);
+}
+
+// COM labels do not identify browser SerialPort objects. Always obtain a
+// fresh user gesture before asking the browser to switch transports.
+function chooseUsbForEsp(board: string, reason: string): Promise<WebSerialPortEntry | null> {
+  if (!isWebSerialSupported() || typeof document === 'undefined' || !document.createElement) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.style.cssText = 'max-width:min(390px,88vw);padding:22px;border:0;border-radius:18px;background:Canvas;color:CanvasText;box-shadow:0 14px 48px #0004';
+    const title = document.createElement('strong');
+    title.textContent = 'Unggah ' + board + ' lewat USB';
+    const detail = document.createElement('p');
+    detail.textContent = reason + ' Pilih perangkat yang sesuai di jendela browser.';
+    const cancel = document.createElement('button');
+    const select = document.createElement('button');
+    cancel.textContent = 'Batal';
+    select.textContent = 'Pilih perangkat USB';
+    for (const button of [cancel, select]) {
+      button.type = 'button';
+      button.style.cssText = 'padding:12px;border-radius:10px;margin:4px;cursor:pointer;background:ButtonFace;color:ButtonText';
+    }
+    select.style.background = 'Highlight';
+    select.style.color = 'HighlightText';
+    const finish = (value: WebSerialPortEntry | null) => { dialog.remove(); resolve(value); };
+    cancel.onclick = () => finish(null);
+    dialog.oncancel = () => finish(null);
+    select.onclick = () => {
+      select.disabled = true;
+      void requestWebSerialPort().then(finish, () => finish(null));
+    };
+    dialog.append(title,detail,cancel,select);
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 class PortOpenFailure extends Error {}
 
 async function tryOpenSerialPort(rawPort: any, baudRate = 115200, maxAttempts = 6, onLog?: HardwareLogCallback): Promise<boolean> {
@@ -1843,7 +1881,7 @@ export async function flashEspViaWebSerial(
   onProgress?: (pct: number) => void
 ): Promise<{ success: boolean; error?: string; portUnavailable?: boolean }> {
   await stopWebSerialMonitor();
-  onLog({type:'info', text:'[ESP USB v2.3] Web Serial · 115200 baud'});
+  onLog({type:'info', text:'[ESP USB v2.4] Web Serial · 115200 baud'});
   let resumePartition = 0;
   let resumeBlock = 0;
   const maxRecoveries = /esp32/i.test(boardName) ? 4 : 1;
@@ -1884,7 +1922,7 @@ async function runEspSession(
   let partitionIndex = resumePartition;
   let retryBlock = resumeBlock;
   const isEsp8266 =
-    boardName.toLowerCase().includes('esp8266') || boardName.toLowerCase().includes('nodemcu');
+    is8266Target(boardName);
 
   let activeReader: any = null;
   let writer: any = null;
@@ -2130,7 +2168,7 @@ async function runEspSession(
     let synced = false;
 
     if (recovery) {
-      onLog({type:'info', text:'[ESP USB v2.3] Menunggu port stabil sebelum reset ulang.'});
+      onLog({type:'info', text:'[ESP USB v2.4] Menunggu port stabil sebelum reset ulang.'});
       await sleep(350);
     }
     // Strategy 0: Standard Classic Auto-Reset (esptool-js / NodeMCU / DevKit V1)
@@ -2401,7 +2439,7 @@ async function runEspSession(
       return {success:false,error:errMsg,retryPartition:partitionIndex,retryBlock};
     }
     if (err instanceof PortOpenFailure) {
-      onLog({type:'error',text:'[ESP USB v2.3] ' + errMsg});
+      onLog({type:'error',text:'[ESP USB v2.4] ' + errMsg});
       return {success:false,error:errMsg,portUnavailable:true};
     }
     onLog({ text: `❌ [esptool-web] Gagal flashing via Web Serial: ${errMsg}`, type: 'error' });
@@ -2437,6 +2475,7 @@ async function runHardwareAction(params: {
   requireNative?: boolean;
   files: Record<string, string>;
   forceMicrobitHex?: boolean;
+  bridgeAttempted?: boolean;
   onLog: HardwareLogCallback;
   onProgress?: (pct: number) => void;
   onPortSelected?: (newAddress: string) => void;
@@ -2519,6 +2558,11 @@ async function runHardwareAction(params: {
   // IMPORTANT: Verify/open Web Serial port BEFORE any network/timer awaits so browser user gesture activation is preserved!
   let targetWebPort: { port: any; address: string; openError?: string } | null = null;
   const hasLocalBridge = isLocalComPort && await checkLocalBridgeAvailable();
+  if (isLocalComPort && action === 'upload' && !isPython && !hasLocalBridge && !params.bridgeAttempted && is8266Target(board)) {
+    const usb = await chooseUsbForEsp(board, 'Compiler Bridge tidak terhubung.');
+    if (!usb) return {success:false,error:'Upload dibatalkan. Pilih WebUSB atau aktifkan Compiler Bridge.'};
+    return runHardwareAction({...params,port:usb.address});
+  }
   if (isLocalComPort && action === 'upload' && !isPython && !hasLocalBridge && /esp|nodemcu/i.test(board)) {
     return {success:false,error:'Compiler Bridge tidak tersedia. Jalankan Bridge atau pilih perangkat WebUSB.'};
   }
@@ -2684,7 +2728,18 @@ async function runHardwareAction(params: {
     // When the user has compiler bridge active with a local COM port, flash directly via native bridge uploader (esptool / avrdude).
     // Local background bridge (/api/upload-local) is used directly when bridge is available.
     const shouldUseLocalBridge = (shouldUseBridgeDirect || !targetWebPort) && isLocalComPort && !result.cloudCompiled && hasLocalBridge;
-    if (shouldUseBridgeDirect && result.cloudCompiled && /esp|nodemcu/i.test(board)) {
+    if (shouldUseBridgeDirect && result.cloudCompiled && !params.bridgeAttempted && is8266Target(board)) {
+      if (result.binaryType !== 'esp-bin' || !Array.isArray(result.partitions) ||
+          result.partitions.length !== 1 || result.partitions[0]?.offset !== 0 ||
+          !result.partitions[0]?.dataBase64) {
+        return {success:false,error:'Firmware ESP8266 tidak lengkap. Upload dihentikan.'};
+      }
+      const usb = await chooseUsbForEsp(board, 'Firmware cloud siap. Port COM lokal memerlukan hasil kompilasi Bridge.');
+      if (!usb) return {success:false,error:'Upload dibatalkan. Pilih perangkat WebUSB untuk firmware cloud.'};
+      targetWebPort = {port:usb.rawPort,address:usb.address};
+      onPortSelected?.(usb.address);
+      onLog({type:'info',text:'Firmware ESP8266 siap. Mengunggah melalui Web Serial.'});
+    } else if (shouldUseBridgeDirect && result.cloudCompiled && /esp|nodemcu/i.test(board)) {
       const error = 'Bridge memerlukan kompilasi lokal untuk upload ke port ini. Periksa Arduino CLI dan core board di Bridge.';
       onLog({type:'error',text:error});
       return {success:false,error};
@@ -2730,7 +2785,10 @@ async function runHardwareAction(params: {
             return { success: false, error: localData?.error || 'Upload gagal.' };
           }
         }
-      } catch {}
+        return {success:false,error:'Compiler Bridge gagal mengunggah (HTTP ' + localUploadResp.status + ').'};
+      } catch (error) {
+        return {success:false,error:'Upload melalui Compiler Bridge gagal. ' + String(error)};
+      }
     }
 
     // Direct Web Serial API Flashing in Browser (standard on Vercel & Web)
@@ -2797,7 +2855,7 @@ async function runHardwareAction(params: {
       return { ...avrRes, selectedPort: targetWebPort.address };
     } else if (result.binaryType === 'esp-bin' && Array.isArray(result.partitions)) {
       const espRes = await flashEspViaWebSerial(targetWebPort.port, result.partitions, onLog, board, onProgress);
-      if (espRes.portUnavailable && !isLocalComPort && typeof window !== 'undefined' &&
+      if (espRes.portUnavailable && !isLocalComPort && !params.bridgeAttempted && typeof window !== 'undefined' &&
           typeof window.prompt === 'function' && await checkLocalBridgeAvailable(true)) {
         const local = (await getWebSerialPorts()).filter(p=>!p.isBluetooth && !/bluetooth|bth/i.test(p.label) && /^(COM\d+|\/dev\/[a-zA-Z0-9._/-]+)$/i.test(p.address));
         if (local.length) {
@@ -2807,7 +2865,7 @@ async function runHardwareAction(params: {
           if (chosen) {
             onLog({type:'info',text:'Mengompilasi ulang dan mengunggah melalui Compiler Bridge · ' + chosen.address});
             // Recompile for this job instead of flashing an older cached build.
-            return runHardwareAction({...params,port:chosen.address});
+            return runHardwareAction({...params,port:chosen.address,bridgeAttempted:true});
           }
           if (answer) onLog({type:'error',text:'Port tidak terdaftar. Upload dibatalkan.'});
         }

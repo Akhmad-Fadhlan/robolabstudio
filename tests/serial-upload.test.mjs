@@ -162,7 +162,7 @@ async function stalledWrite(opcode, mode) {
     this.readable=this.writable=null;
   }};
   const result=await service.flashEspViaWebSerial(port,[{offset:4096,dataBase64:'AQID'}],entry=>logs.push(entry.text),'ESP32');
-  assert.ok(logs.some(line=>line.includes('ESP USB v2.3')));
+  assert.ok(logs.some(line=>line.includes('ESP USB v2.4')));
   if(mode==='busy')assert.match(result.error,/Port belum berhasil ditutup/);
   assert.equal(result.success,['slow','recover'].includes(mode),JSON.stringify(result));
   assert.equal(opens,['slow','disconnect','busy'].includes(mode)?1:2);
@@ -410,3 +410,36 @@ try{
   assert.deepEqual(sent,['COM6']);
   console.log('PASS blocked WebUSB, cancelled and invalid selections, explicit COM6 via Bridge');
 }finally{globalThis.fetch=savedFetch;delete globalThis.window}
+globalThis.window={location:{hostname:'robolabstudios.vercel.app'}};
+let choose=true, native=false, invalid=false, localWrites=0;
+const opcodes=[];
+document.body={append(){}};
+document.createElement=()=>({style:{},remove(){},append(...items){this.items=items},showModal(){this.items[choose?3:2].onclick()}});
+const esp8266={getInfo:info,async setSignals(){},async open(){
+  let rx,bytes=[];
+  this.readable=new ReadableStream({start(c){rx=c}});
+  this.writable=new WritableStream({write(chunk){
+    bytes.push(...chunk);
+    if(bytes.at(-1)!==192)return;
+    const op=bytes[2];opcodes.push(op);bytes=[];
+    if(op!==4)rx.enqueue(Uint8Array.from([192,1,op,2,0,0,0,0,0,0,0,192]));
+  }});
+},async close(){this.readable=this.writable=null}};
+serial.requestPort=async()=>esp8266;
+globalThis.fetch=async(url,opt)=>{
+  const path=new URL(url,'https://robolabstudios.vercel.app').pathname;
+  if(path==='/api/health')return Response.json({ok:true,bridge:true});
+  if(path==='/api/compile')return Response.json({success:true,cloudCompiled:!native,binaryType:'esp-bin',partitions:[{offset:invalid?4096:0,dataBase64:'AQID'}]});
+  if(path==='/api/upload-local'){assert.equal(JSON.parse(opt.body).port,'COM4');localWrites++;return Response.json({success:true})}
+  return Response.json({},{status:404});
+};
+const blynkUpload=()=>service.executeWebHardwareAction({board:'ESP8266 NodeMCU',action:'upload',port:'COM4',fileExt:'ino',files:{'main.ino':'#include <BlynkSimpleEsp8266.h>\nvoid setup(){} void loop(){Blynk.run();}'},onLog(){}});
+try{
+  choose=false;assert.equal((await blynkUpload()).success,false);
+  choose=true;invalid=true;assert.equal((await blynkUpload()).success,false);
+  assert.deepEqual(opcodes,[]);
+  invalid=false;const res=await blynkUpload();assert.ok(res.success,res.error);
+  assert.deepEqual(opcodes,[8,2,3,4]);assert.equal(localWrites,0);
+  native=true;assert.ok((await blynkUpload()).success);assert.equal(localWrites,1);
+  console.log('PASS Blynk ESP8266 cloud USB selection, cancel, invalid offset and native COM4');
+}finally{globalThis.fetch=savedFetch;delete globalThis.window;globalThis.setTimeout=realTimeout}
