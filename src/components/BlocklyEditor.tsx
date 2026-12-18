@@ -3929,7 +3929,10 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
           const authBlock = blynkConfigBlock.getInputTargetBlock('AUTH_TOKEN');
           const tId = tIdBlock ? getBlockValue(tIdBlock, 'arduino') : '"TMPLxxxxxx"';
           const tName = tNameBlock ? getBlockValue(tNameBlock, 'arduino') : '"MyDevice"';
-          const auth = authBlock ? getBlockValue(authBlock, 'arduino') : '"YourAuthToken"';
+          // Text blocks store the raw value. Strip pasted delimiters before quoting once.
+          const auth = authBlock?.type === 'text'
+            ? JSON.stringify(String(authBlock.getFieldValue('TEXT') ?? '').trim().replace(/^[“”"'‘’\s]+|[“”"'‘’\s]+$/g, ''))
+            : authBlock ? getBlockValue(authBlock, 'arduino') : '"YourAuthToken"';
           generatedCode += `#define BLYNK_TEMPLATE_ID ${tId}\n#define BLYNK_TEMPLATE_NAME ${tName}\n#define BLYNK_AUTH_TOKEN ${auth}\n\n`;
         }
         generatedCode += '#define BLYNK_PRINT Serial\n';

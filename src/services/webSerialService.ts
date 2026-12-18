@@ -2451,16 +2451,46 @@ async function runEspSession(
 // UNIFIED WEB HARDWARE ACTION EXECUTOR (VERIFY, UPLOAD, FLASH-FIRMWARE)
 // ============================================================================
 
+// Repair legacy pasted token literals only. Leave macros, expressions and other strings intact.
+function prepareBlynkUpload(params: Parameters<typeof runHardwareAction>[0]) {
+  const files = {...params.files};
+  const tokens = new Set<string>();
+  let repaired = false;
+  for (const [name, source] of Object.entries(files)) {
+    if (!/\.(ino|hpp|h|cpp)$/i.test(name) || !source.includes('BLYNK_AUTH_TOKEN')) continue;
+    files[name] = source.replace(/^([ \t]*#[ \t]*define[ \t]+BLYNK_AUTH_TOKEN[ \t]+)([“”"'‘’]+[ \t]*([A-Za-z0-9_-]+)[ \t]*[“”"'‘’]+)(?=[ \t]*(?:\/\/[^\r\n]*)?\r?$)/gm,
+      (_, prefix, literal, token) => {
+        if (token.length >= 8) tokens.add(token);
+        const normalized = JSON.stringify(token);
+        if (literal !== normalized) repaired = true;
+        return prefix + normalized;
+      });
+  }
+  const redact = (text: string) => {
+    let safe = text.replace(/(#[ \t]*define[ \t]+BLYNK_AUTH_TOKEN[ \t]+)[^\r\n]*/g, '$1"[disembunyikan]"');
+    for (const token of tokens) safe = safe.split(token).join('[disembunyikan]');
+    return safe;
+  };
+  if (repaired) params.onLog({type:'info',text:'Tanda petik token Blynk diperbaiki untuk kompilasi ini.'});
+  const onLog: HardwareLogCallback = entry => params.onLog({...entry,text:redact(entry.text)});
+  return {prepared:{...params,files,onLog},redact};
+}
+
 export async function executeWebHardwareAction(params: Parameters<typeof runHardwareAction>[0]): ReturnType<typeof runHardwareAction> {
-  if (params.action === 'verify') return runHardwareAction(params);
+  const {prepared,redact} = prepareBlynkUpload(params);
+  const run = async () => {
+    const result = await runHardwareAction(prepared);
+    return result.error ? {...result,error:redact(result.error)} : result;
+  };
+  if (params.action === 'verify') return run();
   if (hardwareBusy) return {success:false,error:'Operasi USB sebelumnya belum selesai.'};
   hardwareBusy = true;
   try {
     if (monitorStarting) await bounded(monitorStarting, 'menunggu koneksi monitor', 10000);
     await stopWebSerialMonitor();
-    return await runHardwareAction(params);
+    return await run();
   } catch(error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = redact(error instanceof Error ? error.message : String(error));
     params.onLog({type:'error',text:message});
     return {success:false,error:message};
   } finally { hardwareBusy = false; }
