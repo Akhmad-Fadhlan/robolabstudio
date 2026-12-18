@@ -467,11 +467,7 @@ async function fetchCompilerApi(apiPath: string, init?: RequestInit): Promise<Re
     apiPath.startsWith('/api/serial-');
 
   const remoteOrigin = isRemoteWebOrigin();
-  let hasLocalBridge = await checkLocalBridgeAvailable();
-  if (!hasLocalBridge) {
-    // Re-check once with forceRefresh=true in case the user just turned on their PC compiler bridge
-    hasLocalBridge = await checkLocalBridgeAvailable(true);
-  }
+  const hasLocalBridge = await checkLocalBridgeAvailable();
 
   let candidates: string[];
   if (isLocalOnlyEndpoint) {
@@ -1881,7 +1877,7 @@ export async function flashEspViaWebSerial(
   onProgress?: (pct: number) => void
 ): Promise<{ success: boolean; error?: string; portUnavailable?: boolean }> {
   await stopWebSerialMonitor();
-  onLog({type:'info', text:'[ESP USB v2.4] Web Serial · 115200 baud'});
+  onLog({type:'info', text:'[ESP USB v2.5] Web Serial · 115200 baud'});
   let resumePartition = 0;
   let resumeBlock = 0;
   const maxRecoveries = /esp32/i.test(boardName) ? 4 : 1;
@@ -2168,7 +2164,7 @@ async function runEspSession(
     let synced = false;
 
     if (recovery) {
-      onLog({type:'info', text:'[ESP USB v2.4] Menunggu port stabil sebelum reset ulang.'});
+      onLog({type:'info', text:'[ESP USB v2.5] Menunggu port stabil sebelum reset ulang.'});
       await sleep(350);
     }
     // Strategy 0: Standard Classic Auto-Reset (esptool-js / NodeMCU / DevKit V1)
@@ -2346,7 +2342,8 @@ async function runEspSession(
         for (let retry = 0; ; retry++) {
           if (port.connected === false || disconnected.has(port)) throw new Error('USB terputus saat mengirim '+location);
           resetReception();
-          const chunk = retry === 2 || recovery ? 128 : paced ? 256 : 512;
+          // A single Web Serial write still waits for the ROM ACK per block.
+          const chunk = retry === 2 || recovery ? 128 : paced ? 256 : isEsp8266 ? packet.length : 512;
           for (let pos=0;pos<packet.length;pos+=chunk) {
             await sendFrame(packet.subarray(pos,pos+chunk), 'mengirim '+location);
             if (pos+chunk<packet.length) await sleep(retry === 2 ? 8 : paced ? 4 : 2);
@@ -2439,7 +2436,7 @@ async function runEspSession(
       return {success:false,error:errMsg,retryPartition:partitionIndex,retryBlock};
     }
     if (err instanceof PortOpenFailure) {
-      onLog({type:'error',text:'[ESP USB v2.4] ' + errMsg});
+      onLog({type:'error',text:'[ESP USB v2.5] ' + errMsg});
       return {success:false,error:errMsg,portUnavailable:true};
     }
     onLog({ text: `❌ [esptool-web] Gagal flashing via Web Serial: ${errMsg}`, type: 'error' });
@@ -2690,6 +2687,10 @@ async function runHardwareAction(params: {
     }
   }
 
+  const compileStart = performance.now();
+  const reportTime = (stage: string, start: number) => {
+    if (is8266Target(board)) onLog({type:'info',text:stage + ' · ' + ((performance.now()-start)/1000).toFixed(1) + ' detik'});
+  };
   // 5. Handle C++ / .ino Verify & Upload via Cloud Compiler API + Web Serial Flashing
   onLog({
     text: board.toLowerCase().includes('esp32')
@@ -2747,6 +2748,7 @@ async function runHardwareAction(params: {
       return { success: false, error: compileErrMsg };
     }
 
+    reportTime('Kompilasi dan penerimaan firmware', compileStart);
     onProgress?.(65);
 
     if (action === 'verify') {
@@ -2775,6 +2777,7 @@ async function runHardwareAction(params: {
       return {success:false,error};
     }
     if (shouldUseLocalBridge) {
+      const localStart = performance.now();
       if (targetWebPort?.port) {
         try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
         await sleep(200);
@@ -2806,6 +2809,7 @@ async function runHardwareAction(params: {
           }
           if (localData?.success) {
             onProgress?.(100);
+            reportTime('Upload melalui Bridge', localStart);
             const finalPort = localData.port || port;
             if (finalPort && onPortSelected) onPortSelected(finalPort);
             return { success: true, selectedPort: finalPort };
@@ -2884,7 +2888,9 @@ async function runHardwareAction(params: {
       onProgress?.(100);
       return { ...avrRes, selectedPort: targetWebPort.address };
     } else if (result.binaryType === 'esp-bin' && Array.isArray(result.partitions)) {
+      const flashStart = performance.now();
       const espRes = await flashEspViaWebSerial(targetWebPort.port, result.partitions, onLog, board, onProgress);
+      reportTime('Upload melalui Web Serial', flashStart);
       if (espRes.portUnavailable && !isLocalComPort && !params.bridgeAttempted && typeof window !== 'undefined' &&
           typeof window.prompt === 'function' && await checkLocalBridgeAvailable(true)) {
         const local = (await getWebSerialPorts()).filter(p=>!p.isBluetooth && !/bluetooth|bth/i.test(p.label) && /^(COM\d+|\/dev\/[a-zA-Z0-9._/-]+)$/i.test(p.address));

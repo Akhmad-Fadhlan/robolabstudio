@@ -772,10 +772,13 @@ async function _executeCompileRequest(body, onLogChunk = null, isAborted = null)
   const tempDir = path.join(os.tmpdir(), 'RoboLabSketch');
   if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
 
-  // Remove old auxiliary files (except RoboLabSketch.ino) so removed files don't linger
+  // Keep unchanged headers and sources so Arduino CLI can reuse dependency timestamps.
+  const auxNames = new Set(Object.entries(files)
+    .filter(([name, content]) => typeof content === 'string' && /\.(?:c|cpp|h|hpp)$/i.test(name))
+    .map(([name]) => path.basename(name)));
   try {
     for (const f of fs.readdirSync(tempDir)) {
-      if (f !== 'RoboLabSketch.ino') {
+      if (f !== 'RoboLabSketch.ino' && !auxNames.has(f)) {
         const p = path.join(tempDir, f);
         if (fs.statSync(p).isFile()) fs.unlinkSync(p);
       }
@@ -848,7 +851,10 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
       ) {
         auxContent = (isEsp8266 ? '#include <ESP8266WiFi.h>\n' : '#include <WiFi.h>\n') + auxContent;
       }
-      fs.writeFileSync(path.join(tempDir, baseName), auxContent, 'utf-8');
+      const auxPath = path.join(tempDir, baseName);
+      if (!fs.existsSync(auxPath) || fs.readFileSync(auxPath, 'utf8') !== auxContent) {
+        fs.writeFileSync(auxPath, auxContent, 'utf8');
+      }
       hashContent += `\n// --- ${baseName} ---\n` + auxContent;
     }
   }
@@ -1010,7 +1016,7 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
     let jobCount = Math.min(4, Math.max(1, Math.floor(cpuCount / 2)));
     if (freeMemMB < 600) {
       jobCount = 1;
-    } else if (isEsp32 || isEsp8266 || freeMemMB < 2500) {
+    } else if (isEsp32 || (isEsp8266 && freeMemMB < 4096) || freeMemMB < 2500) {
       // ESP32 core 3.x (ESP-IDF v5) consumes ~350MB RAM per compiler job. Limit to 2 jobs max to prevent thrashing.
       jobCount = Math.min(2, jobCount);
     }
@@ -1587,7 +1593,15 @@ async function handleUploadLocalRequest(body, onLogChunk = null, isAborted = nul
 
   // For ESP8266 Lolin / NodeMCU: use CH340-safe direct esptool uploader first (handles Windows 11 CH340 driver WinError 31 & Python 3 upload.py bug)
   if (isEsp8266) {
-    const directRes = await runEsp8266Ch340SafeUpload(targetComPort, buildDir, logs, '115200');
+    const slowPorts = global.__robolabSlow8266Ports ??= new Set();
+    const baud = slowPorts.has(targetComPort) ? '115200' : '460800';
+    logs.push({text: 'ESP8266 · ' + baud + ' baud', type:'info'});
+    let directRes = await runEsp8266Ch340SafeUpload(targetComPort, buildDir, logs, baud);
+    if (directRes && !directRes.success && baud !== '115200' && !isAborted?.()) {
+      logs.push({text:'Mengulang ESP8266 pada 115200 baud untuk koneksi ini.',type:'info'});
+      directRes = await runEsp8266Ch340SafeUpload(targetComPort, buildDir, logs, '115200');
+      if (directRes?.success) slowPorts.add(targetComPort);
+    }
     if (directRes && directRes.success) {
       logs.push({ text: `🎉 Upload ke ${board} (${targetComPort}) berhasil!`, type: 'success' });
       return { success: true, port: targetComPort, logs };
