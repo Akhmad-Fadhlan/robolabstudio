@@ -1305,10 +1305,24 @@ export function parseExpression(expr: string, variables: Record<string, string> 
     return `<block type="logic_boolean"><field name="BOOL">FALSE</field></block>`;
   }
 
+  // 4. Top-level Logical OR / AND
+  const logicSplit = splitByTopLevelOp(expr, [' or ', '||']) ?? splitByTopLevelOp(expr, [' and ', '&&']);
+  if (logicSplit) {
+    const op = (logicSplit.op === 'or' || logicSplit.op === '||') ? 'OR' : 'AND';
+    return `
+      <block type="logic_operation">
+        <field name="OP">${op}</field>
+        <value name="A">${parseExpression(logicSplit.left, variables, true)}</value>
+        <value name="B">${parseExpression(logicSplit.right, variables, true)}</value>
+      </block>
+    `;
+  }
+
   // 2c. Custom Library Value Expressions: robot.custom_lib_val("inst", "method", arg) or inst.method(arg) or Class::method(arg)
   const libValMatch = expr.match(/^robot\.custom_lib_val\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)["'](?:\s*,\s*["']?(.*?)["']?)?\s*\)$/) ||
                       expr.match(/^([a-zA-Z_][a-zA-Z0-9_]*)(?:\.|::)([a-zA-Z_][a-zA-Z0-9_]*)\s*\((.*?)\)$/);
-  if (libValMatch) {
+  if (libValMatch && !/^pin\w+\.(?:read_digital|value)\(\)$/.test(expr) &&
+      !(libValMatch[2] === 'value' && variables[libValMatch[1]])) {
     const inst = libValMatch[1].trim();
     const method = libValMatch[2].trim();
     let param = libValMatch[3] ? libValMatch[3].trim().replace(/\\"/g, '"') : '';
@@ -1373,19 +1387,6 @@ export function parseExpression(expr: string, variables: Record<string, string> 
   }
   if (expr === 'mfrc522.PICC_ReadCardSerial()' || expr === 'robot.mfrc522_read_serial()' || expr === 'getMFRC522UID()' || expr === 'robot.mfrc522_get_uid()' || expr === 'mfrc522_get_uid()' || expr === 'robot.rfid_read()' || expr === 'getRFIDUID()') {
     return `<block type="lib_rfid_read"></block>`;
-  }
-
-  // 4. Top-level Logical OR / AND
-  const logicSplit = splitByTopLevelOp(expr, [' or ', ' || ', ' and ', ' && ']);
-  if (logicSplit) {
-    const op = (logicSplit.op === 'or' || logicSplit.op === '||') ? 'OR' : 'AND';
-    return `
-      <block type="logic_operation">
-        <field name="OP">${op}</field>
-        <value name="A">${parseExpression(logicSplit.left, variables, true)}</value>
-        <value name="B">${parseExpression(logicSplit.right, variables, true)}</value>
-      </block>
-    `;
   }
 
   // 5. Logical NOT

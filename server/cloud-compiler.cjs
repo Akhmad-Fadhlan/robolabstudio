@@ -144,6 +144,48 @@ function extractFunctionBody(code, funcName) {
 }
 
 // Transpile Arduino C++ sketch into ROBOLAB_PROG_V1_SLOT instructions for ESP32 / ESP8266 runtime
+// Compile short-circuit conditions into the runtime's single-test IF instructions.
+// Split only outside quoted strings and nested calls. OR has lower precedence.
+function compileCondition(source, yes, no, depth = 0) {
+  if (depth > 48 || yes.length + no.length > SLOT_SIZE) throw new Error('Kondisi terlalu kompleks untuk runtime ESP. Gunakan compiler lokal.');
+  const expr = source.trim();
+  let level = 0, firstClose = -1, and = -1, or = -1, quote = '';
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(') level++;
+    else if (ch === ')') {
+      if (--level === 0 && firstClose < 0) firstClose = i;
+    } else if (level === 0 && expr.startsWith('||', i)) or = i;
+    else if (level === 0 && expr.startsWith('&&', i)) and = i;
+  }
+  const split = or >= 0 ? or : and;
+  if (split >= 0) {
+    const right = compileCondition(expr.slice(split + 2), yes, no, depth + 1);
+    return compileCondition(expr.slice(0, split), or >= 0 ? yes : right, or >= 0 ? right : no, depth + 1);
+  }
+  if (expr.startsWith('(') && firstClose === expr.length - 1) return compileCondition(expr.slice(1,-1), yes, no, depth + 1);
+  if (expr.startsWith('!(') && firstClose === expr.length - 1) return compileCondition(expr.slice(2,-1), no, yes, depth + 1);
+  return ['IF:' + expr, ...yes, ...(no.length ? ['ELSE', ...no] : []), 'ENDIF'];
+}
+
+function closingDelimiter(text, start, left, right) {
+  let depth = 0, quote = '';
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === left) depth++;
+    else if (ch === right && --depth === 0) return i;
+  }
+  throw new Error('Kurung kondisi atau blok if tidak lengkap.');
+}
+
 function transpileInoToRuntimeScript(rawCode) {
   const code = stripCppComments(rawCode, false);
 
@@ -225,6 +267,18 @@ function transpileInoToRuntimeScript(rawCode) {
     return e;
   };
 
+  // A compound Boolean used as a value must produce exactly 0 or 1.
+  const emitValue = (out, prefix, raw) => {
+    const expr = normalizeExpr(raw);
+    if (/&&|\|\|/.test(stripCppComments(expr, true))) {
+      const compiled = compileCondition(expr, [prefix + '1'], [prefix + '0']);
+      if (compiled.some(line => line.startsWith('IF:') && /&&|\|\|/.test(stripCppComments(line, true)))) {
+        throw new Error('Gunakan compiler lokal untuk ekspresi logika di dalam fungsi.');
+      }
+      out.push(...compiled);
+    } else out.push(prefix + expr);
+  };
+
   const parseStatementBlock = (blockText, outArr, callDepth = 0) => {
     const stmtLines = blockText.split(/\r?\n/);
     let i = 0;
@@ -286,47 +340,36 @@ function transpileInoToRuntimeScript(rawCode) {
         }
       }
 
-      // if (cond) { ... } [else { ... }]
-      const ifMatch = line.match(/^if\s*\((.+)\)\s*\{?$/);
-      if (ifMatch) {
-        const cond = normalizeExpr(ifMatch[1]);
-        const restBlock = stmtLines.slice(i).join('\n');
-        const openBrace = restBlock.indexOf('{');
-        if (openBrace !== -1) {
-          let depth = 1;
-          let p = openBrace + 1;
-          while (p < restBlock.length && depth > 0) {
-            if (restBlock[p] === '{') depth++;
-            else if (restBlock[p] === '}') depth--;
-            p++;
+      if (/^if\s*\(/.test(line)) {
+        const rest = stmtLines.slice(i).join('\n').trimStart();
+        const branches = [];
+        let cursor = 0, fallback = [];
+        while (cursor < rest.length) {
+          const header = /^if\s*\(/.exec(rest.slice(cursor));
+          let condition;
+          if (header) {
+            const open = cursor + header[0].length - 1;
+            const close = closingDelimiter(rest, open, '(', ')');
+            condition = normalizeExpr(rest.slice(open+1, close));
+            cursor = close + 1;
           }
-          const ifBody = restBlock.slice(openBrace + 1, p - 1);
-          outArr.push(`IF:${cond}`);
-          parseStatementBlock(ifBody, outArr, callDepth);
-
-          let afterIf = restBlock.slice(p).trimStart();
-          let totalConsumedChars = p;
-          if (afterIf.startsWith('else')) {
-            const elseOpen = restBlock.indexOf('{', p);
-            if (elseOpen !== -1) {
-              let eDepth = 1;
-              let ep = elseOpen + 1;
-              while (ep < restBlock.length && eDepth > 0) {
-                if (restBlock[ep] === '{') eDepth++;
-                else if (restBlock[ep] === '}') eDepth--;
-                ep++;
-              }
-              const elseBody = restBlock.slice(elseOpen + 1, ep - 1);
-              outArr.push('ELSE');
-              parseStatementBlock(elseBody, outArr, callDepth);
-              totalConsumedChars = ep;
-            }
-          }
-          outArr.push('ENDIF');
-          const consumedLines = restBlock.slice(0, totalConsumedChars).split(/\r?\n/).length;
-          i += Math.max(1, consumedLines);
-          continue;
+          while (/\s/.test(rest[cursor] || '')) cursor++;
+          const braced = rest[cursor] === '{';
+          const end = braced ? closingDelimiter(rest, cursor, '{', '}') : rest.indexOf(';', cursor);
+          if (end < 0) throw new Error('Pernyataan if atau else tidak lengkap.');
+          const body = [];
+          parseStatementBlock(rest.slice(cursor + Number(braced),end), body, callDepth);
+          cursor = end + 1;
+          if (!header) { fallback = body; break; }
+          branches.push({condition,body});
+          const next = /^\s*else\b\s*/.exec(rest.slice(cursor));
+          if (!next) break;
+          cursor += next[0].length;
         }
+        for (const {condition,body} of branches.reverse()) fallback = compileCondition(condition,body,fallback);
+        outArr.push(...fallback);
+        i += rest.slice(0,cursor).split(/\r?\n/).length;
+        continue;
       }
 
       // Split multiple semicolon statements on the same line
@@ -341,8 +384,8 @@ function transpileInoToRuntimeScript(rawCode) {
           outArr.push(`SERIAL:${m[1]}`);
         } else if ((m = stmt.match(/^pinMode\s*\(\s*([^,]+)\s*,\s*([^)]+)\s*\)/))) {
           outArr.push(`PINMODE:${resolveToken(m[1])}:${m[2].trim()}`);
-        } else if ((m = stmt.match(/^digitalWrite\s*\(\s*([^,]+)\s*,\s*([^)]+)\s*\)/))) {
-          outArr.push(`DWRITE:${resolveToken(m[1])}:${normalizeExpr(m[2])}`);
+        } else if ((m = stmt.match(/^digitalWrite\s*\(\s*([^,]+)\s*,\s*(.+)\s*\)$/))) {
+          emitValue(outArr, `DWRITE:${resolveToken(m[1])}:`, m[2]);
         } else if ((m = stmt.match(/^(?:analogWrite|ledcWrite)\s*\(\s*([^,]+)\s*,\s*([^)]+)\s*\)/))) {
           outArr.push(`AWRITE:${resolveToken(m[1])}:${normalizeExpr(m[2])}`);
         } else if ((m = stmt.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\.attach\s*\(\s*([^,)]+)/))) {
@@ -355,9 +398,9 @@ function transpileInoToRuntimeScript(rawCode) {
         } else if ((m = stmt.match(/^delayMicroseconds\s*\(\s*([^)]+)\s*\)/))) {
           outArr.push(`DELAYUS:${normalizeExpr(m[1])}`);
         } else if ((m = stmt.match(/^Serial\.println\s*\(\s*(.*)\s*\)/))) {
-          outArr.push(`PRINTLN:${normalizeExpr(m[1])}`);
+          emitValue(outArr, 'PRINTLN:', m[1]);
         } else if ((m = stmt.match(/^Serial\.print\s*\(\s*(.*)\s*\)/))) {
-          outArr.push(`PRINT:${normalizeExpr(m[1])}`);
+          emitValue(outArr, 'PRINT:', m[1]);
         } else if ((m = stmt.match(/^WiFi\.begin\s*\(\s*([^,]+)\s*,\s*([^)]+)\s*\)/))) {
           outArr.push(`WIFI:${resolveToken(m[1])}:${resolveToken(m[2])}`);
         } else if ((m = stmt.match(/Blynk\.virtualWrite\s*\(\s*V?(\d+)\s*,\s*([^)]+)\s*\)/i))) {
@@ -376,7 +419,7 @@ function transpileInoToRuntimeScript(rawCode) {
             /^(?:(?:const\s+)?(?:int|long|float|double|String|bool|boolean|auto)\s+)?([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(.+)$/
           ))
         ) {
-          outArr.push(`SET:${m[1].trim()}:${normalizeExpr(m[2])}`);
+          emitValue(outArr, `SET:${m[1].trim()}:`, m[2]);
         }
       }
 
@@ -461,7 +504,9 @@ function transpileInoToRuntimeScript(rawCode) {
     ...blynkInstructions,
     '===END===',
   ];
-  return scriptLines.join('\n') + '\n';
+  const program = scriptLines.join('\n') + '\n';
+  if (Buffer.byteLength(program) >= SLOT_SIZE) throw new Error('Program melebihi kapasitas runtime ESP. Gunakan compiler lokal.');
+  return program;
 }
 
 // Recompute ESP32 image XOR checksum + SHA256 appended hash after patching .rodata slot

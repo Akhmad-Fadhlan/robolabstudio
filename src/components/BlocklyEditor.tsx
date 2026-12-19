@@ -5712,7 +5712,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       if (lang === 'arduino') return `Serial.read()`;
       return `robot.serial_read()`;
     }
-    if (block.type === 'robolab_logic_compare') {
+    if (block.type === 'robolab_logic_compare' || block.type === 'logic_compare') {
       const aBlock = block.getInputTargetBlock('A');
       const bBlock = block.getInputTargetBlock('B');
       const op = block.getFieldValue('OP');
@@ -5733,8 +5733,8 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       const aBlock = block.getInputTargetBlock('A');
       const bBlock = block.getInputTargetBlock('B');
       const op = block.getFieldValue('OP');
-      const aVal = aBlock ? getBlockValue(aBlock, lang) : 'false';
-      const bVal = bBlock ? getBlockValue(bBlock, lang) : 'false';
+      const aVal = aBlock ? getBlockValue(aBlock, lang) : (lang === 'arduino' ? 'false' : 'False');
+      const bVal = bBlock ? getBlockValue(bBlock, lang) : (lang === 'arduino' ? 'false' : 'False');
       
       let opSign = lang === 'arduino' ? '&&' : 'and';
       if (op === 'OR') opSign = lang === 'arduino' ? '||' : 'or';
@@ -5743,7 +5743,7 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
     }
     if (block.type === 'logic_negate') {
       const aBlock = block.getInputTargetBlock('BOOL');
-      const aVal = aBlock ? getBlockValue(aBlock, lang) : 'false';
+      const aVal = aBlock ? getBlockValue(aBlock, lang) : (lang === 'arduino' ? 'false' : 'False');
       if (lang === 'arduino') return `!(${aVal})`;
       return `not (${aVal})`;
     }
