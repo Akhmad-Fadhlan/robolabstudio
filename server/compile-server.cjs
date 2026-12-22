@@ -27,7 +27,7 @@ const writeBlynkVirtualPin = blynkBridge ? blynkBridge.writeBlynkVirtualPin : bl
 const pollBlynkSession = blynkBridge ? blynkBridge.pollBlynkSession : blynkUnavailable;
 const disconnectBlynkHardware = blynkBridge ? blynkBridge.disconnectBlynkHardware : () => ({ success: true, connected: false });
 
-const BRIDGE_VERSION = '1.5.2';
+const BRIDGE_VERSION = '1.5.3';
 const PORT = Number(process.env.ROBOLAB_COMPILE_PORT || process.env.PORT) || 3001;
 // If the preferred port is taken by another program, the bridge moves to the next free port
 // (the browser scans 3001-3010 and finds it automatically).
@@ -242,7 +242,7 @@ function hasInstalledPlatformInDir(dataDir, vendor, arch = '') {
       if (!fs.existsSync(archPath)) continue;
       const versions = fs.readdirSync(archPath, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
       for (const ver of versions) {
-        if (fs.existsSync(path.join(archPath, ver, 'boards.txt'))) {
+        if (fs.existsSync(path.join(archPath, ver, 'boards.txt')) && fs.existsSync(path.join(archPath, ver, 'platform.txt'))) {
           return true;
         }
       }
@@ -525,6 +525,10 @@ function killProcessTree(child) {
 function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, isAborted = null, idleTimeoutMs = 0) {
   return new Promise((resolve) => {
     const cliPath = getArduinoCliPath();
+    // Use the same board index for discovery, installation, compilation and upload.
+    if (fqbn.startsWith('esp8266:esp8266:') && !args.includes('--additional-urls')) {
+      args = [...args, ...getAdditionalUrlArgsForCore('esp8266:esp8266')];
+    }
     const child = spawn(cliPath, args, { env: getCliEnv(fqbn), windowsHide: true });
     let stdoutText = '';
     let stderrText = '';
@@ -967,7 +971,10 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
         if (instRes.aborted) {
           return { ok: false, aborted: true, error: 'Instalasi core dibatalkan.' };
         }
-        if (!instRes.success && !isCoreInstalledLocally(fqbn)) {
+        if (!instRes.success && (isEsp8266 || !isCoreInstalledLocally(fqbn))) {
+          if (isEsp8266 && !idxRes.success) {
+            return {ok:false, error:'Indeks ESP8266 tidak dapat diperbarui. Periksa koneksi ke ' + CORE_ADDITIONAL_URLS[coreToInstall] + ' lalu ulangi Verify.'};
+          }
           recordBridgeEvent('error', `Gagal memasang platform core '${coreToInstall}'`);
           if (instRes.timedOut) {
             return {
@@ -1048,7 +1055,7 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
     let res = await runCli(compileArgs, logs, compileTimeoutMs, fqbn, onLogChunk, isAborted, 300000);
 
     // Check if failure was due to cc1plus.exe OOM, missing ld_h, or parallel race (NOT a user sketch syntax error, missing header, or missing platform)
-    const stderrStr = res.stderr || '';
+    const stderrStr = [res.stderr, res.stdout].join('\n');
     const isMissingPlatform =
       /Platform '([^']+)' not found|Platform ([a-zA-Z0-9_:]+) is not found|platform not installed/i.test(stderrStr);
     const isMissingHeader = /fatal error:\s*[a-zA-Z0-9_\-]+\.h:\s*No such file or directory/i.test(stderrStr);

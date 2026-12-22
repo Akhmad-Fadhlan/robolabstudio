@@ -343,6 +343,19 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
             </div>
           </div>
 
+          <details className={`rounded-xl border p-4 text-sm ${subtleBg}`}>
+            <summary className="cursor-pointer font-semibold">Perbaiki ESP8266</summary>
+            <p className="my-2">Jika muncul “Platform esp8266:esp8266 not found”, tutup Bridge dan pastikan internet aktif.</p>
+            {detectedOS === 'windows' ? <>
+              <a className="inline-flex py-2 font-semibold underline" href="/downloads/RoboLab-ESP8266-Repair-1.5.3.zip" download>Unduh perbaikan Windows (.zip)</a>
+              <p>Ekstrak semua file, jalankan Perbaiki-ESP8266.cmd, lalu tunggu hasil uji kompilasi. Setelah berhasil, buka kembali Bridge dan klik Verify.</p>
+            </> : <>
+              <p>Jalankan perintah berikut di Terminal dengan Arduino CLI yang dipakai Bridge, lalu buka kembali Bridge dan klik Verify.</p>
+              <pre className="mt-2 overflow-x-auto text-xs">{`arduino-cli core update-index --additional-urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+arduino-cli core install esp8266:esp8266 --additional-urls https://arduino.esp8266.com/stable/package_esp8266com_index.json`}</pre>
+            </>}
+          </details>
+
           {/* Diagnostic & Browser Unblock Helper when bridge is offline */}
           {!isOnline && (
             <div

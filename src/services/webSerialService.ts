@@ -2723,14 +2723,19 @@ async function runHardwareAction(params: {
     }
 
     let result: any = null;
+    let missing8266 = false;
+    const compileLog: HardwareLogCallback = entry => {
+      if (/platform\s+['"]?esp8266:esp8266['"]?\s+(?:is )?not found/i.test(entry.text)) missing8266 = true;
+      onLog(entry);
+    };
     const compileCt = response.headers.get('content-type') || '';
     if (compileCt.includes('application/x-ndjson') && response.body) {
-      result = await readNdjsonStream(response.body, onLog);
+      result = await readNdjsonStream(response.body, compileLog);
     } else {
       result = await response.json();
       if (Array.isArray(result.logs)) {
         for (const l of result.logs) {
-          onLog({ text: l.text, type: l.type || 'stdout' });
+          compileLog({ text: l.text, type: l.type || 'stdout' });
         }
       }
     }
@@ -2741,7 +2746,9 @@ async function runHardwareAction(params: {
       }
       onProgress?.(100);
       const localResponse = /^http:\/\/(?:127\.0\.0\.1|localhost):/.test(response.url);
-      const compileErrMsg = result?.code === 'NATIVE_COMPILER_REQUIRED' && localResponse
+      const compileErrMsg = missing8266 && is8266Target(board) && /^(Kompilasi gagal\.?|.*platform.*not found.*)$/i.test(result?.error || 'Kompilasi gagal.')
+        ? 'Core ESP8266 belum dikenali. Buka Compiler Bridge → Perbaiki ESP8266, lalu ulangi Verify.'
+        : result?.code === 'NATIVE_COMPILER_REQUIRED' && localResponse
         ? 'Bridge aktif, tetapi Arduino CLI lokal tidak tersedia untuk sketch ini. Periksa instalasi Arduino CLI dan core ' + board + ' pada komputer yang menjalankan Bridge.'
         : result?.error || 'Kompilasi gagal.';
       onLog({ text: `❌ ${compileErrMsg}`, type: 'error' });

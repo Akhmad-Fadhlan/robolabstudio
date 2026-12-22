@@ -27,7 +27,7 @@ const writeBlynkVirtualPin = blynkBridge ? blynkBridge.writeBlynkVirtualPin : bl
 const pollBlynkSession = blynkBridge ? blynkBridge.pollBlynkSession : blynkUnavailable;
 const disconnectBlynkHardware = blynkBridge ? blynkBridge.disconnectBlynkHardware : () => ({ success: true, connected: false });
 
-const BRIDGE_VERSION = '1.5.2';
+const BRIDGE_VERSION = '1.5.3';
 const PORT = Number(process.env.ROBOLAB_COMPILE_PORT || process.env.PORT) || 3001;
 // If the preferred port is taken by another program, the bridge moves to the next free port
 // (the browser scans 3001-3010 and finds it automatically).
@@ -242,7 +242,7 @@ function hasInstalledPlatformInDir(dataDir, vendor, arch = '') {
       if (!fs.existsSync(archPath)) continue;
       const versions = fs.readdirSync(archPath, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
       for (const ver of versions) {
-        if (fs.existsSync(path.join(archPath, ver, 'boards.txt'))) {
+        if (fs.existsSync(path.join(archPath, ver, 'boards.txt')) && fs.existsSync(path.join(archPath, ver, 'platform.txt'))) {
           return true;
         }
       }
@@ -525,6 +525,10 @@ function killProcessTree(child) {
 function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, isAborted = null, idleTimeoutMs = 0) {
   return new Promise((resolve) => {
     const cliPath = getArduinoCliPath();
+    // Use the same board index for discovery, installation, compilation and upload.
+    if (fqbn.startsWith('esp8266:esp8266:') && !args.includes('--additional-urls')) {
+      args = [...args, ...getAdditionalUrlArgsForCore('esp8266:esp8266')];
+    }
     const child = spawn(cliPath, args, { env: getCliEnv(fqbn), windowsHide: true });
     let stdoutText = '';
     let stderrText = '';
@@ -772,10 +776,13 @@ async function _executeCompileRequest(body, onLogChunk = null, isAborted = null)
   const tempDir = path.join(os.tmpdir(), 'RoboLabSketch');
   if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
 
-  // Remove old auxiliary files (except RoboLabSketch.ino) so removed files don't linger
+  // Keep unchanged headers and sources so Arduino CLI can reuse dependency timestamps.
+  const auxNames = new Set(Object.entries(files)
+    .filter(([name, content]) => typeof content === 'string' && /\.(?:c|cpp|h|hpp)$/i.test(name))
+    .map(([name]) => path.basename(name)));
   try {
     for (const f of fs.readdirSync(tempDir)) {
-      if (f !== 'RoboLabSketch.ino') {
+      if (f !== 'RoboLabSketch.ino' && !auxNames.has(f)) {
         const p = path.join(tempDir, f);
         if (fs.statSync(p).isFile()) fs.unlinkSync(p);
       }
@@ -848,7 +855,10 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
       ) {
         auxContent = (isEsp8266 ? '#include <ESP8266WiFi.h>\n' : '#include <WiFi.h>\n') + auxContent;
       }
-      fs.writeFileSync(path.join(tempDir, baseName), auxContent, 'utf-8');
+      const auxPath = path.join(tempDir, baseName);
+      if (!fs.existsSync(auxPath) || fs.readFileSync(auxPath, 'utf8') !== auxContent) {
+        fs.writeFileSync(auxPath, auxContent, 'utf8');
+      }
       hashContent += `\n// --- ${baseName} ---\n` + auxContent;
     }
   }
@@ -961,7 +971,10 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
         if (instRes.aborted) {
           return { ok: false, aborted: true, error: 'Instalasi core dibatalkan.' };
         }
-        if (!instRes.success && !isCoreInstalledLocally(fqbn)) {
+        if (!instRes.success && (isEsp8266 || !isCoreInstalledLocally(fqbn))) {
+          if (isEsp8266 && !idxRes.success) {
+            return {ok:false, error:'Indeks ESP8266 tidak dapat diperbarui. Periksa koneksi ke ' + CORE_ADDITIONAL_URLS[coreToInstall] + ' lalu ulangi Verify.'};
+          }
           recordBridgeEvent('error', `Gagal memasang platform core '${coreToInstall}'`);
           if (instRes.timedOut) {
             return {
@@ -1010,7 +1023,7 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
     let jobCount = Math.min(4, Math.max(1, Math.floor(cpuCount / 2)));
     if (freeMemMB < 600) {
       jobCount = 1;
-    } else if (isEsp32 || isEsp8266 || freeMemMB < 2500) {
+    } else if (isEsp32 || (isEsp8266 && freeMemMB < 4096) || freeMemMB < 2500) {
       // ESP32 core 3.x (ESP-IDF v5) consumes ~350MB RAM per compiler job. Limit to 2 jobs max to prevent thrashing.
       jobCount = Math.min(2, jobCount);
     }
@@ -1042,7 +1055,7 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
     let res = await runCli(compileArgs, logs, compileTimeoutMs, fqbn, onLogChunk, isAborted, 300000);
 
     // Check if failure was due to cc1plus.exe OOM, missing ld_h, or parallel race (NOT a user sketch syntax error, missing header, or missing platform)
-    const stderrStr = res.stderr || '';
+    const stderrStr = [res.stderr, res.stdout].join('\n');
     const isMissingPlatform =
       /Platform '([^']+)' not found|Platform ([a-zA-Z0-9_:]+) is not found|platform not installed/i.test(stderrStr);
     const isMissingHeader = /fatal error:\s*[a-zA-Z0-9_\-]+\.h:\s*No such file or directory/i.test(stderrStr);
@@ -1587,7 +1600,15 @@ async function handleUploadLocalRequest(body, onLogChunk = null, isAborted = nul
 
   // For ESP8266 Lolin / NodeMCU: use CH340-safe direct esptool uploader first (handles Windows 11 CH340 driver WinError 31 & Python 3 upload.py bug)
   if (isEsp8266) {
-    const directRes = await runEsp8266Ch340SafeUpload(targetComPort, buildDir, logs, '115200');
+    const slowPorts = global.__robolabSlow8266Ports ??= new Set();
+    const baud = slowPorts.has(targetComPort) ? '115200' : '460800';
+    logs.push({text: 'ESP8266 · ' + baud + ' baud', type:'info'});
+    let directRes = await runEsp8266Ch340SafeUpload(targetComPort, buildDir, logs, baud);
+    if (directRes && !directRes.success && baud !== '115200' && !isAborted?.()) {
+      logs.push({text:'Mengulang ESP8266 pada 115200 baud untuk koneksi ini.',type:'info'});
+      directRes = await runEsp8266Ch340SafeUpload(targetComPort, buildDir, logs, '115200');
+      if (directRes?.success) slowPorts.add(targetComPort);
+    }
     if (directRes && directRes.success) {
       logs.push({ text: `🎉 Upload ke ${board} (${targetComPort}) berhasil!`, type: 'success' });
       return { success: true, port: targetComPort, logs };
