@@ -4,8 +4,12 @@ const zlib = require('zlib');
 const { execFileSync, execSync } = require('child_process');
 const JSZip = require('jszip');
 
-const BRIDGE_VERSION = '1.6.0';
 const rootDir = path.resolve(__dirname, '..');
+const _serverSrc = fs.existsSync(path.join(rootDir, 'server', 'compile-server.cjs'))
+  ? fs.readFileSync(path.join(rootDir, 'server', 'compile-server.cjs'), 'utf8')
+  : '';
+const _verMatch = _serverSrc.match(/const\s+BRIDGE_VERSION\s*=\s*'([^']+)'/);
+const BRIDGE_VERSION = _verMatch ? _verMatch[1] : '1.5.3';
 const bridgeDir = path.join(rootDir, 'tools', 'robolab-compiler-bridge');
 const publicDownloadsDir = path.join(rootDir, 'public', 'downloads');
 const tmpDir = path.join(rootDir, 'tmp');

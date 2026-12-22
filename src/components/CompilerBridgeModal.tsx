@@ -233,7 +233,7 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
                       : 'bg-zinc-800/80 text-zinc-300 border-zinc-700'
                   }`}
                 >
-                  v1.5.2
+                  v1.5.3
                 </span>
               </div>
               <p className={`text-xs truncate ${mutedText}`}>
@@ -342,6 +342,31 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Outdated Bridge Version Upgrade Notice (e.g. v1.5.0/v1.5.1 missing ESP8266/ESP32 auto-URLs) */}
+          {isOnline && diagnostics?.version && (() => {
+            const parts = String(diagnostics.version).split('.').map(n => parseInt(n, 10) || 0);
+            const [maj = 0, min = 0, pat = 0] = parts;
+            return maj < 1 || (maj === 1 && (min < 5 || (min === 5 && pat < 3)));
+          })() && (
+            <div
+              className={`rounded-xl border px-4 py-3 flex items-start gap-2.5 text-xs ${
+                isLight
+                  ? 'bg-amber-50/90 border-amber-300 text-amber-950'
+                  : 'bg-amber-950/35 border-amber-700/60 text-amber-100'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <div className="font-semibold">
+                  Compiler Bridge versi lama terdeteksi (v{diagnostics.version}) — perbarui ke v1.5.3
+                </div>
+                <p className={isLight ? 'text-amber-900/90' : 'text-amber-200/85'}>
+                  Versi lama belum menyertakan URL indeks otomatis untuk board ESP8266 &amp; ESP32. Unduh dan jalankan ulang installer terbaru di bawah (atau gunakan menu <strong>Perbaiki ESP8266</strong>) agar kompilasi NodeMCU/ESP32 berjalan otomatis.
+                </p>
+              </div>
+            </div>
+          )}
 
           <details className={`rounded-xl border p-4 text-sm ${subtleBg}`}>
             <summary className="cursor-pointer font-semibold">Perbaiki ESP8266</summary>

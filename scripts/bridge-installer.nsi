@@ -64,8 +64,17 @@ Section "RoboLab Compiler Bridge" SecMain
   SectionIn RO
   SetOutPath "$INSTDIR"
 
+  ; Stop any older running bridge gracefully before upgrading files
+  IfFileExists "$INSTDIR\stop-bridge.bat" 0 +2
+    ExecWait '"$SYSDIR\cmd.exe" /c "$INSTDIR\stop-bridge.bat" --quiet'
+
   ; Copy all staged files
   File /r "${STAGE_DIR}\*.*"
+
+  ; Register official ESP8266 & ESP32 Board Manager URLs in arduino-cli config
+  IfFileExists "$INSTDIR\bin\arduino-cli.exe" 0 +3
+    ExecWait '"$INSTDIR\bin\arduino-cli.exe" config init --overwrite'
+    ExecWait '"$INSTDIR\bin\arduino-cli.exe" config add board_manager.additional_urls https://arduino.esp8266.com/stable/package_esp8266com_index.json https://espressif.github.io/arduino-esp32/package_esp32_index.json'
 
   ; Save install path and Add/Remove Programs uninstaller registration (user-space HKCU)
   WriteRegStr HKCU "Software\RoboLabStudio\CompilerBridge" "InstallDir" "$INSTDIR"

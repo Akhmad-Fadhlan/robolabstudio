@@ -329,6 +329,10 @@ function getCliEnv(fqbn = '') {
   if (!env.ARDUINO_NETWORK_CONNECTION_TIMEOUT) {
     env.ARDUINO_NETWORK_CONNECTION_TIMEOUT = '600s';
   }
+  const coreKey = (fqbn || '').split(':').slice(0, 2).join(':');
+  if (CORE_ADDITIONAL_URLS[coreKey] && !env.ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS) {
+    env.ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS = CORE_ADDITIONAL_URLS[coreKey];
+  }
 
   const candidateUserDirs = [
     yamlUserDir,
@@ -525,9 +529,10 @@ function killProcessTree(child) {
 function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, isAborted = null, idleTimeoutMs = 0) {
   return new Promise((resolve) => {
     const cliPath = getArduinoCliPath();
-    // Use the same board index for discovery, installation, compilation and upload.
-    if (fqbn.startsWith('esp8266:esp8266:') && !args.includes('--additional-urls')) {
-      args = [...args, ...getAdditionalUrlArgsForCore('esp8266:esp8266')];
+    // Use the same 3rd-party board index for discovery, installation, compilation and upload across ESP8266/ESP32/RP2040/STM32.
+    const coreKey = (fqbn || '').split(':').slice(0, 2).join(':');
+    if (CORE_ADDITIONAL_URLS[coreKey] && !args.includes('--additional-urls')) {
+      args = [...args, ...getAdditionalUrlArgsForCore(coreKey)];
     }
     const child = spawn(cliPath, args, { env: getCliEnv(fqbn), windowsHide: true });
     let stdoutText = '';

@@ -9,9 +9,19 @@ set "DEST_DIR=%LOCALAPPDATA%\RoboLabCompilerBridge"
 echo Menyiapkan RoboLab Compiler Bridge di %DEST_DIR% ...
 if not exist "%DEST_DIR%" mkdir "%DEST_DIR%"
 
+if exist "%DEST_DIR%\stop-bridge.bat" (
+    call "%DEST_DIR%\stop-bridge.bat" >nul 2>&1
+)
+
 if /i not "%SRC_DIR%"=="%DEST_DIR%" (
     echo Menyalin berkas toolchain dan pustaka...
     xcopy "%SRC_DIR%\*" "%DEST_DIR%\" /E /I /Y /Q >nul
+)
+
+if exist "%DEST_DIR%\bin\arduino-cli.exe" (
+    echo Mendaftarkan indeks board ESP8266 ^& ESP32...
+    "%DEST_DIR%\bin\arduino-cli.exe" config init --overwrite >nul 2>&1
+    "%DEST_DIR%\bin\arduino-cli.exe" config add board_manager.additional_urls https://arduino.esp8266.com/stable/package_esp8266com_index.json https://espressif.github.io/arduino-esp32/package_esp32_index.json >nul 2>&1
 )
 
 echo Membuat pintasan Desktop...
