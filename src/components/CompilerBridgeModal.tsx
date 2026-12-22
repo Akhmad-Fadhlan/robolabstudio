@@ -159,26 +159,28 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
       ? window.location.origin
       : 'https://robolabstudios.vercel.app';
 
+  const bridgeRelease = '1.5.3';
+
   const commands: Record<ShellTab, { label: string; hint: string; cmd: string }> = {
     powershell: {
       label: 'PowerShell',
-      hint: 'Tempel di PowerShell atau Windows Terminal:',
-      cmd: `$d="$env:LOCALAPPDATA\\RoboLabCompilerBridge"; $z="$env:TEMP\\robolab-bridge.zip"; mkdir $d -Force|Out-Null; curl.exe -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-Windows.zip" -o $z; tar.exe -xf $z -C $d; rm $z -Force; & "$d\\start-bridge.bat"`,
+      hint: 'Tempel di PowerShell atau Windows Terminal (otomatis memperbarui ke v1.5.3):',
+      cmd: `foreach($p in 3001..3010){try{irm "http://127.0.0.1:$p/api/shutdown" -Method Post -TimeoutSec 1|Out-Null}catch{}}; $d="$env:LOCALAPPDATA\\RoboLabCompilerBridge"; $z="$env:TEMP\\robolab-bridge.zip"; mkdir $d -Force|Out-Null; curl.exe -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-Windows.zip?v=${bridgeRelease}" -o $z; tar.exe -xf $z -C $d; rm $z -Force; & "$d\\install-bridge.bat"`,
     },
     cmd: {
       label: 'Command Prompt',
-      hint: 'Tempel di Command Prompt (CMD) Windows 10/11:',
-      cmd: `mkdir "%LOCALAPPDATA%\\RoboLabCompilerBridge" 2>nul & curl -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-Windows.zip" -o "%TEMP%\\robolab-bridge.zip" && tar -xf "%TEMP%\\robolab-bridge.zip" -C "%LOCALAPPDATA%\\RoboLabCompilerBridge" && del /q "%TEMP%\\robolab-bridge.zip" && "%LOCALAPPDATA%\\RoboLabCompilerBridge\\start-bridge.bat"`,
+      hint: 'Tempel di Command Prompt (CMD) Windows 10/11 (otomatis memperbarui ke v1.5.3):',
+      cmd: `(if exist "%LOCALAPPDATA%\\RoboLabCompilerBridge\\stop-bridge.bat" call "%LOCALAPPDATA%\\RoboLabCompilerBridge\\stop-bridge.bat" --quiet) & mkdir "%LOCALAPPDATA%\\RoboLabCompilerBridge" 2>nul & curl -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-Windows.zip?v=${bridgeRelease}" -o "%TEMP%\\robolab-bridge.zip" && tar -xf "%TEMP%\\robolab-bridge.zip" -C "%LOCALAPPDATA%\\RoboLabCompilerBridge" && del /q "%TEMP%\\robolab-bridge.zip" && call "%LOCALAPPDATA%\\RoboLabCompilerBridge\\install-bridge.bat"`,
     },
     macos: {
       label: 'macOS',
-      hint: 'Tempel di Terminal macOS:',
-      cmd: `curl -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-macOS.zip" -o /tmp/robolab-bridge.zip && mkdir -p ~/RoboLabBridge && unzip -oq /tmp/robolab-bridge.zip -d ~/RoboLabBridge && rm -f /tmp/robolab-bridge.zip && chmod +x ~/RoboLabBridge/start-bridge.sh ~/RoboLabBridge/start-bridge.command && ~/RoboLabBridge/start-bridge.sh`,
+      hint: 'Tempel di Terminal macOS (otomatis memperbarui ke v1.5.3):',
+      cmd: `for p in {3001..3010}; do curl -s -X POST "http://127.0.0.1:$p/api/shutdown" >/dev/null 2>&1 || true; done; pkill -f "compile-server.cjs" 2>/dev/null || true; rm -rf /tmp/robolab-bridge-mac ~/RoboLabBridge && curl -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-macOS.zip?v=${bridgeRelease}" -o /tmp/robolab-bridge.zip && unzip -oq /tmp/robolab-bridge.zip -d /tmp/robolab-bridge-mac && rm -f /tmp/robolab-bridge.zip && bash "/tmp/robolab-bridge-mac/RoboLab-Compiler-Bridge-macOS/Install RoboLab Bridge.command" --auto && rm -rf /tmp/robolab-bridge-mac`,
     },
     linux: {
       label: 'Linux',
       hint: 'Tempel di Terminal Linux:',
-      cmd: `mkdir -p ~/RoboLabBridge && curl -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz" | tar -xz -C ~/RoboLabBridge && chmod +x ~/RoboLabBridge/start-bridge.sh && ~/RoboLabBridge/start-bridge.sh`,
+      cmd: `pkill -f "compile-server.cjs" 2>/dev/null || true; rm -rf /tmp/robolab-bridge-linux && mkdir -p /tmp/robolab-bridge-linux && curl -fsSL "${siteOrigin}/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz?v=${bridgeRelease}" | tar -xz --strip-components=1 -C /tmp/robolab-bridge-linux && bash /tmp/robolab-bridge-linux/install.sh && rm -rf /tmp/robolab-bridge-linux`,
     },
   };
 
@@ -522,7 +524,7 @@ arduino-cli core install esp8266:esp8266 --additional-urls https://arduino.esp82
 
               <div className={`space-y-2 pt-3 border-t ${isLight ? 'border-zinc-200' : 'border-zinc-800'}`}>
                 <a
-                  href="/downloads/RoboLab-Compiler-Bridge-Setup.exe"
+                  href={`/downloads/RoboLab-Compiler-Bridge-Setup.exe?v=${bridgeRelease}`}
                   download="RoboLab-Compiler-Bridge-Setup.exe"
                   className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-white font-semibold text-xs transition cursor-pointer hover:opacity-95 shadow-sm"
                   style={{ background: 'var(--accent-gradient, #2563eb)' }}
@@ -666,7 +668,7 @@ arduino-cli core install esp8266:esp8266 --additional-urls https://arduino.esp82
 
               <div className={`space-y-2 pt-3 border-t ${isLight ? 'border-zinc-200' : 'border-zinc-800'}`}>
                 <a
-                  href="/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz"
+                  href={`/downloads/RoboLab-Compiler-Bridge-Linux.tar.gz?v=${bridgeRelease}`}
                   download="RoboLab-Compiler-Bridge-Linux.tar.gz"
                   className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs transition cursor-pointer"
                 >

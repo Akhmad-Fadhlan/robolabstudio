@@ -591,6 +591,9 @@ fi
 TARGET_APP="$TARGET_DIR/$APP_NAME"
 
 echo "[1/4] Memasang '$APP_NAME' ke $TARGET_DIR..."
+for p in 3001 3002 3003 3004 3005 3006 3007 3008 3009 3010; do
+    /usr/bin/curl -s -X POST "http://127.0.0.1:$p/api/shutdown" >/dev/null 2>&1 || true
+done
 pkill -f "compile-server.cjs" 2>/dev/null || true
 rm -rf "$TARGET_APP"
 cp -R "$SRC_APP" "$TARGET_APP"
@@ -626,8 +629,12 @@ if [ ! -x "$DATA_DIR/bin/arduino-cli" ] && ! command -v arduino-cli >/dev/null 2
 fi
 if [ -x "$DATA_DIR/bin/arduino-cli" ]; then
     echo "      Arduino CLI siap di $DATA_DIR/bin/arduino-cli"
+    "$DATA_DIR/bin/arduino-cli" config init --overwrite >/dev/null 2>&1 || true
+    "$DATA_DIR/bin/arduino-cli" config add board_manager.additional_urls https://arduino.esp8266.com/stable/package_esp8266com_index.json https://espressif.github.io/arduino-esp32/package_esp32_index.json >/dev/null 2>&1 || true
 elif command -v arduino-cli >/dev/null 2>&1; then
     echo "      Arduino CLI siap di $(command -v arduino-cli)"
+    arduino-cli config init --overwrite >/dev/null 2>&1 || true
+    arduino-cli config add board_manager.additional_urls https://arduino.esp8266.com/stable/package_esp8266com_index.json https://espressif.github.io/arduino-esp32/package_esp32_index.json >/dev/null 2>&1 || true
 else
     echo "      Catatan: Arduino CLI akan dicoba unduh ulang saat aplikasi dibuka."
 fi
@@ -774,7 +781,8 @@ function copyBridgeRuntime(destDir) {
 }
 
 async function main() {
-  console.log(`[1/7] Preparing RoboLab Compiler Bridge v${BRIDGE_VERSION}...`);
+  const macOnly = process.argv.includes('--mac-only');
+  console.log(`[1/7] Preparing RoboLab Compiler Bridge v${BRIDGE_VERSION}${macOnly ? ' (macOS only)' : ''}...`);
   ensureDir(bridgeDir);
   ensureDir(publicDownloadsDir);
   ensureDir(tmpDir);
@@ -826,6 +834,7 @@ async function main() {
     fs.copyFileSync(cliSrc, path.join(binDir, 'arduino-cli.exe'));
   }
 
+  if (!macOnly) {
   console.log('[2/7] Copying and sanitizing Arduino C++ libraries...');
   const libSrc = path.join(rootDir, 'resources', 'arduino-data', 'libraries');
   const libDest = path.join(bridgeDir, 'arduino-data', 'libraries');
@@ -926,6 +935,7 @@ async function main() {
   }
 
   try { fs.rmSync(winStage, { recursive: true, force: true }); } catch {}
+  }
 
   // ── Native macOS Package (.app bundle + .command installer inside ZIP) ───
   console.log('[5/7] Building native macOS package (.app bundle + installer)...');
@@ -956,6 +966,7 @@ async function main() {
   console.log(`      * macOS ZIP  : ${(fs.statSync(macZip).size / 1024 / 1024).toFixed(2)} MB (contains RoboLab Compiler Bridge.app)`);
   try { fs.rmSync(macStage, { recursive: true, force: true }); } catch {}
 
+  if (!macOnly) {
   // ── Native Linux Packages (.deb + .tar.gz + .zip) ────────────────────────
   console.log('[6/7] Building native Linux packages (.deb, .tar.gz, .zip)...');
 
@@ -1029,6 +1040,7 @@ async function main() {
 
   try { fs.rmSync(linuxStage, { recursive: true, force: true }); } catch {}
   try { fs.rmSync(debStage, { recursive: true, force: true }); } catch {}
+  }
 
   console.log('[7/7] Done — all RoboLab Compiler Bridge packages built.');
 }
