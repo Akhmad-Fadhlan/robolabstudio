@@ -1,0 +1,1 @@
+Tutup Bridge dan Arduino IDE, ekstrak seluruh isi ZIP, lalu jalankan Perbaiki-ESP8266.cmd di Windows. Perlu internet dan Arduino CLI dari Bridge atau Arduino IDE. Tunggu BERHASIL, buka Bridge dan ulangi Verify. UjiNodeMCU hanya dikompilasi, tidak diunggah.
