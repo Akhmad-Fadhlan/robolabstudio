@@ -1603,12 +1603,23 @@ async function handleUploadLocalRequest(body, onLogChunk = null, isAborted = nul
     type: 'info',
   });
 
+  const isPortBusyOutput = (r) =>
+    /access is denied|permissionerror|could not open port|resource busy|already open|can't open device|ser_open\(\)|device or resource busy/i.test(
+      `${r?.stdout || ''}\n${r?.stderr || ''}`
+    );
+
   // For ESP8266 Lolin / NodeMCU: use CH340-safe direct esptool uploader first (handles Windows 11 CH340 driver WinError 31 & Python 3 upload.py bug)
   if (isEsp8266) {
     const slowPorts = global.__robolabSlow8266Ports ??= new Set();
     const baud = slowPorts.has(targetComPort) ? '115200' : '460800';
     logs.push({text: 'ESP8266 · ' + baud + ' baud', type:'info'});
     let directRes = await runEsp8266Ch340SafeUpload(targetComPort, buildDir, logs, baud);
+    if (directRes && !directRes.success && isPortBusyOutput(directRes) && !isAborted?.()) {
+      logs.push({ text: `⏳ Port ${targetComPort} masih dilepas oleh sistem, menunggu dan mencoba ulang otomatis...`, type: 'info' });
+      await stopLocalSerialMonitor();
+      await new Promise((r) => setTimeout(r, 900));
+      directRes = await runEsp8266Ch340SafeUpload(targetComPort, buildDir, logs, baud);
+    }
     if (directRes && !directRes.success && baud !== '115200' && !isAborted?.()) {
       logs.push({text:'Mengulang ESP8266 pada 115200 baud untuk koneksi ini.',type:'info'});
       directRes = await runEsp8266Ch340SafeUpload(targetComPort, buildDir, logs, '115200');
@@ -1657,6 +1668,17 @@ async function handleUploadLocalRequest(body, onLogChunk = null, isAborted = nul
   }
 
   let res = await runCli(uploadArgs, logs, 180000, fqbn, onLogChunk, isAborted);
+
+  // If the OS had just closed the serial handle (Web Serial / Serial Monitor), wait briefly and retry once
+  if (!res.success && isPortBusyOutput(res) && !isAborted?.()) {
+    logs.push({
+      text: `⏳ Port ${targetComPort} terdeteksi masih terbuka di sistem, melepas dan mencoba ulang otomatis...`,
+      type: 'info',
+    });
+    await stopLocalSerialMonitor();
+    await new Promise((r) => setTimeout(r, 900));
+    res = await runCli(uploadArgs, logs, 180000, fqbn, onLogChunk, isAborted);
+  }
 
   // Fallback for ESP8266 Lolin / NodeMCU on CH340/CP2102 if first upload attempt failed
   if (!res.success && isEsp8266) {
@@ -2290,7 +2312,7 @@ function startCompileServer(port = PORT) {
   server.setTimeout(0);
   let attempt = 0;
 
-  const isRoboLabOnPort = (p) =>
+  const probeRoboLabOnPort = (p) =>
     new Promise((resolve) => {
       const probe = http.get({ host: '127.0.0.1', port: p, path: '/api/health', timeout: 1200 }, (r) => {
         let body = '';
@@ -2298,15 +2320,38 @@ function startCompileServer(port = PORT) {
         r.on('end', () => {
           try {
             const j = JSON.parse(body);
-            resolve(Boolean(j && j.ok && /RoboLab/i.test(String(j.service || ''))));
+            const isRoboLab = Boolean(j && j.ok && /RoboLab/i.test(String(j.service || '')));
+            resolve({ isRoboLab, version: typeof j?.version === 'string' ? j.version : '' });
           } catch {
-            resolve(false);
+            resolve({ isRoboLab: false, version: '' });
           }
         });
       });
-      probe.on('timeout', () => { probe.destroy(); resolve(false); });
-      probe.on('error', () => resolve(false));
+      probe.on('timeout', () => { probe.destroy(); resolve({ isRoboLab: false, version: '' }); });
+      probe.on('error', () => resolve({ isRoboLab: false, version: '' }));
     });
+
+  const compareSemver = (a, b) => {
+    const pa = String(a || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return 0;
+  };
+
+  const requestShutdownOnPort = (p) =>
+    new Promise((resolve) => {
+      const req = http.request({ host: '127.0.0.1', port: p, path: '/api/shutdown', method: 'POST', timeout: 1200 }, (r) => {
+        r.resume();
+        r.on('end', () => resolve(true));
+      });
+      req.on('timeout', () => { req.destroy(); resolve(false); });
+      req.on('error', () => resolve(false));
+      req.end();
+    });
+
+  const takeoverTried = new Set();
 
   const tryListen = (p) => {
     // SECURITY: bind to loopback only so other machines on the LAN cannot reach the bridge.
@@ -2355,15 +2400,27 @@ function startCompileServer(port = PORT) {
   server.on('error', async (err) => {
     if (err && (err.code === 'EADDRINUSE' || err.code === 'EACCES')) {
       const busyPort = port + attempt;
-      if (err.code === 'EADDRINUSE' && (await isRoboLabOnPort(busyPort))) {
-        const existingUrl = `http://127.0.0.1:${busyPort}`;
-        console.log(`  RoboLab Compiler Bridge sudah berjalan di ${existingUrl}`);
-        global.__robolabBridgePort = busyPort;
-        if (process.env.ROBOLAB_OPEN_DASHBOARD === '1') {
-          openDashboardInBrowser(existingUrl);
-          setTimeout(() => process.exit(0), 250);
+      if (err.code === 'EADDRINUSE') {
+        const existing = await probeRoboLabOnPort(busyPort);
+        if (existing.isRoboLab) {
+          // If an older Bridge version is still occupying this port, shut it down cleanly and take over
+          if (!takeoverTried.has(busyPort) && compareSemver(existing.version, BRIDGE_VERSION) < 0) {
+            takeoverTried.add(busyPort);
+            console.log(`  Menemukan RoboLab Bridge versi lama (v${existing.version || 'unknown'}) di port ${busyPort}, mengganti ke v${BRIDGE_VERSION}...`);
+            await requestShutdownOnPort(busyPort);
+            await new Promise((r) => setTimeout(r, 650));
+            tryListen(busyPort);
+            return;
+          }
+          const existingUrl = `http://127.0.0.1:${busyPort}`;
+          console.log(`  RoboLab Compiler Bridge sudah berjalan di ${existingUrl}`);
+          global.__robolabBridgePort = busyPort;
+          if (process.env.ROBOLAB_OPEN_DASHBOARD === '1') {
+            openDashboardInBrowser(existingUrl);
+            setTimeout(() => process.exit(0), 250);
+          }
+          return;
         }
-        return;
       }
       attempt += 1;
       if (attempt < PORT_FALLBACK_COUNT) {

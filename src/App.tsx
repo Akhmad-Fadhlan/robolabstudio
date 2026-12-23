@@ -8936,13 +8936,18 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     const isArduinoOrEsp = !isPython && board !== 'BBC micro:bit';
 
     if (action === 'upload' && !req && !isLocalBridgeOnline && isArduinoOrEsp && !port?.startsWith("WebUSB-") && !bypassBridgePrompt) {
-      let skipPrompt = false;
-      try {
-        skipPrompt = localStorage.getItem('robolab_skip_bridge_upload_prompt') === 'true';
-      } catch {}
-      if (!skipPrompt) {
-        setShowUploadBridgePrompt(true);
-        return;
+      // Re-check Local Bridge immediately under this user click gesture (detects newly-started v1.5.3
+      // bridges and allows Chromium's Local Network Access prompt to appear cleanly).
+      const liveBridgeOnline = await checkBridgeStatus(true);
+      if (!liveBridgeOnline) {
+        let skipPrompt = false;
+        try {
+          skipPrompt = localStorage.getItem('robolab_skip_bridge_upload_prompt') === 'true';
+        } catch {}
+        if (!skipPrompt) {
+          setShowUploadBridgePrompt(true);
+          return;
+        }
       }
     }
     const sketchPath = fileExtension(activeFile) === 'ino' ? activeFile

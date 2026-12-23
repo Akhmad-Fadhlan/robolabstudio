@@ -387,7 +387,9 @@ arduino-cli core install esp8266:esp8266 --additional-urls https://arduino.esp82
           {!isOnline && (
             <div
               className={`rounded-xl border px-4 py-3 space-y-2.5 ${
-                diagnostics?.suspectedCause === 'permission_denied' || diagnostics?.suspectedCause === 'browser_blocked'
+                diagnostics?.suspectedCause === 'permission_denied' ||
+                diagnostics?.suspectedCause === 'permission_prompt' ||
+                diagnostics?.suspectedCause === 'browser_blocked'
                   ? isLight
                     ? 'bg-amber-50/90 border-amber-300 text-amber-950'
                     : 'bg-amber-950/30 border-amber-700/60 text-amber-100'
@@ -395,7 +397,9 @@ arduino-cli core install esp8266:esp8266 --additional-urls https://arduino.esp82
               }`}
             >
               <div className="flex items-start gap-2.5">
-                {diagnostics?.suspectedCause === 'permission_denied' || diagnostics?.suspectedCause === 'browser_blocked' ? (
+                {diagnostics?.suspectedCause === 'permission_denied' ||
+                diagnostics?.suspectedCause === 'permission_prompt' ||
+                diagnostics?.suspectedCause === 'browser_blocked' ? (
                   <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                 ) : (
                   <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
@@ -403,21 +407,25 @@ arduino-cli core install esp8266:esp8266 --additional-urls https://arduino.esp82
                 <div className="text-xs space-y-1 min-w-0 flex-1">
                   <div className="font-semibold">
                     {diagnostics?.suspectedCause === 'permission_denied'
-                      ? 'Browser memblokir izin Akses Jaringan Lokal (Local Network Access)'
+                      ? 'Browser memblokir izin Apps on device / Local Network Access'
+                      : diagnostics?.suspectedCause === 'permission_prompt'
+                      ? 'Browser menunggu izin Apps on device / Local Network Access'
                       : diagnostics?.browserHint === 'brave_shields'
                       ? 'Brave Shields mungkin memblokir koneksi ke 127.0.0.1 / localhost'
                       : diagnostics?.browserHint === 'safari_mixed'
                       ? 'Safari membatasi akses dari HTTPS ke localhost'
-                      : 'Compiler sudah aktif di laptop tetapi belum terbaca di web?'}
+                      : 'Compiler v1.5.3 sudah aktif di laptop tetapi belum terbaca di web?'}
                   </div>
                   <p className={`leading-relaxed ${isLight ? 'text-zinc-700' : 'text-zinc-300'}`}>
                     {diagnostics?.suspectedCause === 'permission_denied'
-                      ? 'Klik ikon pengaturan (di sebelah kiri alamat URL browser) → aktifkan "Local network access / Akses jaringan lokal" → muat ulang atau klik Cek Status.'
+                      ? 'Klik ikon pengaturan (di sebelah kiri alamat URL browser) → Site Settings → aktifkan "Apps on device" atau "Local network access / Akses jaringan lokal" → klik Cek Status.'
+                      : diagnostics?.suspectedCause === 'permission_prompt'
+                      ? 'Klik tombol "Cek Status" atau "Uji Port" di bawah, lalu pilih Izinkan (Allow) saat popup izin Apps on device / Local network access muncul di browser.'
                       : diagnostics?.browserHint === 'brave_shields'
                       ? 'Klik ikon singa Brave di kanan alamat URL → matikan Brave Shields khusus untuk situs RoboLab ini, lalu klik Cek Status.'
                       : diagnostics?.browserHint === 'safari_mixed'
                       ? 'Untuk pengalaman terbaik dengan USB & Compiler Lokal, buka RoboLab Studio di Google Chrome atau Microsoft Edge.'
-                      : 'Di Chrome / Edge terbaru, klik tombol "Cek Status" atau "Uji Port" di bawah lalu pilih Izinkan (Allow) jika muncul permintaan izin Local Network Access. Pastikan tidak terblokir Brave Shields / ekstensi ad-blocker.'}
+                      : 'Di Chrome / Edge terbaru, klik "Cek Status" atau "Uji Port" lalu pilih Izinkan (Allow) pada popup Apps on device / Local Network Access. Jika tetap tidak terbaca, klik ikon pengaturan di kiri URL → Site Settings → ubah "Apps on device" / "Local network access" ke Allow, dan pastikan tidak diblokir Brave Shields / ad-blocker.'}
                   </p>
                 </div>
               </div>

@@ -124,7 +124,7 @@ async function queryLocalNetworkPermission(): Promise<BridgeDiagnostics['permiss
   if (typeof navigator === 'undefined' || !navigator.permissions || typeof navigator.permissions.query !== 'function') {
     return 'unsupported';
   }
-  for (const name of ['local-network-access', 'loopback-network']) {
+  for (const name of ['loopback-network', 'local-network-access']) {
     try {
       const status = await navigator.permissions.query({ name: name as PermissionName });
       if (status && (status.state === 'granted' || status.state === 'prompt' || status.state === 'denied')) {
@@ -157,11 +157,22 @@ async function fetchLoopback(url: string, init: RequestInit = {}): Promise<Respo
       _supportsTargetAddressSpace = true;
       return resp;
     } catch (err: any) {
-      // Only disable targetAddressSpace if the browser explicitly rejected the option itself
+      // Never swallow explicit AbortError (timeout/cancel)
+      if (err?.name === 'AbortError' || init.signal?.aborted) {
+        throw err;
+      }
+      // On many Chromium / Edge / Brave / Arc / Firefox builds, passing targetAddressSpace: 'loopback'
+      // rejects with generic TypeError ('Failed to fetch') even though plain loopback fetch works.
+      // Always try a plain loopback fetch before declaring the bridge unreachable.
       const msg = String(err?.message || '');
       if (err?.name === 'TypeError' && /targetAddressSpace|addressSpace|Failed to execute 'fetch'/i.test(msg)) {
         _supportsTargetAddressSpace = false;
-      } else {
+      }
+      try {
+        const plainResp = await fetch(url, baseInit);
+        _supportsTargetAddressSpace = false;
+        return plainResp;
+      } catch {
         throw err;
       }
     }
@@ -185,9 +196,9 @@ async function probeBridgePort(
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
+    // Query string ?t=<stamp> already bypasses caches; avoid cache:'no-store' so strict proxies/extensions never trigger unnecessary CORS preflights
     const resp = await fetchLoopback(`http://${host}:${port}/api/health?t=${stamp}`, {
       signal: ctrl.signal,
-      cache: 'no-store',
     });
     clearTimeout(timer);
     if (!resp.ok) return { ok: false, error: `HTTP ${resp.status}` };
@@ -244,18 +255,24 @@ function raceFirstBridgeSuccess(
 
 async function runBridgeDiscovery(forceRefresh: boolean): Promise<boolean> {
   const now = Date.now();
+  const initialPermission = await queryLocalNetworkPermission();
+  // Always include default port 3001 in primaryPorts so a stale saved localStorage port (e.g. 3002) never delays finding a bridge on 3001
   const primaryPorts = Array.from(
     new Set([
       ...(_customBridgePort ? [_customBridgePort] : []),
       _bridgePort,
+      3001,
     ])
   );
 
-  // 1. Fast path: try preferred host first; if it hasn't answered within 120ms (or fails), race the
-  // alternate loopback host (localhost <-> 127.0.0.1) in parallel so fast laptops never make redundant calls
-  // while laptops where 127.0.0.1 hangs/is blocked recover in ~120ms instead of waiting 2.5s.
+  // 1. Fast path: try preferred host first; if it hasn't answered within 120ms (or immediately on forceRefresh),
+  // race the alternate loopback host (localhost <-> 127.0.0.1) in parallel so laptops where 127.0.0.1 hangs/is blocked recover immediately.
+  // When Chromium's Local Network Access ("Apps on device") permission is in 'prompt' state, give a generous timeout
+  // so the fetch is not aborted while the user is clicking "Allow" in the browser popup.
   const altHost: '127.0.0.1' | 'localhost' = _bridgeHost === '127.0.0.1' ? 'localhost' : '127.0.0.1';
-  const fastTimeout = forceRefresh ? 3800 : 2800;
+  const fastTimeout = initialPermission === 'prompt'
+    ? (forceRefresh ? 20000 : 10000)
+    : (forceRefresh ? 4500 : 3200);
   const primaryDone = new Promise<{ ok: true; info: ProbeSuccess } | { ok: false; error: string }>((resolve) => {
     let settled = false;
     let altStarted = false;
@@ -287,7 +304,7 @@ async function runBridgeDiscovery(forceRefresh: boolean): Promise<boolean> {
       }
     };
 
-    const staggerTimer = setTimeout(startAlt, 120);
+    const staggerTimer = setTimeout(startAlt, forceRefresh ? 0 : 120);
 
     for (const p of primaryPorts) {
       probeBridgePort(_bridgeHost, p, now, fastTimeout).then((res) => {
@@ -326,12 +343,14 @@ async function runBridgeDiscovery(forceRefresh: boolean): Promise<boolean> {
   }
 
   // 2. Fallback port scan: probe remaining ports (3001..3010) on BOTH localhost and 127.0.0.1 in parallel.
-  // Checking both hosts guarantees laptops where 127.0.0.1 is blocked (or localhost resolves to ::1) still detect port 3002..3010.
-  const otherPorts = BRIDGE_PORTS.filter((p) => !primaryPorts.includes(p));
+  // Skip the multi-port background scan while LNA permission is still 'prompt' so we do not spam rejected requests.
+  const otherPorts = (initialPermission === 'prompt' && !forceRefresh)
+    ? []
+    : BRIDGE_PORTS.filter((p) => !primaryPorts.includes(p));
   const fallbackProbes: Array<Promise<{ ok: true; info: ProbeSuccess } | { ok: false; error: string }>> = [];
   for (const p of otherPorts) {
-    fallbackProbes.push(probeBridgePort('127.0.0.1', p, now, 2600));
-    fallbackProbes.push(probeBridgePort('localhost', p, now, 2600));
+    fallbackProbes.push(probeBridgePort('127.0.0.1', p, now, 3500));
+    fallbackProbes.push(probeBridgePort('localhost', p, now, 3500));
   }
   const fallbackHit = await raceFirstBridgeSuccess(fallbackProbes);
   if (fallbackHit.ok) {
@@ -781,7 +800,12 @@ async function uniqueUsbKey(port: any): Promise<string | undefined> {
 }
 if (monitorChannel) monitorChannel.onmessage = async ({data}) => {
   const current = activeMonitorPort;
-  if (!current || hardwareBusy || data?.type !== 'release' || !data.key) return;
+  if (!current || hardwareBusy) return;
+  if (data?.type === 'release-all') {
+    await stopWebSerialMonitor();
+    return;
+  }
+  if (data?.type !== 'release' || !data.key) return;
   const key = await uniqueUsbKey(current);
   if (key === data.key && current === activeMonitorPort && !hardwareBusy) await stopWebSerialMonitor();
 };
@@ -860,15 +884,45 @@ async function tryOpenSerialPort(rawPort: any, baudRate = 115200, maxAttempts = 
       if (err?.name === 'SecurityError' || err?.name === 'NotAllowedError') throw new Error('Izin USB ditolak. Pilih ulang port dan izinkan akses browser.');
       if (rawPort.connected === false || disconnected.has(rawPort)) throw new Error('Perangkat USB terputus saat membuka port.');
       if (rawPort.readable && rawPort.writable && !rawPort.readable.locked && !rawPort.writable.locked) return true;
-      const transient = err?.name === 'NetworkError' || err?.name === 'InvalidStateError' || /failed to open serial port/i.test(msg);
+      const isAlreadyOpen = err?.name === 'InvalidStateError' || /already open/i.test(msg);
+      const transient = err?.name === 'NetworkError' || isAlreadyOpen || /failed to open serial port|access is denied|port.*busy|resource busy|device.*busy/i.test(msg);
       if (!transient || attempt + 1 === maxAttempts) {
         const detail = (err?.name || 'USB') + ': ' + msg;
         throw new PortOpenFailure('Port USB gagal dibuka setelah ' + (attempt + 1) + ' percobaan (' + detail + '). ' +
           'Tutup tab atau aplikasi lain jika sedang memakai port ini. Jika tetap gagal, sambungkan ulang USB dan pilih kembali port.');
       }
-      if (attempt === 0 && onLog && monitorChannel) {
-        const key = await uniqueUsbKey(rawPort);
-        if (key) monitorChannel.postMessage({type:'release',key});
+      // If Chromium still considers the SerialPort internally open (even when readable/writable look null after an error/close),
+      // force-close it cleanly before the next open() attempt so it does not loop on InvalidStateError forever.
+      if (isAlreadyOpen) {
+        try {
+          if (typeof rawPort.close === 'function') {
+            await bounded(rawPort.close(), 'menutup port', 2500).catch(() => {});
+          }
+        } catch {}
+      }
+      if (attempt === 0) {
+        if (monitorChannel) {
+          const key = await uniqueUsbKey(rawPort);
+          if (key) {
+            monitorChannel.postMessage({ type: 'release', key });
+          } else {
+            try {
+              const allPorts = await (navigator as any).serial?.getPorts?.();
+              if (!Array.isArray(allPorts) || allPorts.length <= 1) {
+                monitorChannel.postMessage({ type: 'release-all' });
+              }
+            } catch {}
+          }
+        }
+        // Also ensure Local Bridge is not holding the COM port from a prior Serial Monitor session
+        if (_localBridgeCache.available) {
+          try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 800);
+            await fetchLoopback(`${bridgeBase()}/api/serial-stop`, { method: 'POST', signal: ctrl.signal }).catch(() => {});
+            clearTimeout(t);
+          } catch {}
+        }
       }
       if (attempt === 0 || attempt === 3) onLog?.({type:'info',text:'Port USB belum siap. Mencoba kembali pada perangkat yang sama (' + (attempt+2) + '/' + maxAttempts + ').'});
       await sleep([350, 700, 1250, 2000, 3000][attempt] ?? 3000);
@@ -965,10 +1019,48 @@ async function releaseMonitor(): Promise<void> {
     try {
       await fetchCompilerApi('/api/serial-stop', { method: 'POST' });
     } catch {}
+  } else if (_localBridgeCache.available) {
+    // Also stop any orphaned Bridge serial monitor left open before a page reload
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 800);
+      await fetchLoopback(`${bridgeBase()}/api/serial-stop`, { method: 'POST', signal: ctrl.signal }).catch(() => {});
+      clearTimeout(t);
+    } catch {}
   }
 
   // Windows WCH CH340 (CH341SER.SYS) requires 350ms after CloseHandle before COM can be reopened
   if (hadPort) {
+    await sleep(350);
+  }
+}
+
+/**
+ * Releases any open Web Serial port handles held by this browser tab (and asks other RoboLab tabs
+ * to close their Serial Monitor) before handing the COM port to native esptool / avrdude in Local Bridge.
+ */
+async function closeAllOpenBrowserSerialPorts(): Promise<void> {
+  await stopWebSerialMonitor();
+  if (monitorChannel) {
+    try { monitorChannel.postMessage({ type: 'release-all' }); } catch {}
+  }
+  if (!isWebSerialSupported()) return;
+  let closedAny = false;
+  try {
+    const serial = (navigator as any).serial;
+    if (serial && typeof serial.getPorts === 'function') {
+      const ports: any[] = await serial.getPorts();
+      for (const p of ports) {
+        if (p && (p.readable || p.writable)) {
+          try {
+            await bounded(p.close(), 'menutup port', 1800);
+            closedAny = true;
+          } catch {}
+        }
+      }
+    }
+  } catch {}
+  if (closedAny) {
     await sleep(350);
   }
 }
@@ -1416,11 +1508,11 @@ async function flashAvrStk500v2(
   try {
     if (port.readable || port.writable) {
       if (port.readable?.locked || port.writable?.locked) {
-        try { await port.close(); await sleep(300); } catch {}
-        await port.open({ baudRate });
+        try { await bounded(port.close(), 'menutup port', 2500); await sleep(350); } catch {}
+        await tryOpenSerialPort(port, baudRate, 4, onLog);
       }
     } else {
-      await port.open({ baudRate });
+      await tryOpenSerialPort(port, baudRate, 4, onLog);
     }
     if (!port.writable || !port.readable) {
       throw new Error('Port serial tidak mendukung stream baca/tulis.');
@@ -1628,13 +1720,13 @@ async function flashAvrStk500v1(
       if (port.readable || port.writable) {
         if (baudRate !== 115200 || port.readable?.locked || port.writable?.locked) {
           try {
-            await port.close();
+            await bounded(port.close(), 'menutup port', 2500);
             await sleep(350);
           } catch {}
-          await port.open({ baudRate });
+          await tryOpenSerialPort(port, baudRate, 4, onLog);
         }
       } else {
-        await port.open({ baudRate });
+        await tryOpenSerialPort(port, baudRate, 4, onLog);
       }
       writer = port.writable.getWriter();
       reader = port.readable.getReader();
@@ -2785,6 +2877,8 @@ async function runHardwareAction(params: {
     }
     if (shouldUseLocalBridge) {
       const localStart = performance.now();
+      // Ensure NO browser Web Serial handle (in this tab or other RoboLab tabs) is holding the COM port open
+      await closeAllOpenBrowserSerialPorts();
       if (targetWebPort?.port) {
         try { await bounded(targetWebPort.port.close(), 'menutup port', 1500); } catch {}
         await sleep(200);
