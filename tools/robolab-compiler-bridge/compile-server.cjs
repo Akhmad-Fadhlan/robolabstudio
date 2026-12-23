@@ -222,6 +222,13 @@ const CORE_ADDITIONAL_URLS = {
   'MegaCore:avr': 'https://mcudude.github.io/MegaCore/package_MCUdude_MegaCore_index.json',
 };
 
+// Preferred compact/LTS core versions for fresh auto-installs.
+// esp32:esp32@3.x downloads ~950 MB (~3.5 GB extracted) and frequently times out or fails extraction on low-end laptops,
+// while also removing hallRead()/legacy APIs used by Blockly sketches. esp32:esp32@2.0.17 is ~240 MB and 100% compatible.
+const PREFERRED_CORE_VERSIONS = {
+  'esp32:esp32': 'esp32:esp32@2.0.17',
+};
+
 function getAdditionalUrlArgsForCore(coreId = '') {
   const url = CORE_ADDITIONAL_URLS[coreId];
   if (url) return ['--additional-urls', url];
@@ -325,9 +332,9 @@ function getCliEnv(fqbn = '') {
     env.ARDUINO_DIRECTORIES_DOWNLOADS = path.join(chosenDataDir, 'staging');
   }
 
-  // Allow slow school/hotspot connections to download large toolchains (e.g. esp32 ~650MB) without premature abort
+  // Allow slow school/hotspot connections to download large toolchains without premature Go http.Client abort
   if (!env.ARDUINO_NETWORK_CONNECTION_TIMEOUT) {
-    env.ARDUINO_NETWORK_CONNECTION_TIMEOUT = '600s';
+    env.ARDUINO_NETWORK_CONNECTION_TIMEOUT = '1800s';
   }
   const coreKey = (fqbn || '').split(':').slice(0, 2).join(':');
   if (CORE_ADDITIONAL_URLS[coreKey] && !env.ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS) {
@@ -946,11 +953,46 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
       }
 
       const installPromise = (async () => {
+        const preferredSpec = PREFERRED_CORE_VERSIONS[coreToInstall] || coreToInstall;
+        const cleanupCorruptStaging = (vendor) => {
+          try {
+            const cliEnv = getCliEnv(fqbn);
+            const dataDir = cliEnv.ARDUINO_DIRECTORIES_DATA;
+            if (!dataDir) return;
+            const stagingPkgs = path.join(dataDir, 'staging', 'packages');
+            if (fs.existsSync(stagingPkgs)) {
+              for (const f of fs.readdirSync(stagingPkgs)) {
+                // Remove partial/corrupted downloads matching this vendor or temp files
+                if (!vendor || f.toLowerCase().includes(vendor.toLowerCase()) || f.endsWith('.tmp') || f.endsWith('.part')) {
+                  try { fs.unlinkSync(path.join(stagingPkgs, f)); } catch {}
+                }
+              }
+            }
+            // Remove half-extracted hardware directories missing boards.txt / platform.txt
+            if (vendor) {
+              const hwRoot = path.join(dataDir, 'packages', vendor, 'hardware');
+              if (fs.existsSync(hwRoot)) {
+                for (const archEntry of fs.readdirSync(hwRoot, { withFileTypes: true })) {
+                  if (!archEntry.isDirectory()) continue;
+                  const archPath = path.join(hwRoot, archEntry.name);
+                  for (const verEntry of fs.readdirSync(archPath, { withFileTypes: true })) {
+                    if (!verEntry.isDirectory()) continue;
+                    const verPath = path.join(archPath, verEntry.name);
+                    if (!fs.existsSync(path.join(verPath, 'boards.txt')) || !fs.existsSync(path.join(verPath, 'platform.txt'))) {
+                      try { fs.rmSync(verPath, { recursive: true, force: true }); } catch {}
+                    }
+                  }
+                }
+              }
+            }
+          } catch {}
+        };
+
         logs.push({
-          text: `⚙️ Platform core '${coreToInstall}' belum terpasang di komputer ini. Mengunduh & memasang otomatis (hanya sekali di awal, membutuhkan koneksi internet)...`,
+          text: `⚙️ Platform core '${preferredSpec}' belum terpasang di komputer ini. Mengunduh & memasang otomatis (hanya sekali di awal, membutuhkan koneksi internet)...`,
           type: 'info',
         });
-        recordBridgeEvent('info', `Memasang platform core '${coreToInstall}' secara otomatis`);
+        recordBridgeEvent('info', `Memasang platform core '${preferredSpec}' secara otomatis`);
         const idxRes = await runCli(
           ['core', 'update-index', ...urlArgs, ...configArgs],
           logs,
@@ -963,41 +1005,82 @@ static inline void ledcAttachPin(uint8_t pin, uint8_t channel) {
         if (idxRes.aborted) {
           return { ok: false, aborted: true, error: 'Instalasi core dibatalkan.' };
         }
-        // Allow up to 30 minutes total on slow school/hotspot Wi-Fi, with 6-minute stall/inactivity guard
-        const instRes = await runCli(
-          ['core', 'install', coreToInstall, ...urlArgs, ...configArgs],
-          logs,
-          1800000,
-          fqbn,
-          onLogChunk,
-          isAborted,
-          360000
-        );
+
+        const vendorName = coreToInstall.split(':')[0] || '';
+        const runInstallSpec = (spec) =>
+          // Allow up to 30 minutes total on slow school/hotspot Wi-Fi, with 15-minute inactivity guard
+          // so large archive extraction under Windows Defender is never killed right after 100% download.
+          runCli(
+            ['core', 'install', spec, ...urlArgs, ...configArgs],
+            logs,
+            1800000,
+            fqbn,
+            onLogChunk,
+            isAborted,
+            900000
+          );
+
+        let instRes = await runInstallSpec(preferredSpec);
         if (instRes.aborted) {
           return { ok: false, aborted: true, error: 'Instalasi core dibatalkan.' };
         }
+
+        // Retry once automatically on transient network/checksum/corrupt-archive failure
+        if (!instRes.success && !isCoreInstalledLocally(fqbn)) {
+          const errOutput = `${instRes.stdout || ''}\n${instRes.stderr || ''}`;
+          const isVersionMissing = preferredSpec !== coreToInstall && /not found|no matching version|invalid version/i.test(errOutput);
+          const isCorruptArchive = /checksum|unexpected eof|not a valid|corrupt|crc|gzip|xz|tar|zip|extract|unpack/i.test(errOutput);
+          const isTransientNet = instRes.timedOut || /eof|deadline exceeded|timeout|reset by peer|connection|tls|temporary failure/i.test(errOutput);
+
+          if (isVersionMissing) {
+            logs.push({
+              text: `🔄 Versi ringkas '${preferredSpec}' tidak tersedia di indeks, mencoba versi standar '${coreToInstall}'...`,
+              type: 'info',
+            });
+            instRes = await runInstallSpec(coreToInstall);
+          } else if (isCorruptArchive || isTransientNet) {
+            if (isCorruptArchive) {
+              logs.push({
+                text: `🔄 Arsip unduhan '${preferredSpec}' terdeteksi tidak lengkap/rusak. Membersihkan cache unduhan lalu mencoba ulang otomatis...`,
+                type: 'info',
+              });
+              cleanupCorruptStaging(vendorName);
+            } else {
+              logs.push({
+                text: `🔄 Koneksi terputus saat memasang '${preferredSpec}'. Melanjutkan unduhan & instalasi otomatis...`,
+                type: 'info',
+              });
+            }
+            await new Promise((r) => setTimeout(r, 1500));
+            instRes = await runInstallSpec(preferredSpec);
+          }
+          if (instRes.aborted) {
+            return { ok: false, aborted: true, error: 'Instalasi core dibatalkan.' };
+          }
+        }
+
         if (!instRes.success && (isEsp8266 || !isCoreInstalledLocally(fqbn))) {
           if (isEsp8266 && !idxRes.success) {
             return {ok:false, error:'Indeks ESP8266 tidak dapat diperbarui. Periksa koneksi ke ' + CORE_ADDITIONAL_URLS[coreToInstall] + ' lalu ulangi Verify.'};
           }
-          recordBridgeEvent('error', `Gagal memasang platform core '${coreToInstall}'`);
+          recordBridgeEvent('error', `Gagal memasang platform core '${preferredSpec}'`);
           if (instRes.timedOut) {
             return {
               ok: false,
               timedOut: true,
-              error: `Waktu unduh/instalasi platform core '${coreToInstall}' habis (Timeout). Pastikan koneksi internet stabil lalu klik Verify/Upload lagi untuk melanjutkan dari unduhan yang tersimpan.`,
+              error: `Waktu unduh/instalasi platform core '${preferredSpec}' habis (Timeout). Pastikan koneksi internet stabil lalu klik Verify/Upload lagi untuk melanjutkan dari unduhan yang tersimpan.`,
             };
           }
           return {
             ok: false,
-            error: `Platform core '${coreToInstall}' belum terpasang dan instalasi otomatis gagal. Pastikan internet aktif lalu coba lagi, atau jalankan: arduino-cli core install ${coreToInstall}${urlHint}`,
+            error: `Platform core '${preferredSpec}' belum terpasang dan instalasi otomatis gagal. Pastikan internet aktif & ruang penyimpanan cukup lalu coba lagi, atau jalankan: arduino-cli core install ${preferredSpec}${urlHint}`,
           };
         }
         logs.push({
-          text: `✓ Platform core '${coreToInstall}' berhasil dipasang! Melanjutkan kompilasi...`,
+          text: `✓ Platform core '${preferredSpec}' berhasil dipasang! Melanjutkan kompilasi...`,
           type: 'success',
         });
-        recordBridgeEvent('ok', `Platform core '${coreToInstall}' berhasil dipasang`);
+        recordBridgeEvent('ok', `Platform core '${preferredSpec}' berhasil dipasang`);
         return { ok: true };
       })().finally(() => {
         global.__robolabActiveCoreInstalls.delete(coreToInstall);
@@ -2312,9 +2395,9 @@ function startCompileServer(port = PORT) {
   server.setTimeout(0);
   let attempt = 0;
 
-  const probeRoboLabOnPort = (p) =>
+  const probeRoboLabOnPortOnce = (p) =>
     new Promise((resolve) => {
-      const probe = http.get({ host: '127.0.0.1', port: p, path: '/api/health', timeout: 1200 }, (r) => {
+      const probe = http.get({ host: '127.0.0.1', port: p, path: '/api/health', timeout: 2000 }, (r) => {
         let body = '';
         r.on('data', (c) => (body += c));
         r.on('end', () => {
@@ -2330,6 +2413,17 @@ function startCompileServer(port = PORT) {
       probe.on('timeout', () => { probe.destroy(); resolve({ isRoboLab: false, version: '' }); });
       probe.on('error', () => resolve({ isRoboLab: false, version: '' }));
     });
+
+  // Retry health probe up to 3 times so a busy Bridge on port 3001 (e.g. right after install)
+  // is never misidentified as another app and duplicated onto port 3002.
+  const probeRoboLabOnPort = async (p) => {
+    for (let i = 0; i < 3; i++) {
+      const res = await probeRoboLabOnPortOnce(p);
+      if (res.isRoboLab) return res;
+      if (i < 2) await new Promise((r) => setTimeout(r, 350));
+    }
+    return { isRoboLab: false, version: '' };
+  };
 
   const compareSemver = (a, b) => {
     const pa = String(a || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
@@ -2417,6 +2511,8 @@ function startCompileServer(port = PORT) {
           global.__robolabBridgePort = busyPort;
           if (process.env.ROBOLAB_OPEN_DASHBOARD === '1') {
             openDashboardInBrowser(existingUrl);
+          }
+          if (require.main === module) {
             setTimeout(() => process.exit(0), 250);
           }
           return;

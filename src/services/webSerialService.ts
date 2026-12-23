@@ -55,6 +55,7 @@ const BRIDGE_PORTS = [3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009, 3010
 let _bridgePort = 3001;
 let _bridgeHost: '127.0.0.1' | 'localhost' = '127.0.0.1';
 let _customBridgePort: number | null = null;
+let _lastSeenBridgePort: number | null = null;
 let _inflightBridgeCheck: Promise<boolean> | null = null;
 let _bridgeDiagnostics: BridgeDiagnostics = {
   online: false,
@@ -67,20 +68,22 @@ let _bridgeDiagnostics: BridgeDiagnostics = {
   checkedAt: 0,
 };
 
-// Hydrate last working host/port from localStorage so page reloads reconnect immediately.
+// Hydrate preferred host and a secondary port hint from localStorage.
+// Always start with default port 3001 so a stale port (e.g. 3002 from a previous session in Edge)
+// never overrides port 3001 or traps a browser on an inactive port.
 try {
   if (typeof window !== 'undefined' && window.localStorage) {
     const raw = window.localStorage.getItem(BRIDGE_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && Number.isInteger(parsed.port) && parsed.port >= 1024 && parsed.port <= 65535) {
-        _bridgePort = parsed.port;
-      }
       if (parsed && (parsed.host === '127.0.0.1' || parsed.host === 'localhost')) {
         _bridgeHost = parsed.host;
       }
-      if (parsed && Number.isInteger(parsed.customPort) && parsed.customPort >= 1024 && parsed.customPort <= 65535) {
-        _customBridgePort = parsed.customPort;
+      if (parsed && Number.isInteger(parsed.port) && parsed.port >= 1024 && parsed.port <= 65535 && parsed.port !== 3001) {
+        _lastSeenBridgePort = parsed.port;
+      }
+      if (parsed && Number.isInteger(parsed.customPort) && parsed.customPort >= 1024 && parsed.customPort <= 65535 && parsed.customPort !== 3001) {
+        _lastSeenBridgePort = parsed.customPort;
       }
     }
   }
@@ -256,12 +259,13 @@ function raceFirstBridgeSuccess(
 async function runBridgeDiscovery(forceRefresh: boolean): Promise<boolean> {
   const now = Date.now();
   const initialPermission = await queryLocalNetworkPermission();
-  // Always include default port 3001 in primaryPorts so a stale saved localStorage port (e.g. 3002) never delays finding a bridge on 3001
+  // Always probe canonical port 3001 first (plus an active custom port if explicitly chosen this session)
+  // so every browser (Chrome, Edge, Brave, Firefox) deterministically connects to port 3001 whenever it is active.
+  // Any non-3001 bridge (3002..3010) is still discovered immediately in the fallback scan below.
   const primaryPorts = Array.from(
     new Set([
-      ...(_customBridgePort ? [_customBridgePort] : []),
-      _bridgePort,
       3001,
+      ...(_customBridgePort && _customBridgePort !== 3001 ? [_customBridgePort] : []),
     ])
   );
 
@@ -325,6 +329,10 @@ async function runBridgeDiscovery(forceRefresh: boolean): Promise<boolean> {
   if (fastHit.ok) {
     _bridgeHost = fastHit.info.host;
     _bridgePort = fastHit.info.port;
+    if (_bridgePort === 3001) {
+      _customBridgePort = null;
+      _lastSeenBridgePort = null;
+    }
     persistBridgeEndpoint();
     _localBridgeCache = { available: true, checkedAt: Date.now(), consecutiveFails: 0 };
     _bridgeDiagnostics = {
@@ -422,6 +430,14 @@ async function runBridgeDiscovery(forceRefresh: boolean): Promise<boolean> {
     suspectedCause = 'browser_blocked';
   }
 
+  // Reset stale non-3001 port when offline so the UI and next scan always default back to canonical port 3001
+  if (_bridgePort !== 3001 || _customBridgePort !== null) {
+    _bridgePort = 3001;
+    _customBridgePort = null;
+    _lastSeenBridgePort = null;
+    persistBridgeEndpoint();
+  }
+
   _localBridgeCache = { available: false, checkedAt: Date.now(), consecutiveFails: nextFails };
   _bridgeDiagnostics = {
     online: false,
@@ -473,8 +489,38 @@ export function getBridgeDiagnostics(): BridgeDiagnostics {
 
 export async function testCustomBridgePort(port: number): Promise<boolean> {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) return false;
-  _customBridgePort = port;
-  _bridgePort = port;
+  const stamp = Date.now();
+  // First probe the requested port on both loopback hosts without overwriting localStorage yet
+  const hit = await raceFirstBridgeSuccess([
+    probeBridgePort('127.0.0.1', port, stamp, 4500),
+    probeBridgePort('localhost', port, stamp, 4500),
+  ]);
+  if (hit.ok) {
+    _bridgeHost = hit.info.host;
+    _bridgePort = hit.info.port;
+    _customBridgePort = port === 3001 ? null : port;
+    _lastSeenBridgePort = port === 3001 ? null : port;
+    persistBridgeEndpoint();
+    _localBridgeCache = { available: true, checkedAt: Date.now(), consecutiveFails: 0 };
+    _bridgeDiagnostics = {
+      online: true,
+      host: _bridgeHost,
+      port: _bridgePort,
+      origin: bridgeBase(),
+      version: hit.info.version,
+      arduinoCliExists: hit.info.arduinoCliExists,
+      permissionState: await queryLocalNetworkPermission(),
+      suspectedCause: 'ok',
+      browserHint: detectBrowserHint(),
+      checkedAt: Date.now(),
+    };
+    return true;
+  }
+  // If the requested port (e.g. stale 3002) did not answer, auto-scan canonical port 3001..3010
+  // so the browser immediately snaps onto the real running Bridge port.
+  _customBridgePort = null;
+  _lastSeenBridgePort = null;
+  _bridgePort = 3001;
   persistBridgeEndpoint();
   return checkLocalBridgeAvailable(true);
 }

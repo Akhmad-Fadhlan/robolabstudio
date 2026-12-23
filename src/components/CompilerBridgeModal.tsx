@@ -144,10 +144,16 @@ export const CompilerBridgeModal: React.FC<CompilerBridgeModalProps> = ({
     setPortTestMessage(null);
     if (onTestPort) {
       const ok = await onTestPort(parsedPort);
+      const actualPort = getLocalBridgePort();
+      if (ok) {
+        setCustomPortInput(String(actualPort));
+      }
       setPortTestMessage(
         ok
-          ? `Berhasil terhubung ke port ${parsedPort}!`
-          : `Belum merespons di port ${parsedPort}. Cek izin Local Network Access browser atau pastikan bridge berjalan.`
+          ? actualPort !== parsedPort
+            ? `Compiler Bridge ditemukan aktif di port ${actualPort} (bukan ${parsedPort}) — otomatis terhubung!`
+            : `Berhasil terhubung ke port ${actualPort}!`
+          : `Belum merespons di port ${parsedPort} maupun port standar 3001–3010. Cek izin Apps on device / Local Network Access browser atau pastikan bridge berjalan.`
       );
     } else {
       onCheckStatus();
