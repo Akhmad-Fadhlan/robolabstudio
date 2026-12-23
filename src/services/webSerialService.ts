@@ -35,6 +35,7 @@ export interface BridgeDiagnostics {
   origin: string;
   version?: string;
   arduinoCliExists?: boolean;
+  installedCores?: string[];
   permissionState: 'granted' | 'prompt' | 'denied' | 'unsupported';
   suspectedCause: 'ok' | 'permission_denied' | 'permission_prompt' | 'browser_blocked' | 'not_running';
   browserHint: 'chrome_lna' | 'brave_shields' | 'safari_mixed' | 'firefox_mixed' | 'generic';
@@ -188,6 +189,7 @@ interface ProbeSuccess {
   port: number;
   version?: string;
   arduinoCliExists?: boolean;
+  installedCores?: string[];
 }
 
 async function probeBridgePort(
@@ -214,6 +216,9 @@ async function probeBridgePort(
           port,
           version: typeof data.version === 'string' ? data.version : undefined,
           arduinoCliExists: typeof data.arduinoCliExists === 'boolean' ? data.arduinoCliExists : undefined,
+          installedCores: Array.isArray(data.installedCores)
+            ? data.installedCores.filter((c: unknown): c is string => typeof c === 'string')
+            : undefined,
         },
       };
     }
@@ -342,6 +347,7 @@ async function runBridgeDiscovery(forceRefresh: boolean): Promise<boolean> {
       origin: bridgeBase(),
       version: fastHit.info.version,
       arduinoCliExists: fastHit.info.arduinoCliExists,
+      installedCores: fastHit.info.installedCores,
       permissionState: await queryLocalNetworkPermission(),
       suspectedCause: 'ok',
       browserHint: detectBrowserHint(),
@@ -373,6 +379,7 @@ async function runBridgeDiscovery(forceRefresh: boolean): Promise<boolean> {
       origin: bridgeBase(),
       version: fallbackHit.info.version,
       arduinoCliExists: fallbackHit.info.arduinoCliExists,
+      installedCores: fallbackHit.info.installedCores,
       permissionState: await queryLocalNetworkPermission(),
       suspectedCause: 'ok',
       browserHint: detectBrowserHint(),
@@ -509,6 +516,7 @@ export async function testCustomBridgePort(port: number): Promise<boolean> {
       origin: bridgeBase(),
       version: hit.info.version,
       arduinoCliExists: hit.info.arduinoCliExists,
+      installedCores: hit.info.installedCores,
       permissionState: await queryLocalNetworkPermission(),
       suspectedCause: 'ok',
       browserHint: detectBrowserHint(),
@@ -588,8 +596,14 @@ async function fetchCompilerApi(apiPath: string, init?: RequestInit): Promise<Re
 /**
  * Reads streaming NDJSON response from Cloud Compiler / Local Bridge
  * and immediately delivers progressive compiler logs to the terminal.
+ * Optional `shouldAbort` lets the caller cancel a slow local core download
+ * and switch immediately to the fast Cloud Compiler for simple sketches (e.g. LED blink).
  */
-async function readNdjsonStream(body: ReadableStream<Uint8Array>, onLog: HardwareLogCallback): Promise<any> {
+async function readNdjsonStream(
+  body: ReadableStream<Uint8Array>,
+  onLog: HardwareLogCallback,
+  shouldAbort?: (text: string) => boolean
+): Promise<any> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -607,7 +621,12 @@ async function readNdjsonStream(body: ReadableStream<Uint8Array>, onLog: Hardwar
         try {
           const item = JSON.parse(trimmed);
           if (item.type === 'log' && item.data) {
-            onLog({ text: item.data.text, type: item.data.type || 'stdout' });
+            const text = String(item.data.text || '');
+            if (shouldAbort && shouldAbort(text)) {
+              try { await reader.cancel(); } catch {}
+              return { __abortedForFastCloud: true };
+            }
+            onLog({ text, type: item.data.type || 'stdout' });
           } else if (item.type === 'result') {
             result = item.data;
           }
@@ -627,6 +646,78 @@ async function readNdjsonStream(body: ReadableStream<Uint8Array>, onLog: Hardwar
     } catch {}
   }
   return result || { success: false, error: 'Empty stream response' };
+}
+
+function targetCoreForBoard(board: string): string | null {
+  const b = (board || '').toLowerCase();
+  if (b.includes('esp32')) return 'esp32:esp32';
+  if (b.includes('esp8266') || b.includes('nodemcu') || b.includes('lolin') || b.includes('wemos')) return 'esp8266:esp8266';
+  if (b.includes('uno') || b.includes('nano') || b.includes('mega')) return 'arduino:avr';
+  return null;
+}
+
+/**
+ * Returns true when a sketch (e.g. LED blink, Button, Potentiometer, Buzzer, Motor DC, PWM, Serial)
+ * can be compiled in < 1 second via the hosted Vercel Cloud Compiler without downloading a 240–950 MB
+ * local board core first.
+ */
+function canUseFastCloudCompile(
+  board: string,
+  files: Record<string, string>,
+  sketchPath?: string,
+  requireNative?: boolean
+): boolean {
+  if (!isRemoteWebOrigin() || requireNative) return false;
+  const coreId = targetCoreForBoard(board);
+  if (!coreId) return false;
+
+  const entries = Object.entries(files || {});
+  const hasAuxFiles = entries.some(([name, content]) => typeof content === 'string' && /\.(?:c|cpp|h|hpp)$/i.test(name));
+  if (hasAuxFiles) return false;
+
+  const inoEntries = entries.filter(([name, content]) => /\.ino$/i.test(name) && typeof content === 'string');
+  const picked =
+    (typeof sketchPath === 'string' ? inoEntries.find(([name]) => name === sketchPath) : undefined) ??
+    inoEntries.find(([name]) => name === 'firmware/main.ino') ??
+    inoEntries.find(([, src]) => /\bvoid\s+setup\s*\(/.test(src)) ??
+    inoEntries[0];
+  const source = picked?.[1] || '';
+  if (!source.trim()) return false;
+
+  const stripped = source.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' ');
+  const includes = Array.from(source.matchAll(/^\s*#\s*include\s*[<"]([^>"]+)[>"]/gim)).map((m) => m[1].trim().toLowerCase());
+
+  if (coreId === 'arduino:avr') {
+    const allowedAvrHeaders = new Set(['arduino.h', 'servo.h', 'wire.h', 'spi.h', 'eeprom.h', 'softwareserial.h']);
+    return includes.every((h) => allowedAvrHeaders.has(h));
+  }
+
+  // ESP32 / ESP8266 fast compatibility runtime supports basic GPIO/LED/Button/Potentiometer/PWM/Serial/WiFi
+  const allowedEspHeaders = new Set(['arduino.h', 'wifi.h', 'esp8266wifi.h']);
+  if (!includes.every((h) => allowedEspHeaders.has(h))) return false;
+  if (/\b(?:return|analogReadResolution|analogSetPinAttenuation|analogSetAttenuation|analogReadMilliVolts)\b/.test(stripped)) {
+    return false;
+  }
+  if (/\b\w+\s*\[[^\n\]]*\]/.test(stripped)) return false;
+  if (/\bSerial\.print(?:ln)?\s*\([^;\n]*,/.test(stripped)) return false;
+  return true;
+}
+
+async function fetchHostedCloudCompile(payload: Record<string, unknown>): Promise<Response> {
+  const headers = new Headers({
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  });
+  try {
+    const { supabase } = await import('./supabaseClient');
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.access_token) headers.set('Authorization', `Bearer ${data.session.access_token}`);
+  } catch {}
+  return fetch('/api/compile', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+  });
 }
 
 // Known USB Vendor IDs for IoT Microcontroller Boards
@@ -2839,22 +2930,43 @@ async function runHardwareAction(params: {
   onProgress?.(25);
 
   try {
-    // Accept enables log streaming even on bridges whose CORS policy rejects custom headers.
-    const response = await fetchCompilerApi('/api/compile', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/x-ndjson, application/json',
-      },
-      body: JSON.stringify({
-        board,
-        action,
-        fileExt,
-        sketchPath: params.sketchPath,
-        requireNative: params.requireNative,
-        files,
-      }),
-    });
+    const compilePayload = {
+      board,
+      action,
+      fileExt,
+      sketchPath: params.sketchPath,
+      requireNative: params.requireNative,
+      files,
+    };
+    const fastCloudEligible = canUseFastCloudCompile(board, files, params.sketchPath, params.requireNative);
+    const neededCoreId = targetCoreForBoard(board);
+    const bridgeMissingTargetCore =
+      hasLocalBridge &&
+      neededCoreId !== null &&
+      Array.isArray(_bridgeDiagnostics.installedCores) &&
+      !_bridgeDiagnostics.installedCores.includes(neededCoreId);
+
+    let response: Response;
+    let compileAbortCtrl: AbortController | null = null;
+    if (fastCloudEligible && bridgeMissingTargetCore) {
+      onLog({
+        text: `⚡ Core lokal '${neededCoreId}' belum terpasang — menggunakan Cloud Compiler instan agar tidak perlu mengunduh ratusan MB.`,
+        type: 'info',
+      });
+      response = await fetchHostedCloudCompile(compilePayload);
+    } else {
+      compileAbortCtrl = fastCloudEligible && hasLocalBridge ? new AbortController() : null;
+      // Accept enables log streaming even on bridges whose CORS policy rejects custom headers.
+      response = await fetchCompilerApi('/api/compile', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/x-ndjson, application/json',
+        },
+        signal: compileAbortCtrl?.signal,
+        body: JSON.stringify(compilePayload),
+      });
+    }
 
     if (!response.ok) {
       throw new Error(`Cloud Compiler HTTP ${response.status}`);
@@ -2866,9 +2978,36 @@ async function runHardwareAction(params: {
       if (/platform\s+['"]?esp8266:esp8266['"]?\s+(?:is )?not found/i.test(entry.text)) missing8266 = true;
       onLog(entry);
     };
+    const isLocalBridgeResponse =
+      /^http:\/\/(?:127\.0\.0\.1|localhost):/i.test(response.url || '') || (!response.url && hasLocalBridge);
+    const shouldSwitchToFastCloud =
+      fastCloudEligible && isLocalBridgeResponse && compileAbortCtrl
+        ? (text: string) =>
+            /belum terpasang|Menginstal platform core|Mengunduh & memasang core|Downloading\s+(?:esp32|esp8266|arduino|xtensa|riscv|package_)/i.test(
+              text
+            )
+        : undefined;
+
     const compileCt = response.headers.get('content-type') || '';
     if (compileCt.includes('application/x-ndjson') && response.body) {
-      result = await readNdjsonStream(response.body, compileLog);
+      result = await readNdjsonStream(response.body, compileLog, shouldSwitchToFastCloud);
+      if (result?.__abortedForFastCloud) {
+        try { compileAbortCtrl?.abort(); } catch {}
+        onLog({
+          text: '⚡ Core lokal belum terpasang di laptop ini — otomatis beralih ke Cloud Compiler instan (tanpa unduhan besar).',
+          type: 'info',
+        });
+        response = await fetchHostedCloudCompile(compilePayload);
+        if (!response.ok) {
+          throw new Error(`Cloud Compiler HTTP ${response.status}`);
+        }
+        result = await response.json();
+        if (Array.isArray(result.logs)) {
+          for (const l of result.logs) {
+            compileLog({ text: l.text, type: l.type || 'stdout' });
+          }
+        }
+      }
     } else {
       result = await response.json();
       if (Array.isArray(result.logs)) {
@@ -2916,6 +3055,18 @@ async function runHardwareAction(params: {
       targetWebPort = {port:usb.rawPort,address:usb.address};
       onPortSelected?.(usb.address);
       onLog({type:'info',text:'Firmware ESP8266 siap. Mengunggah melalui Web Serial.'});
+    } else if (shouldUseBridgeDirect && result.cloudCompiled && !params.bridgeAttempted && result.binaryType === 'esp-bin' && Array.isArray(result.partitions) && result.partitions.length > 0) {
+      const usb = await chooseUsbForEsp(board, 'Firmware ESP32 siap instan dari Cloud Compiler (tanpa perlu unduh core lokal).');
+      if (!usb) return {success:false,error:'Upload dibatalkan. Pilih perangkat WebUSB untuk mengunggah firmware.'};
+      targetWebPort = {port:usb.rawPort,address:usb.address};
+      onPortSelected?.(usb.address);
+      onLog({type:'info',text:`Firmware ${board} siap. Mengunggah melalui Web Serial.`});
+    } else if (shouldUseBridgeDirect && result.cloudCompiled && !params.bridgeAttempted && result.binaryType === 'avr-hex' && result.hexData) {
+      const usb = await chooseUsbForEsp(board, 'Firmware Arduino siap instan dari Cloud Compiler.');
+      if (!usb) return {success:false,error:'Upload dibatalkan. Pilih perangkat WebUSB untuk mengunggah firmware.'};
+      targetWebPort = {port:usb.rawPort,address:usb.address};
+      onPortSelected?.(usb.address);
+      onLog({type:'info',text:`Firmware ${board} siap. Mengunggah melalui Web Serial.`});
     } else if (shouldUseBridgeDirect && result.cloudCompiled && /esp|nodemcu/i.test(board)) {
       const error = 'Bridge memerlukan kompilasi lokal untuk upload ke port ini. Periksa Arduino CLI dan core board di Bridge.';
       onLog({type:'error',text:error});

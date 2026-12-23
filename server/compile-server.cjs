@@ -546,10 +546,24 @@ function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, is
     let stderrText = '';
     let settled = false;
     let lastActivityAt = Date.now();
+    let lastProgressEmitAt = 0;
     const isCoreOp = args[0] === 'core';
     const isLibOp = args[0] === 'lib';
     const isUpload = args[0] === 'upload';
     const effectiveIdleTimeoutMs = idleTimeoutMs > 0 ? idleTimeoutMs : (isCoreOp ? 360000 : 0);
+    const shouldThrottleProgressLine = (line) => {
+      if (!isCoreOp && !isLibOp) return false;
+      const isBar = /\[\s*[-=#>]*\s*\]\s*\d+(?:\.\d+)?%|\b\d+(?:\.\d+)?\s*(?:KiB|MiB|GiB|B)\s*\/\s*\d+(?:\.\d+)?\s*(?:KiB|MiB|GiB|B)/i.test(line);
+      if (!isBar) return false;
+      if (/100(?:\.0+)?%|downloaded|installed/i.test(line)) {
+        lastProgressEmitAt = Date.now();
+        return false;
+      }
+      const now = Date.now();
+      if (now - lastProgressEmitAt < 2000) return true;
+      lastProgressEmitAt = now;
+      return false;
+    };
 
     const emitLog = (item) => {
       if (!item || !item.text) return;
@@ -672,6 +686,7 @@ function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, is
           if (trimmed.length > 260 && (trimmed.includes('xtensa-esp32-elf-') || trimmed.includes('xtensa-lx106-elf-') || trimmed.includes('avr-g++') || trimmed.includes('esptool'))) {
             return;
           }
+          if (shouldThrottleProgressLine(trimmed)) return;
           emitLog({ text: trimmed, type: 'stdout' });
         });
       }
@@ -687,6 +702,7 @@ function runCli(args, logs, timeoutMs = 600000, fqbn = '', onLogChunk = null, is
           if (!trimmed) return;
           // Suppress harmless arduino-cli deprecation notice
           if (trimmed.includes('--build-cache-path has been deprecated')) return;
+          if (shouldThrottleProgressLine(trimmed)) return;
           const isUploadOrInstallProgress =
             /\d+%|\d+\s*%|uploading|writing|reading|erasing|bytes|hard resetting|connecting|leaving|[║╠╚]|SEGMENT|RODATA|ICACHE|IRAM|IROM|downloading|installing|extracting|unpacked|configured|installed|\bkib\b|\bmib\b/i.test(
               trimmed
@@ -2004,6 +2020,9 @@ function createApiMiddleware() {
         }
       }
       const cliPath = getArduinoCliPath();
+      const installedCores = ['arduino:avr', 'esp32:esp32', 'esp8266:esp8266', 'rp2040:rp2040', 'STMicroelectronics:stm32', 'MegaCore:avr'].filter(
+        (c) => isCoreInstalledLocally(c)
+      );
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(
         JSON.stringify({
@@ -2014,6 +2033,7 @@ function createApiMiddleware() {
           port: activePortNum,
           arduinoCliPath: cliPath,
           arduinoCliExists: fs.existsSync(cliPath),
+          installedCores,
           blynkBridge: Boolean(blynkBridge),
         })
       );
