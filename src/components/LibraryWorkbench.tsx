@@ -1,51 +1,34 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowRight,
   Blocks,
   Check,
   Code2,
   Copy,
   Cpu,
   ExternalLink,
-  Layers,
+  Github,
+  LayoutGrid,
+  List,
   Loader2,
   Package,
-  PlayCircle,
+  Play,
   Plus,
   Search,
   Terminal,
   Trash2,
-  Lightbulb,
   X,
 } from 'lucide-react';
 import { ArduinoLogo } from './icons/ArduinoLogo';
 import { PythonLogo } from './icons/PythonLogo';
 import { IOT_LIBRARY_CATALOG } from '../data/iotLibraryCatalog';
 import {
-  type LibraryAccent,
   getBoardCoreVisual,
   getLibraryVisual,
 } from '../data/libraryVisuals';
 import './LibraryWorkbench.css';
-
-const ACCENT_GRADIENTS: Record<LibraryAccent, string> = {
-  sky: 'linear-gradient(145deg, #38bdf8, #0284c7)',
-  indigo: 'linear-gradient(145deg, #6366f1, #4f46e5)',
-  teal: 'linear-gradient(145deg, #14b8a6, #0d9488)',
-  emerald: 'linear-gradient(145deg, #10b981, #059669)',
-  amber: 'linear-gradient(145deg, #f59e0b, #d97706)',
-  violet: 'linear-gradient(145deg, #8b5cf6, #7c3aed)',
-  rose: 'linear-gradient(145deg, #f43f5e, #e11d48)',
-};
-
-const PYTHON_CAT_COLORS: Record<string, string> = {
-  IoT: 'linear-gradient(145deg, #10b981, #059669)',
-  Web: 'linear-gradient(145deg, #38bdf8, #0284c7)',
-  Data: 'linear-gradient(145deg, #6366f1, #4f46e5)',
-  'AI & Visi': 'linear-gradient(145deg, #8b5cf6, #7c3aed)',
-  Aplikasi: 'linear-gradient(145deg, #f59e0b, #d97706)',
-};
 
 export interface LibraryWorkbenchProps {
   themeMode: 'light' | 'dark';
@@ -68,13 +51,77 @@ export interface LibraryWorkbenchProps {
   desktopPython: boolean;
   pipFeedback: string;
   projectsList: any[];
-  findKnownLibrary: (name: string) => { mainHeader?: string; methods?: any[] } | undefined;
+  findKnownLibrary: (name: string) => { mainHeader?: string; methods?: any[]; colour?: string } | undefined;
   handleToggleLibraryBlock: (lib: any, install: boolean) => void;
   openLibraryBlocks: (libName: string) => void;
   handleOpenTemplate: (templateName: string, destination?: 'ide' | 'simulator' | 'stay') => void;
   handleInstallPkg: (type: 'arduino' | 'python', name: string) => void;
   handleUninstallPkg: (type: 'arduino' | 'python', name: string) => void;
   handleInstallBoardCore: (displayName: string, coreName: string, url?: string) => void;
+}
+
+interface PreviewBlockItem {
+  label: string;
+  kind: 'action' | 'value';
+  color: string;
+}
+
+const BUILTIN_BLOCK_PREVIEWS: Record<string, PreviewBlockItem[]> = {
+  'dht sensor library': [
+    { label: 'Inisialisasi DHT pin D4 tipe DHT11 / DHT22', kind: 'action', color: '#0284c7' },
+    { label: 'Baca Suhu DHT (°C)', kind: 'value', color: '#0d9488' },
+    { label: 'Baca Kelembapan DHT (%)', kind: 'value', color: '#0d9488' },
+  ],
+  liquidcrystal_i2c: [
+    { label: 'Inisialisasi LCD I2C alamat 0x27 (16×2)', kind: 'action', color: '#0284c7' },
+    { label: 'Atur Kursor LCD kolom 0 baris 0', kind: 'action', color: '#0284c7' },
+    { label: 'Cetak Teks di LCD', kind: 'action', color: '#0d9488' },
+    { label: 'Bersihkan Layar LCD (Clear)', kind: 'action', color: '#0d9488' },
+  ],
+  blynk: [
+    { label: 'Hubungkan Blynk IoT (Auth, WiFi SSID, Pass)', kind: 'action', color: '#059669' },
+    { label: 'Jalankan Blynk.run() di Loop', kind: 'action', color: '#059669' },
+    { label: 'Kirim Data ke Virtual Pin V0', kind: 'action', color: '#0284c7' },
+    { label: 'Saat Virtual Pin V1 Berubah (BLYNK_WRITE)', kind: 'action', color: '#2563eb' },
+  ],
+  servo: [
+    { label: 'Pasang Servo pada pin D9', kind: 'action', color: '#2563eb' },
+    { label: 'Putar Servo ke sudut 90°', kind: 'action', color: '#0284c7' },
+    { label: 'Baca Posisi Sudut Servo', kind: 'value', color: '#0d9488' },
+  ],
+  esp32servo: [
+    { label: 'Pasang ESP32 Servo pada pin GPIO 13', kind: 'action', color: '#2563eb' },
+    { label: 'Putar ESP32 Servo ke sudut 90°', kind: 'action', color: '#0284c7' },
+    { label: 'Lepas Sinyal PWM Servo (Detach)', kind: 'action', color: '#0d9488' },
+  ],
+};
+
+function getCompatibleBoards(libName: string, cat?: string): string[] {
+  const lower = (libName || '').toLowerCase();
+  if (lower.includes('esp32') || lower === 'firebaseesp32') return ['ESP32'];
+  if (lower.includes('esp8266')) return ['ESP8266'];
+  if (cat === 'IoT' || lower.includes('blynk') || lower.includes('pubsub') || lower.includes('websocket')) {
+    return ['ESP32', 'ESP8266'];
+  }
+  return ['Arduino Uno', 'ESP32', 'ESP8266'];
+}
+
+function getPreviewBlocks(libName: string, known: any, installedPkg: any): PreviewBlockItem[] {
+  const key = (libName || '').toLowerCase();
+  if (BUILTIN_BLOCK_PREVIEWS[key]) return BUILTIN_BLOCK_PREVIEWS[key];
+  const methods: any[] = known?.methods || installedPkg?.parsedApi?.methods || [];
+  const baseColor = known?.colour || '#2563eb';
+  if (methods.length > 0) {
+    return methods.slice(0, 5).map((m: any) => ({
+      label: m.label || `${m.name}(${Array.isArray(m.params) ? m.params.join(', ') : ''})`,
+      kind: m.returnType && m.returnType !== 'void' ? 'value' : 'action',
+      color: m.returnType && m.returnType !== 'void' ? '#0d9488' : baseColor,
+    }));
+  }
+  return [
+    { label: `Inisialisasi ${libName}`, kind: 'action', color: '#2563eb' },
+    { label: `Jalankan fungsi utama ${libName}`, kind: 'action', color: '#0d9488' },
+  ];
 }
 
 function mergeArduinoCatalog(installedArduino: any[]) {
@@ -99,16 +146,47 @@ function mergeArduinoCatalog(installedArduino: any[]) {
   return Array.from(catalogMap.values());
 }
 
-/* ── Reusable Claymorphism Arduino Library Card ────────────────────────────── */
+function resolveLibraryMeta(lib: any, installedPkg: any, findKnownLibrary: LibraryWorkbenchProps['findKnownLibrary']) {
+  const known = findKnownLibrary(lib.name);
+  const headerFile =
+    lib.name === 'DHT sensor library'
+      ? 'DHT.h'
+      : known?.mainHeader ||
+        installedPkg?.headers?.[0] ||
+        `${lib.name.replace(/\s+/g, '_')}.h`;
+  const methodCount =
+    lib.name === 'DHT sensor library'
+      ? 3
+      : lib.name === 'LiquidCrystal_I2C'
+      ? 4
+      : known?.methods?.length || installedPkg?.parsedApi?.methods?.length || 0;
+  return { known, headerFile, methodCount };
+}
+
+function shortInterfaceLabel(tag: string): string {
+  const t = tag || '';
+  if (/i2c/i.test(t)) return 'I2C';
+  if (/spi/i.test(t)) return 'SPI';
+  if (/wi-?fi|mqtt|cloud|https/i.test(t)) return 'WiFi';
+  if (/1-wire/i.test(t)) return '1-Wire';
+  if (/pwm/i.test(t)) return 'PWM';
+  if (/analog|adc/i.test(t)) return 'Analog';
+  if (/uart/i.test(t)) return 'UART';
+  return t.split(' ')[0] || 'Digital';
+}
+
+/* ── Museum-Grade Hardware Library Card (Grid & Compact List) ─────────────── */
 interface ArduinoLibCardProps {
   lib: any;
-  isLight: boolean;
+  viewMode: 'grid' | 'list';
+  isSelected: boolean;
   installedPkg: any;
   isInstalling: boolean;
   isUninstalling: boolean;
   headerFile: string;
   methodCount: number;
   matchingExample: any;
+  onSelect: () => void;
   onInstall: () => void;
   onUninstall: () => void;
   onOpenBlocks: () => void;
@@ -117,13 +195,15 @@ interface ArduinoLibCardProps {
 
 const ArduinoLibraryCard: React.FC<ArduinoLibCardProps> = ({
   lib,
-  isLight,
+  viewMode,
+  isSelected,
   installedPkg,
   isInstalling,
   isUninstalling,
   headerFile,
   methodCount,
   matchingExample,
+  onSelect,
   onInstall,
   onUninstall,
   onOpenBlocks,
@@ -131,216 +211,543 @@ const ArduinoLibraryCard: React.FC<ArduinoLibCardProps> = ({
 }) => {
   const isInstalled = Boolean(installedPkg);
   const visual = getLibraryVisual(lib.name, lib.cat);
-  const catGradient = ACCENT_GRADIENTS[visual.accent];
+  const shortIface = shortInterfaceLabel(visual.interfaceTag);
+
+  if (viewMode === 'list') {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onSelect}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
+        className={`rl-lib-row ${isSelected ? 'is-selected' : ''}`}
+      >
+        <div className="w-16 h-12 rounded-lg overflow-hidden shrink-0 border border-[var(--lib-border)] bg-[var(--lib-surface-subtle)] flex items-center justify-center">
+          <img
+            src={visual.image}
+            alt={visual.componentLabel}
+            loading="lazy"
+            decoding="async"
+            className={`w-full h-full ${visual.imageFit === 'contain' ? 'object-contain p-1' : 'object-cover'}`}
+          />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-[14px] font-bold tracking-tight truncate text-[var(--lib-text)]">
+              {lib.displayName || lib.name}
+            </h3>
+            <span className="text-[11px] font-mono text-[var(--lib-text-muted)]">
+              v{lib.version || '1.0.0'}
+            </span>
+            {isInstalled ? (
+              <span className="rl-lib-badge-installed !shadow-none !py-0.5 !text-[10.5px]">
+                <Check className="w-3 h-3" strokeWidth={2.8} />
+                Terpasang
+              </span>
+            ) : (
+              <span className="rl-chip !py-0.5 !text-[10.5px]">{shortIface}</span>
+            )}
+          </div>
+          <p className="text-[12px] text-[var(--lib-text-muted)] truncate mt-0.5">{lib.desc}</p>
+        </div>
+
+        <div className="hidden md:flex items-center gap-2 shrink-0 text-[11.5px] font-mono text-[var(--lib-text-muted)]">
+          <span>#include &lt;{headerFile}&gt;</span>
+          {methodCount > 0 && <span>· {methodCount} Blok</span>}
+        </div>
+
+        <div
+          className="flex items-center gap-2 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {matchingExample && onOpenSimExample && (
+            <button
+              type="button"
+              onClick={onOpenSimExample}
+              title={`Uji simulasi ${matchingExample.name}`}
+              aria-label={`Uji simulasi ${matchingExample.name}`}
+              className="rl-btn rl-btn-icon !w-8 !h-8"
+            >
+              <Play className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {isInstalled ? (
+            <>
+              <button
+                type="button"
+                onClick={onOpenBlocks}
+                className="rl-btn rl-btn-installed !h-8 !px-3 !text-[12px]"
+              >
+                Buka Blok
+              </button>
+              <button
+                type="button"
+                disabled={isUninstalling}
+                onClick={onUninstall}
+                title={`Copot ${lib.name}`}
+                aria-label={`Copot ${lib.name}`}
+                className="rl-btn rl-btn-danger-icon !w-8 !h-8"
+              >
+                {isUninstalling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={isInstalling}
+              onClick={onInstall}
+              className="rl-btn rl-btn-primary !h-8 !px-3.5 !text-[12px]"
+            >
+              {isInstalling ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Memasang…</span>
+                </>
+              ) : (
+                <span>Pasang</span>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className={`clay-lib-card group ${isInstalled ? 'is-installed' : ''}`}>
-      {/* Real Hardware Component Showcase */}
-      <div
-        className={`clay-lib-stage ${
-          visual.imageFit === 'contain' ? 'is-light-backdrop' : ''
-        }`}
-      >
+    <article
+      role="button"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+      className={`rl-lib-card group ${isSelected ? 'is-selected' : ''}`}
+    >
+      {/* Clean Studio Hardware Showcase — Single Delicate Corner Badge */}
+      <div className={`rl-lib-stage ${visual.imageFit === 'contain' ? 'is-light-pad' : ''}`}>
         <img
           src={visual.image}
           alt={visual.componentLabel}
           loading="lazy"
           decoding="async"
-          className={`clay-lib-photo ${
-            visual.imageFit === 'contain' ? 'object-contain p-3' : 'object-cover'
-          }`}
+          className={`rl-lib-photo ${visual.imageFit === 'contain' ? 'object-contain p-4' : 'object-cover'}`}
         />
-        <div className="clay-lib-stage-scrim" />
 
-        {/* Top-left category pill */}
-        <span
-          className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white shadow-md"
-          style={{ background: catGradient }}
-        >
-          {lib.cat === 'IoT' ? 'IoT & Cloud' : lib.cat || 'Core'}
-        </span>
-
-        {/* Top-right status or difficulty badge */}
-        {isInstalled ? (
-          <span
-            className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white shadow-md"
-            style={{ background: 'linear-gradient(145deg, #10b981, #059669)' }}
-          >
-            <Check className="w-3 h-3" strokeWidth={3} />
-            Terpasang
-          </span>
-        ) : (
-          <span
-            className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold text-slate-900 shadow-md"
-            style={{ background: 'rgba(255, 255, 255, 0.92)' }}
-          >
-            <Layers className="w-3 h-3" style={{ color: 'var(--accent-primary, #0284c7)' }} />
-            {visual.level}
-          </span>
-        )}
-
-        {/* Bottom real component label + interface pill */}
-        <div className="clay-lib-stage-caption">
-          <span className="clay-lib-caption-pill">
-            <Cpu className="w-3 h-3 text-sky-300 shrink-0" />
-            <span className="truncate">{visual.componentLabel}</span>
-          </span>
-          <span className="clay-lib-caption-pill shrink-0 !text-[9.5px] !px-2">
-            {visual.interfaceTag}
-          </span>
+        <div className="absolute top-3 right-3">
+          {isInstalled ? (
+            <span className="rl-lib-badge-installed">
+              <Check className="w-3 h-3" strokeWidth={2.8} />
+              Terpasang
+            </span>
+          ) : (
+            <span className="rl-lib-badge-tag">{shortIface}</span>
+          )}
         </div>
       </div>
 
-      {/* Card Body */}
-      <div className="pt-3.5 px-1 flex-1 flex flex-col">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <h3
-              className={`text-[15px] font-extrabold leading-snug tracking-tight ${
-                isLight ? 'text-slate-900' : 'text-white'
-              }`}
-            >
-              {lib.displayName || lib.name}
-            </h3>
-            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              <span
-                className={`text-[11px] font-semibold ${
-                  isLight ? 'text-blue-600' : 'text-sky-300/90'
-                }`}
-              >
-                {lib.author || 'Arduino Community'}
-              </span>
-              <span className={`text-[10px] font-mono ${isLight ? 'text-slate-400' : 'text-slate-500'}`}>
-                v{lib.version || '1.0.0'}
-              </span>
-              {lib.githubUrl && (
-                <a
-                  href={lib.githubUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className={`inline-flex items-center gap-0.5 text-[10.5px] font-bold hover:underline ${
-                    isLight ? 'text-sky-600' : 'text-sky-400'
-                  }`}
-                >
-                  <span>GitHub</span>
-                  <ExternalLink className="w-2.5 h-2.5" />
-                </a>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <p
-          className={`text-[12px] leading-relaxed mt-2 line-clamp-2 ${
-            isLight ? 'text-slate-600' : 'text-slate-300/90'
-          }`}
-        >
-          {lib.desc}
-        </p>
-
-        {/* Friendly beginner use-case callout */}
-        <div className="clay-lib-usecase mt-2.5">
-          <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--accent-primary, #0284c7)' }} />
-          <span>
-            <strong className={isLight ? 'text-slate-800' : 'text-slate-200'}>Cocok untuk:</strong>{' '}
-            {visual.useCase}
+      {/* Crisp 3-Layer Card Content */}
+      <div className="p-4 flex-1 flex flex-col">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="text-[14.5px] font-bold tracking-tight leading-snug text-[var(--lib-text)] truncate">
+            {lib.displayName || lib.name}
+          </h3>
+          <span className="text-[11px] font-mono text-[var(--lib-text-muted)] shrink-0">
+            v{lib.version || '1.0.0'}
           </span>
         </div>
 
-        {/* Technical Metadata Chips */}
-        <div className="flex flex-wrap items-center gap-1.5 mt-3 mb-3.5">
-          <code className="clay-lib-chip font-mono">
-            <Code2 className="w-3 h-3 text-indigo-500 shrink-0" />
-            <span>#include &lt;{headerFile}&gt;</span>
-          </code>
+        <p className="text-[12.5px] leading-relaxed text-[var(--lib-text-muted)] mt-1.5 line-clamp-2 min-h-[38px]">
+          {lib.desc}
+        </p>
+
+        {/* Quiet Technical Metadata Line */}
+        <div className="flex items-center gap-1.5 text-[11.5px] font-mono text-[var(--lib-text-muted)] mt-3 mb-4 truncate">
+          <span className="truncate">#include &lt;{headerFile}&gt;</span>
           {methodCount > 0 && (
-            <span className="clay-lib-chip">
-              <Blocks className="w-3 h-3 text-emerald-500 shrink-0" />
-              <span>{methodCount} Blok Siap Pakai</span>
-            </span>
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-sans font-medium shrink-0">{methodCount} Blok</span>
+            </>
           )}
         </div>
 
-        {/* Action Footer */}
+        {/* Clean Action Footer */}
         <div
-          className="mt-auto pt-3 flex flex-wrap items-center justify-between gap-2"
-          style={{
-            borderTop: isLight
-              ? '1px solid rgba(148, 163, 184, 0.22)'
-              : '1px solid rgba(255, 255, 255, 0.07)',
-          }}
+          className="mt-auto flex items-center gap-2"
+          onClick={(e) => e.stopPropagation()}
         >
+          {isInstalled ? (
+            <button
+              type="button"
+              onClick={onOpenBlocks}
+              className="rl-btn rl-btn-installed flex-1"
+            >
+              <span>Buka Blok</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={isInstalling}
+              onClick={onInstall}
+              className="rl-btn rl-btn-primary flex-1"
+            >
+              {isInstalling ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Memasang…</span>
+                </>
+              ) : (
+                <span>Pasang</span>
+              )}
+            </button>
+          )}
+
           {matchingExample && onOpenSimExample ? (
             <button
               type="button"
               onClick={onOpenSimExample}
-              title={`Uji contoh rangkaian ${matchingExample.name} di Simulator`}
-              className="clay-lib-btn clay-lib-btn-soft !py-2 !px-3 !text-[11.5px]"
+              title={`Uji simulasi: ${matchingExample.name}`}
+              aria-label={`Uji simulasi ${matchingExample.name}`}
+              className="rl-btn rl-btn-icon shrink-0"
             >
-              <PlayCircle className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Uji Simulasi</span>
+              <Play className="w-3.5 h-3.5" />
+            </button>
+          ) : isInstalled ? (
+            <button
+              type="button"
+              disabled={isUninstalling}
+              onClick={onUninstall}
+              title={`Copot ${lib.name}`}
+              aria-label={`Copot ${lib.name}`}
+              className="rl-btn rl-btn-danger-icon shrink-0"
+            >
+              {isUninstalling ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5" />
+              )}
             </button>
           ) : (
-            <span
-              className={`text-[10.5px] font-semibold ${
-                isLight ? 'text-slate-400' : 'text-slate-500'
-              }`}
+            <button
+              type="button"
+              onClick={onSelect}
+              title="Lihat detail & pratinjau blok"
+              aria-label={`Lihat detail ${lib.name}`}
+              className="rl-btn rl-btn-icon shrink-0"
             >
-              {isInstalled ? 'Siap dipakai di Blockly & C++' : 'Klik pasang untuk aktifkan'}
-            </span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           )}
+        </div>
+      </div>
+    </article>
+  );
+};
 
-          <div className="flex items-center gap-2 ml-auto">
-            {isInstalled ? (
-              <>
-                <button
-                  type="button"
-                  onClick={onOpenBlocks}
-                  className="clay-lib-btn clay-lib-btn-emerald !py-2 !px-3.5 !text-[11.5px]"
-                >
-                  <Blocks className="w-3.5 h-3.5" />
-                  <span>Buka Blok</span>
-                </button>
+/* ── Slide-Over Detail Inspector Drawer ───────────────────────────────────── */
+interface LibraryInspectorDrawerProps {
+  lib: any | null;
+  installedPkg: any;
+  isInstalling: boolean;
+  isUninstalling: boolean;
+  headerFile: string;
+  known: any;
+  matchingExample: any;
+  onClose: () => void;
+  onInstall: () => void;
+  onUninstall: () => void;
+  onOpenBlocks: () => void;
+  onOpenSimExample?: () => void;
+}
+
+const LibraryInspectorDrawer: React.FC<LibraryInspectorDrawerProps> = ({
+  lib,
+  installedPkg,
+  isInstalling,
+  isUninstalling,
+  headerFile,
+  known,
+  matchingExample,
+  onClose,
+  onInstall,
+  onUninstall,
+  onOpenBlocks,
+  onOpenSimExample,
+}) => {
+  const [copiedHeader, setCopiedHeader] = useState(false);
+
+  useEffect(() => {
+    setCopiedHeader(false);
+  }, [lib?.name]);
+
+  useEffect(() => {
+    if (!lib) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lib, onClose]);
+
+  const visual = lib ? getLibraryVisual(lib.name, lib.cat) : null;
+  const isInstalled = Boolean(installedPkg);
+  const boards = lib ? getCompatibleBoards(lib.name, lib.cat) : [];
+  const previewBlocks = lib ? getPreviewBlocks(lib.name, known, installedPkg) : [];
+  const includeSnippet = `#include <${headerFile}>`;
+
+  const handleCopyHeader = () => {
+    navigator.clipboard?.writeText(includeSnippet).catch(() => {});
+    setCopiedHeader(true);
+    setTimeout(() => setCopiedHeader(false), 1800);
+  };
+
+  return (
+    <AnimatePresence>
+      {lib && visual && (
+        <>
+          <motion.div
+            key="rl-drawer-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+            className="rl-drawer-backdrop"
+            aria-hidden="true"
+          />
+          <motion.aside
+            key="rl-drawer-panel"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', stiffness: 360, damping: 34, mass: 0.9 }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Detail library ${lib.displayName || lib.name}`}
+            className="rl-drawer-panel"
+          >
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--lib-border)] shrink-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="rl-chip">
+                  {lib.cat === 'IoT' ? 'IoT & Cloud' : lib.cat || 'Core'} · {shortInterfaceLabel(visual.interfaceTag)}
+                </span>
+                {isInstalled && (
+                  <span className="rl-lib-badge-installed !shadow-none">
+                    <Check className="w-3 h-3" strokeWidth={2.8} />
+                    Terpasang
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup panel detail"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--lib-text-muted)] hover:text-[var(--lib-text)] hover:bg-[var(--lib-surface-subtle)] transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Inspector Body */}
+            <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+              {/* Large Studio Hardware Showcase */}
+              <div className={`rl-lib-stage rounded-xl border border-[var(--lib-border)] ${visual.imageFit === 'contain' ? 'is-light-pad' : ''}`}>
+                <img
+                  src={visual.image}
+                  alt={visual.componentLabel}
+                  className={`w-full h-full ${visual.imageFit === 'contain' ? 'object-contain p-5' : 'object-cover'}`}
+                />
+              </div>
+
+              {/* Title & Author */}
+              <div>
+                <h3 className="text-[19px] font-bold tracking-tight text-[var(--lib-text)] leading-snug">
+                  {lib.displayName || lib.name}
+                </h3>
+                <div className="flex items-center gap-2 mt-1 flex-wrap text-[12px] text-[var(--lib-text-muted)]">
+                  <span>oleh {lib.author || 'Arduino Community'}</span>
+                  <span>·</span>
+                  <span className="font-mono">v{lib.version || '1.0.0'}</span>
+                  {lib.githubUrl && (
+                    <>
+                      <span>·</span>
+                      <a
+                        href={lib.githubUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 hover:underline text-[var(--lib-accent)] font-medium"
+                      >
+                        <span>GitHub</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </>
+                  )}
+                </div>
+
+                <p className="text-[13px] leading-relaxed text-[var(--lib-text-secondary)] mt-3">
+                  {lib.desc}
+                </p>
+
+                <p className="text-[12px] text-[var(--lib-text-muted)] mt-2">
+                  <strong className="text-[var(--lib-text-secondary)] font-semibold">Cocok untuk:</strong>{' '}
+                  {visual.useCase}
+                </p>
+
+                {/* Compatible Boards */}
+                <div className="flex items-center gap-1.5 flex-wrap mt-3">
+                  {boards.map((b) => (
+                    <span key={b} className="rl-chip">
+                      <Cpu className="w-3 h-3 opacity-70" />
+                      {b}
+                    </span>
+                  ))}
+                  <span className="rl-chip">{visual.level}</span>
+                </div>
+              </div>
+
+              {/* C++ Header Snippet */}
+              <div className="space-y-2">
+                <div className="text-[12px] font-semibold text-[var(--lib-text-secondary)]">
+                  Header C++
+                </div>
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-[var(--lib-border)] bg-[var(--lib-code-bg)]">
+                  <code className="text-[12.5px] font-mono text-[var(--lib-text)] truncate">
+                    {includeSnippet}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyHeader}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11.5px] font-semibold border border-[var(--lib-border-strong)] bg-[var(--lib-surface)] text-[var(--lib-text-secondary)] hover:text-[var(--lib-text)] transition cursor-pointer shrink-0"
+                  >
+                    {copiedHeader ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-500" />
+                        <span>Tersalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>Salin</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Authentic Blockly Block Previews */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-[var(--lib-text-secondary)]">
+                    Pratinjau Blok Blockly ({previewBlocks.length} Blok)
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {previewBlocks.map((blk, idx) => (
+                    <div
+                      key={`${blk.label}-${idx}`}
+                      className="rl-block-pill"
+                      style={{ backgroundColor: blk.color }}
+                    >
+                      <Blocks className="w-3.5 h-3.5 shrink-0 opacity-90" />
+                      <span className="truncate flex-1">{blk.label}</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/20 shrink-0">
+                        {blk.kind === 'value' ? 'Nilai' : 'Aksi'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Recommended Simulator Project */}
+              {matchingExample && onOpenSimExample && (
+                <div className="space-y-2">
+                  <div className="text-[12px] font-semibold text-[var(--lib-text-secondary)]">
+                    Rekomendasi Proyek
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenSimExample}
+                    className="w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl border border-[var(--lib-border-strong)] bg-[var(--lib-surface-subtle)] hover:border-[var(--lib-accent)] text-left transition cursor-pointer group"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Play className="w-4 h-4 text-[var(--lib-accent)] shrink-0" />
+                      <span className="text-[12.5px] font-semibold text-[var(--lib-text)] truncate">
+                        {matchingExample.name} — Uji di Simulator
+                      </span>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-[var(--lib-text-muted)] group-hover:translate-x-0.5 transition shrink-0" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Sticky Drawer Footer */}
+            <div className="px-5 py-4 border-t border-[var(--lib-border)] bg-[var(--lib-surface)] flex items-center gap-2.5 shrink-0">
+              {isInstalled && (
                 <button
                   type="button"
                   disabled={isUninstalling}
                   onClick={onUninstall}
-                  className="clay-lib-btn clay-lib-btn-danger !py-2 !px-2.5 !text-[11.5px]"
-                  title={`Nonaktifkan ${lib.name} dari toolbox Blockly`}
+                  title={`Copot ${lib.name}`}
                   aria-label={`Copot ${lib.name}`}
+                  className="rl-btn rl-btn-danger-icon !w-10 !h-10 shrink-0"
                 >
                   {isUninstalling ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   )}
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                disabled={isInstalling}
-                onClick={onInstall}
-                className="clay-lib-btn clay-lib-btn-primary !py-2 !px-4 !text-[11.5px]"
-              >
-                {isInstalling ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Memasang...</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-3.5 h-3.5" strokeWidth={2.8} />
-                    <span>Pasang Library</span>
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
+              )}
+
+              {isInstalled ? (
+                <button
+                  type="button"
+                  onClick={onOpenBlocks}
+                  className="rl-btn rl-btn-primary flex-1 !h-10 !text-[13px]"
+                >
+                  <Code2 className="w-4 h-4" />
+                  <span>Buka di Blockly</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isInstalling}
+                  onClick={onInstall}
+                  className="rl-btn rl-btn-primary flex-1 !h-10 !text-[13px]"
+                >
+                  {isInstalling ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Memasang Library…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-4 h-4" />
+                      <span>Pasang Library</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </motion.aside>
+        </>
+      )}
+    </AnimatePresence>
   );
 };
 
@@ -378,6 +785,27 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
 }) => {
   const isLight = themeMode === 'light';
   const [pyCategoryFilter, setPyCategoryFilter] = useState<string>('Semua');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [selectedLibName, setSelectedLibName] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Keyboard shortcut: `/` or `Ctrl+K` / `Cmd+K` focuses library search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if ((e.key === '/' && !isTyping) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+        if (searchInputRef.current) {
+          e.preventDefault();
+          searchInputRef.current.focus();
+          searchInputRef.current.select();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const installedArduinoCount = (packages.arduino || []).filter((p: any) => p.installed).length;
   const installedPythonCount = (packages.python || []).filter((p: any) => p.installed).length;
@@ -386,6 +814,11 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
   const allArduinoItems = useMemo(
     () => mergeArduinoCatalog(packages.arduino || []),
     [packages.arduino]
+  );
+
+  const selectedArduinoLib = useMemo(
+    () => (selectedLibName ? allArduinoItems.find((i) => i.name === selectedLibName) || null : null),
+    [allArduinoItems, selectedLibName]
   );
 
   const arduinoCategoryCounts = useMemo(() => {
@@ -487,268 +920,259 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     setShowCustomGithubForm(false);
   };
 
+  // Resolve selected library metadata for Slide-Over Inspector Drawer
+  const selectedInstalledPkg = selectedArduinoLib
+    ? (packages.arduino || []).find(
+        (p: any) => p.name.toLowerCase() === selectedArduinoLib.name.toLowerCase() && p.installed
+      )
+    : null;
+  const selectedMeta = selectedArduinoLib
+    ? resolveLibraryMeta(selectedArduinoLib, selectedInstalledPkg, findKnownLibrary)
+    : null;
+  const selectedExample = selectedArduinoLib
+    ? projectsList.find(
+        (p) => ((p as any).libraryName || '').toLowerCase() === selectedArduinoLib.name.toLowerCase()
+      )
+    : null;
+
   return (
     <div
-      className={`clay-lib-root absolute inset-0 overflow-y-auto px-4 sm:px-7 py-5 sm:py-6 ${
-        isLight ? 'clay-lib-light' : 'clay-lib-dark'
+      className={`rl-lib-root absolute inset-0 overflow-y-auto ${
+        isLight ? 'rl-lib-light' : 'rl-lib-dark'
       }`}
-      style={{ background: 'transparent' }}
     >
-      <div className="max-w-7xl mx-auto space-y-6 pb-10">
-        {/* ── CLAY HERO HEADER ───────────────────────────────────────────── */}
-        <div className="clay-lib-hero">
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
-            <div className="flex items-start gap-4 min-w-0">
-              <div
-                className="w-14 h-14 rounded-[20px] flex items-center justify-center text-white shrink-0"
-                style={{
-                  background: 'var(--accent-gradient, linear-gradient(145deg, #38bdf8, #0284c7))',
-                  boxShadow:
-                    '0 12px 24px -6px rgba(var(--accent-rgb, 14, 165, 233), 0.45), inset 3px 4px 8px rgba(255,255,255,0.42), inset -4px -5px 10px rgba(0,0,0,0.22)',
-                }}
-              >
-                <Package className="w-7 h-7" strokeWidth={2.2} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h2
-                    className={`text-xl sm:text-2xl font-extrabold tracking-tight ${
-                      isLight ? 'text-slate-900' : 'text-white'
-                    }`}
-                  >
-                    Pusat Library &amp; Komponen
-                  </h2>
-                  <span
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase tracking-wider border"
-                    style={{
-                      background: isLight ? 'var(--theme-pill-bg, #e0f2fe)' : 'rgba(var(--accent-rgb, 56, 189, 248), 0.18)',
-                      color: isLight ? 'var(--theme-pill-text, #075985)' : 'var(--accent-primary, #38bdf8)',
-                      borderColor: isLight ? 'var(--theme-pill-border, #bae6fd)' : 'rgba(var(--accent-rgb, 56, 189, 248), 0.32)',
-                    }}
-                  >
-                    <Cpu className="w-3 h-3" />
-                    Katalog Hardware
-                  </span>
-                </div>
-                <p
-                  className={`text-xs sm:text-[13.5px] mt-1 max-w-2xl leading-relaxed ${
-                    isLight ? 'text-slate-600' : 'text-slate-300'
-                  }`}
-                >
-                  Pasang pustaka sensor, layar, aktuator, dan layanan IoT agar blok visual Blockly serta header C++ langsung siap dipakai.
-                </p>
-
-                {/* Beginner-friendly 3-step guide pills */}
-                <div className="flex flex-wrap items-center gap-2 mt-3 text-[11px] font-bold">
-                  <span className="clay-lib-chip">
-                    <span
-                      className="w-4 h-4 rounded-full text-white inline-flex items-center justify-center text-[10px]"
-                      style={{ background: 'var(--accent-gradient, #0284c7)' }}
-                    >
-                      1
-                    </span>
-                    Pilih Komponen
-                  </span>
-                  <span className="clay-lib-chip">
-                    <span
-                      className="w-4 h-4 rounded-full text-white inline-flex items-center justify-center text-[10px]"
-                      style={{ background: 'var(--accent-gradient, #0284c7)' }}
-                    >
-                      2
-                    </span>
-                    Klik Pasang Library
-                  </span>
-                  <span className="clay-lib-chip">
-                    <span className="w-4 h-4 rounded-full bg-emerald-500 text-white inline-flex items-center justify-center text-[10px]">
-                      3
-                    </span>
-                    Langsung Pakai di Blockly / Simulasi
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Summary Clay Tiles */}
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <div className="clay-lib-stat">
-                <div
-                  className="w-10 h-10 rounded-2xl flex items-center justify-center text-white shrink-0"
-                  style={{ background: 'linear-gradient(145deg, #10b981, #059669)' }}
-                >
-                  <Check className="w-5 h-5" strokeWidth={2.8} />
-                </div>
-                <div>
-                  <div
-                    className={`text-lg font-extrabold leading-none ${
-                      isLight ? 'text-slate-900' : 'text-white'
-                    }`}
-                  >
-                    {installedArduinoCount}
-                  </div>
-                  <div
-                    className={`text-[11px] font-bold mt-1 ${
-                      isLight ? 'text-slate-500' : 'text-slate-400'
-                    }`}
-                  >
-                    Aktif di Toolbox
-                  </div>
-                </div>
-              </div>
-
-              <div className="clay-lib-stat">
-                <div
-                  className="w-10 h-10 rounded-2xl flex items-center justify-center text-white shrink-0"
-                  style={{ background: 'linear-gradient(145deg, #6366f1, #4f46e5)' }}
-                >
-                  <Layers className="w-5 h-5" strokeWidth={2.3} />
-                </div>
-                <div>
-                  <div
-                    className={`text-lg font-extrabold leading-none ${
-                      isLight ? 'text-slate-900' : 'text-white'
-                    }`}
-                  >
-                    {allArduinoItems.length}
-                  </div>
-                  <div
-                    className={`text-[11px] font-bold mt-1 ${
-                      isLight ? 'text-slate-500' : 'text-slate-400'
-                    }`}
-                  >
-                    Modul Hardware
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ── CONTROLS BAR: TABS + SEARCH + IMPORT ───────────────────────── */}
+      {/* ── COMPACT EDITORIAL HEADER ──────────────────────────────────────── */}
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 pt-6 pb-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="clay-lib-tray">
-            {(
-              [
-                {
-                  id: 'arduino',
-                  label: 'Library Arduino & IoT',
-                  count: installedArduinoCount,
-                  icon: <ArduinoLogo className="w-4 h-4" />,
-                },
-                {
-                  id: 'python',
-                  label: 'Paket Python (PyPI)',
-                  count: installedPythonCount,
-                  icon: <PythonLogo className="w-4 h-4" />,
-                },
-                {
-                  id: 'boards',
-                  label: 'Board Cores (MCU)',
-                  count: installedBoardsCount,
-                  icon: <Cpu className="w-4 h-4" />,
-                },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setPkgTab(tab.id)}
-                className={`clay-lib-tab ${pkgTab === tab.id ? 'is-active' : ''}`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-                <span
-                  className={`text-[10.5px] font-extrabold px-2 py-0.5 rounded-full ${
-                    pkgTab === tab.id
-                      ? 'bg-white/25 text-white'
-                      : isLight
-                      ? 'bg-white/80 text-slate-600'
-                      : 'bg-white/8 text-slate-300'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            ))}
+          <div className="min-w-0">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h2 className="text-[22px] font-bold tracking-tight text-[var(--lib-text)]">
+                Library &amp; Komponen
+              </h2>
+              <span className="rl-chip font-medium">
+                {installedArduinoCount} Terpasang · {allArduinoItems.length} Modul
+              </span>
+            </div>
+            <p className="text-[13px] text-[var(--lib-text-muted)] mt-1">
+              Pasang modul sensor, layar, dan aktuator siap pakai untuk Blockly &amp; C++.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-            <p className="text-xs leading-relaxed max-w-xs">Library untuk board fisik dapat memerlukan perangkat asli. Periksa ketersediaan komponen di katalog simulator.</p>
-              <div className="clay-lib-search flex-1 lg:w-80">
-              <Search
-                className={`w-4 h-4 ml-3.5 shrink-0 ${
-                  isLight ? 'text-slate-500' : 'text-slate-400'
-                }`}
-              />
-              <input
-                type="text"
-                aria-label="Cari paket" placeholder="Cari sensor, OLED, servo, RFID, Blynk..."
-                value={pkgSearch}
-                onChange={(e) => setPkgSearch(e.target.value)}
-                className={`w-full bg-transparent px-2.5 py-2.5 text-xs sm:text-[13px] font-semibold outline-none ${
-                  isLight
-                    ? 'text-slate-800 placeholder-slate-400'
-                    : 'text-slate-100 placeholder-slate-500'
-                }`}
-              />
-              {pkgSearch && (
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {/* Segmented Tab Bar */}
+            <div className="rl-lib-segment" role="tablist" aria-label="Jenis paket">
+              {(
+                [
+                  {
+                    id: 'arduino',
+                    label: 'Arduino & IoT',
+                    count: installedArduinoCount,
+                    icon: <ArduinoLogo className="w-3.5 h-3.5" />,
+                  },
+                  {
+                    id: 'python',
+                    label: 'Python',
+                    count: installedPythonCount,
+                    icon: <PythonLogo className="w-3.5 h-3.5" />,
+                  },
+                  {
+                    id: 'boards',
+                    label: 'Board Cores',
+                    count: installedBoardsCount,
+                    icon: <Cpu className="w-3.5 h-3.5" />,
+                  },
+                ] as const
+              ).map((tab) => (
                 <button
+                  key={tab.id}
                   type="button"
-                  onClick={() => setPkgSearch('')}
-                  className={`mr-2.5 p-1 rounded-full cursor-pointer ${
-                    isLight
-                      ? 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/70'
-                      : 'text-slate-400 hover:text-white hover:bg-white/10'
-                  }`}
-                  aria-label="Hapus pencarian"
+                  role="tab"
+                  aria-selected={pkgTab === tab.id}
+                  onClick={() => {
+                    setPkgTab(tab.id);
+                    if (tab.id !== 'arduino') setSelectedLibName(null);
+                  }}
+                  className={`rl-lib-segment-btn ${pkgTab === tab.id ? 'is-active' : ''}`}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  <span className="text-[11px] font-mono opacity-65">{tab.count}</span>
                 </button>
-              )}
+              ))}
             </div>
 
             {pkgTab === 'arduino' && (
               <button
                 type="button"
                 onClick={() => setShowCustomGithubForm((prev) => !prev)}
-                className={`clay-lib-btn shrink-0 !py-2.5 !px-4 ${
-                  showCustomGithubForm ? 'clay-lib-btn-primary' : 'clay-lib-btn-soft'
+                className={`rl-btn !h-[38px] !px-3.5 ${
+                  showCustomGithubForm ? 'rl-btn-primary' : 'rl-btn-outline'
                 }`}
               >
-                <Plus className="w-4 h-4" />
+                <Github className="w-3.5 h-3.5" />
                 <span>Impor GitHub</span>
               </button>
             )}
           </div>
         </div>
+      </div>
 
-        {/* Optional Custom GitHub Importer Card */}
+      {/* ── STICKY SEARCH & FILTER COMMAND BAR ────────────────────────────── */}
+      <div className="rl-lib-sticky">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 py-3 flex flex-wrap items-center gap-3">
+          {/* Search Input */}
+          <div className="rl-lib-search w-full sm:w-72 lg:w-80 shrink-0">
+            <Search className="w-4 h-4 text-[var(--lib-text-muted)] shrink-0" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              aria-label="Cari paket"
+              placeholder={
+                pkgTab === 'arduino'
+                  ? 'Cari sensor, OLED, servo, I2C…'
+                  : pkgTab === 'python'
+                  ? 'Cari paket Python (numpy, paho)…'
+                  : 'Cari board core (ESP32, AVR, Pico)…'
+              }
+              value={pkgSearch}
+              onChange={(e) => setPkgSearch(e.target.value)}
+              className="w-full bg-transparent text-[13px] text-[var(--lib-text)] placeholder:text-[var(--lib-text-muted)] outline-none"
+            />
+            {pkgSearch ? (
+              <button
+                type="button"
+                onClick={() => setPkgSearch('')}
+                className="p-0.5 rounded text-[var(--lib-text-muted)] hover:text-[var(--lib-text)] cursor-pointer"
+                aria-label="Hapus pencarian"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <kbd className="rl-lib-kbd shrink-0">/</kbd>
+            )}
+          </div>
+
+          {/* Category Filters (Arduino or Python) */}
+          {pkgTab === 'arduino' && (
+            <div className="flex items-center gap-1 overflow-x-auto py-0.5 flex-1 min-w-[200px]">
+              {(['Semua', 'Sensor', 'Display', 'IoT', 'Aktuator'] as const).map((cat) => {
+                const active = libCategoryFilter === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setLibCategoryFilter(cat)}
+                    className={`rl-lib-cat-pill ${active ? 'is-active' : ''}`}
+                  >
+                    <span>{cat === 'IoT' ? 'IoT & Cloud' : cat}</span>
+                    <span className="text-[10.5px] font-mono opacity-65">
+                      {arduinoCategoryCounts[cat] ?? 0}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {pkgTab === 'python' && (
+            <div className="flex items-center gap-1 overflow-x-auto py-0.5 flex-1 min-w-[200px]">
+              {pythonCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setPyCategoryFilter(cat)}
+                  className={`rl-lib-cat-pill ${pyCategoryFilter === cat ? 'is-active' : ''}`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Right Controls: Status Toggle + View Density */}
+          {pkgTab === 'arduino' && (
+            <div className="flex items-center gap-2 ml-auto shrink-0">
+              <div className="rl-lib-segment !p-[2px]">
+                <button
+                  type="button"
+                  onClick={() => setLibStatusFilter('all')}
+                  className={`rl-lib-segment-btn !py-1 !px-2.5 !text-[12px] ${
+                    libStatusFilter === 'all' ? 'is-active' : ''
+                  }`}
+                >
+                  Semua
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLibStatusFilter('installed')}
+                  className={`rl-lib-segment-btn !py-1 !px-2.5 !text-[12px] ${
+                    libStatusFilter === 'installed' ? 'is-active' : ''
+                  }`}
+                >
+                  Terpasang
+                </button>
+              </div>
+
+              <div className="rl-lib-segment !p-[2px]" role="group" aria-label="Mode tampilan">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  title="Tampilan Grid"
+                  aria-label="Tampilan Grid"
+                  className={`rl-lib-segment-btn !p-1.5 ${viewMode === 'grid' ? 'is-active' : ''}`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  title="Tampilan Daftar Kompak"
+                  aria-label="Tampilan Daftar Kompak"
+                  className={`rl-lib-segment-btn !p-1.5 ${viewMode === 'list' ? 'is-active' : ''}`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {pkgTab === 'python' && pipFeedback && (
+            <span
+              role="status"
+              className="rl-lib-badge-installed !shadow-none ml-auto font-mono"
+            >
+              <Check className="w-3.5 h-3.5" />
+              {pipFeedback}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* ── MAIN CONTENT AREA ─────────────────────────────────────────────── */}
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 py-6 pb-14 space-y-5">
+        {/* Optional Custom GitHub Importer Bar */}
         <AnimatePresence>
           {pkgTab === 'arduino' && showCustomGithubForm && (
             <motion.div
-              initial={{ opacity: 0, y: -10 }}
+              initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="clay-lib-hero !py-4 !px-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.16 }}
+              className="rounded-2xl border border-[var(--lib-border-strong)] bg-[var(--lib-surface)] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
             >
               <div>
-                <div
-                  className={`text-sm font-extrabold ${
-                    isLight ? 'text-slate-900' : 'text-white'
-                  }`}
-                >
+                <div className="text-[13.5px] font-bold text-[var(--lib-text)]">
                   Impor Library Arduino dari URL GitHub
                 </div>
-                <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                  Tempel link repo seperti{' '}
-                  <code className="font-mono font-bold">
+                <p className="text-[12px] text-[var(--lib-text-muted)] mt-0.5">
+                  Tempel tautan repositori seperti{' '}
+                  <code className="font-mono text-[var(--lib-text-secondary)]">
                     https://github.com/adafruit/DHT-sensor-library
-                  </code>{' '}
-                  untuk memasang blok &amp; header kustom.
+                  </code>
                 </p>
               </div>
-              <div className="flex items-center gap-2.5 md:w-[420px]">
-                <div className="clay-lib-search flex-1">
+              <div className="flex items-center gap-2 md:w-[420px]">
+                <div className="rl-lib-search flex-1">
                   <input
                     type="text"
                     value={customGithubUrlInput}
@@ -757,15 +1181,13 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
                       if (e.key === 'Enter') handleAddCustomGithubRepo();
                     }}
                     placeholder="https://github.com/owner/library-name"
-                    className={`w-full bg-transparent px-3.5 py-2.5 text-xs font-mono font-semibold outline-none ${
-                      isLight ? 'text-slate-800' : 'text-slate-100'
-                    }`}
+                    className="w-full bg-transparent text-[12px] font-mono text-[var(--lib-text)] placeholder:text-[var(--lib-text-muted)] outline-none"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={handleAddCustomGithubRepo}
-                  className="clay-lib-btn clay-lib-btn-primary !py-2.5 !px-5 shrink-0"
+                  className="rl-btn rl-btn-primary shrink-0"
                 >
                   Pasang
                 </button>
@@ -774,103 +1196,77 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
           )}
         </AnimatePresence>
 
-        {/* ── TAB 1: ARDUINO LIBRARIES (REAL COMPONENT CARDS) ────────────── */}
+        {/* ── TAB 1: ARDUINO & IOT LIBRARIES ─────────────────────────────── */}
         {pkgTab === 'arduino' && (
-          <div className="space-y-5">
-            {/* Category & Status Filter Pills */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 flex-wrap">
-                {(['Semua', 'Sensor', 'Display', 'IoT', 'Aktuator'] as const).map((cat) => {
-                  const active = libCategoryFilter === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setLibCategoryFilter(cat)}
-                      className={`clay-lib-pill ${active ? 'is-active' : ''}`}
-                    >
-                      <span>{cat === 'IoT' ? 'IoT & Cloud' : cat}</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${
-                          active
-                            ? 'bg-white/25 text-white'
-                            : isLight
-                            ? 'bg-slate-200/80 text-slate-600'
-                            : 'bg-white/10 text-slate-300'
-                        }`}
-                      >
-                        {arduinoCategoryCounts[cat] ?? 0}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setLibStatusFilter('all')}
-                  className={`clay-lib-pill ${libStatusFilter === 'all' ? 'is-active' : ''}`}
-                >
-                  Semua Katalog
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLibStatusFilter('installed')}
-                  className={`clay-lib-pill ${
-                    libStatusFilter === 'installed' ? 'is-emerald' : ''
-                  }`}
-                >
-                  <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
-                  <span>Terpasang ({installedArduinoCount})</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Cards Grid */}
+          <>
             {filteredArduino.length === 0 ? (
-              <div className="clay-lib-hero text-center py-14 space-y-2">
-                <Package className="w-10 h-10 mx-auto opacity-35" />
-                <p
-                  className={`text-base font-extrabold ${
-                    isLight ? 'text-slate-800' : 'text-slate-100'
-                  }`}
-                >
+              <div className="rounded-2xl border border-[var(--lib-border)] bg-[var(--lib-surface)] text-center py-16 px-4 space-y-2">
+                <Package className="w-9 h-9 mx-auto text-[var(--lib-text-muted)] opacity-45" />
+                <p className="text-[15px] font-bold text-[var(--lib-text)]">
                   Tidak ada library yang cocok dengan filter ini
                 </p>
-                <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Coba kata kunci lain (misalnya DHT11, OLED, Servo, RFID) atau klik tombol &ldquo;Impor GitHub&rdquo;.
+                <p className="text-[12.5px] text-[var(--lib-text-muted)] max-w-md mx-auto">
+                  Coba kata kunci lain (misalnya DHT11, OLED, Servo, RFID) atau impor langsung melalui tombol Impor GitHub.
                 </p>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            ) : viewMode === 'list' ? (
+              <div className="space-y-2.5">
                 {filteredArduino.map((lib) => {
                   const installedPkg = (packages.arduino || []).find(
-                    (p: any) =>
-                      p.name.toLowerCase() === lib.name.toLowerCase() && p.installed
+                    (p: any) => p.name.toLowerCase() === lib.name.toLowerCase() && p.installed
                   );
-                  const known = findKnownLibrary(lib.name);
-                  const headerFile = lib.name === 'DHT sensor library' ? 'DHT.h' : known?.mainHeader ||
-                    installedPkg?.headers?.[0] ||
-                    `${lib.name.replace(/\s+/g, '_')}.h`;
-                  const methodCount = lib.name === 'DHT sensor library' ? 3 : lib.name === 'LiquidCrystal_I2C' ? 4 : known?.methods?.length || installedPkg?.parsedApi?.methods?.length || 0;
+                  const { headerFile, methodCount } = resolveLibraryMeta(lib, installedPkg, findKnownLibrary);
                   const matchingExample = projectsList.find(
-                    (p) =>
-                      ((p as any).libraryName || '').toLowerCase() ===
-                      lib.name.toLowerCase()
+                    (p) => ((p as any).libraryName || '').toLowerCase() === lib.name.toLowerCase()
                   );
-
                   return (
                     <ArduinoLibraryCard
                       key={lib.name}
                       lib={lib}
-                      isLight={isLight}
+                      viewMode="list"
+                      isSelected={selectedLibName === lib.name}
                       installedPkg={installedPkg}
                       isInstalling={installingLib === lib.name}
                       isUninstalling={Boolean(uninstallingMap[lib.name])}
                       headerFile={headerFile}
                       methodCount={methodCount}
                       matchingExample={matchingExample}
+                      onSelect={() => setSelectedLibName(lib.name)}
+                      onInstall={() => handleToggleLibraryBlock(lib, true)}
+                      onUninstall={() => handleToggleLibraryBlock(lib, false)}
+                      onOpenBlocks={() => openLibraryBlocks(lib.name)}
+                      onOpenSimExample={
+                        matchingExample
+                          ? () => handleOpenTemplate(matchingExample.name, 'simulator')
+                          : undefined
+                      }
+                    />
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                {filteredArduino.map((lib) => {
+                  const installedPkg = (packages.arduino || []).find(
+                    (p: any) => p.name.toLowerCase() === lib.name.toLowerCase() && p.installed
+                  );
+                  const { headerFile, methodCount } = resolveLibraryMeta(lib, installedPkg, findKnownLibrary);
+                  const matchingExample = projectsList.find(
+                    (p) => ((p as any).libraryName || '').toLowerCase() === lib.name.toLowerCase()
+                  );
+                  return (
+                    <ArduinoLibraryCard
+                      key={lib.name}
+                      lib={lib}
+                      viewMode="grid"
+                      isSelected={selectedLibName === lib.name}
+                      installedPkg={installedPkg}
+                      isInstalling={installingLib === lib.name}
+                      isUninstalling={Boolean(uninstallingMap[lib.name])}
+                      headerFile={headerFile}
+                      methodCount={methodCount}
+                      matchingExample={matchingExample}
+                      onSelect={() => setSelectedLibName(lib.name)}
                       onInstall={() => handleToggleLibraryBlock(lib, true)}
                       onUninstall={() => handleToggleLibraryBlock(lib, false)}
                       onOpenBlocks={() => openLibraryBlocks(lib.name)}
@@ -884,233 +1280,154 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
                 })}
               </div>
             )}
-          </div>
+          </>
         )}
 
-        {/* ── TAB 2: PYTHON PIP PACKAGES (CLAY CARDS) ────────────────────── */}
+        {/* ── TAB 2: PYTHON PIP PACKAGES ─────────────────────────────────── */}
         {pkgTab === 'python' && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 flex-wrap">
-                {pythonCategories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setPyCategoryFilter(cat)}
-                    className={`clay-lib-pill ${pyCategoryFilter === cat ? 'is-active' : ''}`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-              {pipFeedback && (
-                <span
-                  role="status"
-                  className="clay-lib-chip !text-emerald-600 dark:!text-emerald-300 font-mono"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  {pipFeedback}
-                </span>
-              )}
-            </div>
-
-            <div className="clay-lib-usecase !rounded-2xl !px-4 !py-3 !text-xs">
-              <Terminal className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
+          <div className="space-y-4">
+            <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl border border-[var(--lib-border)] bg-[var(--lib-surface)] text-[12.5px] text-[var(--lib-text-secondary)]">
+              <Terminal className="w-4 h-4 text-[var(--lib-accent)] shrink-0" />
               <span>
                 {desktopPython
-                  ? 'Paket di bawah ini dapat dipasang langsung ke environment Python lokal yang terhubung dengan RoboLab Desktop.'
+                  ? 'Paket di bawah dapat dipasang langsung ke environment Python lokal yang terhubung dengan RoboLab Desktop.'
                   : 'Mode Web: Klik tombol "Salin pip" untuk menyalin perintah instalasi ke terminal Python lokal Anda.'}
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {filteredPython.map((pkg: any) => {
-                const catBg =
-                  PYTHON_CAT_COLORS[pkg.category] ||
-                  'linear-gradient(145deg, #38bdf8, #0284c7)';
-                return (
-                  <div
-                    key={pkg.name}
-                    className={`clay-lib-card ${pkg.installed ? 'is-installed' : ''}`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-md"
-                          style={{ background: catBg }}
-                        >
-                          <PythonLogo className="w-5 h-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <h3
-                            className={`text-[15px] font-extrabold font-mono truncate ${
-                              isLight ? 'text-slate-900' : 'text-white'
-                            }`}
-                          >
-                            {pkg.name}
-                          </h3>
-                          <span
-                            className="inline-block mt-0.5 px-2 py-0.2 rounded-full text-[10px] font-extrabold text-white"
-                            style={{ background: catBg }}
-                          >
-                            {pkg.category || 'Python'}
-                            {pkg.version ? ` · v${pkg.version}` : ''}
-                          </span>
+              {filteredPython.map((pkg: any) => (
+                <div
+                  key={pkg.name}
+                  className="rl-lib-card !cursor-default p-4 flex flex-col"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl border border-[var(--lib-border)] bg-[var(--lib-surface-subtle)] flex items-center justify-center shrink-0">
+                        <PythonLogo className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-[14.5px] font-bold font-mono text-[var(--lib-text)] truncate">
+                          {pkg.name}
+                        </h3>
+                        <div className="text-[11.5px] text-[var(--lib-text-muted)]">
+                          {pkg.category || 'Python'}
+                          {pkg.version ? ` · v${pkg.version}` : ''}
                         </div>
                       </div>
-                      {pkg.installed && (
-                        <span
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold text-white shrink-0"
-                          style={{ background: 'linear-gradient(145deg, #10b981, #059669)' }}
-                        >
-                          <Check className="w-3 h-3" strokeWidth={3} />
-                          Terpasang
-                        </span>
-                      )}
                     </div>
-
-                    <p
-                      className={`text-xs leading-relaxed mt-3 mb-4 flex-1 ${
-                        isLight ? 'text-slate-600' : 'text-slate-300/90'
-                      }`}
-                    >
-                      {pkg.desc}
-                    </p>
-
-                    <div
-                      className="pt-3 flex items-center justify-between gap-2"
-                      style={{
-                        borderTop: isLight
-                          ? '1px solid rgba(148, 163, 184, 0.22)'
-                          : '1px solid rgba(255, 255, 255, 0.07)',
-                      }}
-                    >
-                      <code className="clay-lib-chip font-mono truncate max-w-[175px]">
-                        pip install {pkg.name}
-                      </code>
-                      {pkg.installed ? (
-                        <button
-                          type="button"
-                          disabled={uninstallingMap[pkg.name]}
-                          onClick={() => handleUninstallPkg('python', pkg.name)}
-                          className="clay-lib-btn clay-lib-btn-danger !py-1.5 !px-3 !text-[11px]"
-                        >
-                          {uninstallingMap[pkg.name] ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Trash2 className="w-3.5 h-3.5" />
-                          )}
-                          <span>Copot</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={installingMap[pkg.name]?.loading}
-                          onClick={() => handleInstallPkg('python', pkg.name)}
-                          className="clay-lib-btn clay-lib-btn-primary !py-1.5 !px-3.5 !text-[11px] shrink-0"
-                        >
-                          {installingMap[pkg.name]?.loading ? (
-                            <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              <span>{installingMap[pkg.name]?.progress || 'Mengunduh...'}</span>
-                            </>
-                          ) : desktopPython ? (
-                            <>
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Pasang</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>Salin pip</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
+                    {pkg.installed && (
+                      <span className="rl-lib-badge-installed !shadow-none shrink-0">
+                        <Check className="w-3 h-3" strokeWidth={2.8} />
+                        Terpasang
+                      </span>
+                    )}
                   </div>
-                );
-              })}
+
+                  <p className="text-[12.5px] leading-relaxed text-[var(--lib-text-muted)] mt-3 mb-4 flex-1">
+                    {pkg.desc}
+                  </p>
+
+                  <div className="pt-3 border-t border-[var(--lib-border)] flex items-center justify-between gap-2">
+                    <code className="rl-chip font-mono truncate max-w-[180px]">
+                      pip install {pkg.name}
+                    </code>
+                    {pkg.installed ? (
+                      <button
+                        type="button"
+                        disabled={uninstallingMap[pkg.name]}
+                        onClick={() => handleUninstallPkg('python', pkg.name)}
+                        className="rl-btn rl-btn-outline !h-8 !px-3 !text-[12px]"
+                      >
+                        {uninstallingMap[pkg.name] ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                        <span>Copot</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={installingMap[pkg.name]?.loading}
+                        onClick={() => handleInstallPkg('python', pkg.name)}
+                        className="rl-btn rl-btn-primary !h-8 !px-3.5 !text-[12px] shrink-0"
+                      >
+                        {installingMap[pkg.name]?.loading ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>{installingMap[pkg.name]?.progress || 'Mengunduh…'}</span>
+                          </>
+                        ) : desktopPython ? (
+                          <>
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Pasang</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Salin pip</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {/* ── TAB 3: BOARD CORES (REAL BOARD PHOTO CLAY CARDS) ───────────── */}
+        {/* ── TAB 3: BOARD CORES (MCU) ───────────────────────────────────── */}
         {pkgTab === 'boards' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             {filteredBoards.map((pkg: any) => {
               const coreVis = getBoardCoreVisual(pkg.name);
               const isLoading = Boolean(installingMap[pkg.name]?.loading);
               return (
                 <div
                   key={pkg.name}
-                  className={`clay-lib-card group ${pkg.installed ? 'is-installed' : ''}`}
+                  className="rl-lib-card !cursor-default group"
                 >
-                  <div className="clay-lib-stage is-light-backdrop">
+                  <div className="rl-lib-stage is-light-pad">
                     <img
                       src={coreVis.image}
                       alt={pkg.name}
                       loading="lazy"
-                      className="clay-lib-photo object-contain p-3"
+                      className="rl-lib-photo object-contain p-4"
                     />
-                    <span
-                      className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white shadow-md"
-                      style={{ background: 'linear-gradient(145deg, #6366f1, #4f46e5)' }}
-                    >
-                      {coreVis.badge}
-                    </span>
-                    {pkg.installed && (
-                      <span
-                        className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white shadow-md"
-                        style={{ background: 'linear-gradient(145deg, #10b981, #059669)' }}
-                      >
-                        <Check className="w-3 h-3" strokeWidth={3} />
-                        Core Aktif
-                      </span>
-                    )}
+                    <div className="absolute top-3 right-3">
+                      {pkg.installed ? (
+                        <span className="rl-lib-badge-installed">
+                          <Check className="w-3 h-3" strokeWidth={2.8} />
+                          Core Aktif
+                        </span>
+                      ) : (
+                        <span className="rl-lib-badge-tag">{coreVis.badge}</span>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="pt-3.5 px-1 flex-1 flex flex-col">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3
-                          className={`text-[15px] font-extrabold tracking-tight ${
-                            isLight ? 'text-slate-900' : 'text-white'
-                          }`}
-                        >
-                          {pkg.name}
-                        </h3>
-                        <p
-                          className={`text-[11px] font-semibold mt-0.5 ${
-                            isLight ? 'text-blue-600' : 'text-sky-300'
-                          }`}
-                        >
-                          {coreVis.chip}
-                        </p>
-                      </div>
-                      <span className="clay-lib-chip font-mono">v{pkg.version}</span>
+                  <div className="p-4 flex-1 flex flex-col">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-[14.5px] font-bold tracking-tight text-[var(--lib-text)] truncate">
+                        {pkg.name}
+                      </h3>
+                      <span className="text-[11px] font-mono text-[var(--lib-text-muted)] shrink-0">
+                        v{pkg.version}
+                      </span>
+                    </div>
+                    <div className="text-[12px] font-medium text-[var(--lib-accent)] mt-0.5">
+                      {coreVis.chip}
                     </div>
 
-                    <p
-                      className={`text-xs leading-relaxed mt-2 mb-4 flex-1 ${
-                        isLight ? 'text-slate-600' : 'text-slate-300/90'
-                      }`}
-                    >
+                    <p className="text-[12.5px] leading-relaxed text-[var(--lib-text-muted)] mt-2 mb-4 flex-1">
                       {pkg.desc}
                     </p>
 
-                    <div
-                      className="pt-3 flex items-center justify-between gap-2"
-                      style={{
-                        borderTop: isLight
-                          ? '1px solid rgba(148, 163, 184, 0.22)'
-                          : '1px solid rgba(255, 255, 255, 0.07)',
-                      }}
-                    >
+                    <div className="pt-3 border-t border-[var(--lib-border)] flex items-center justify-between gap-3">
                       <span
-                        className={`text-[10px] font-mono truncate max-w-[180px] ${
-                          isLight ? 'text-slate-400' : 'text-slate-500'
-                        }`}
+                        className="text-[11px] font-mono text-[var(--lib-text-muted)] truncate"
                         title={pkg.url}
                       >
                         {pkg.url}
@@ -1122,7 +1439,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
                           const coreMap: Record<string, { coreName: string; url?: string }> = {
                             'ESP32 Arduino': {
                               coreName: 'esp32:esp32',
-                              url: 'https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json',
+                              url: 'https://espressif.github.io/arduino-esp32/package_esp32_index.json',
                             },
                             'Arduino AVR Boards': {
                               coreName: 'arduino:avr',
@@ -1147,25 +1464,22 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
                           };
                           handleInstallBoardCore(pkg.name, target.coreName, target.url);
                         }}
-                        className={`clay-lib-btn !py-2 !px-4 !text-[11.5px] shrink-0 ${
-                          pkg.installed ? 'clay-lib-btn-emerald' : 'clay-lib-btn-primary'
+                        className={`rl-btn !h-8 !px-3.5 !text-[12px] shrink-0 ${
+                          pkg.installed ? 'rl-btn-installed' : 'rl-btn-primary'
                         }`}
                       >
                         {isLoading ? (
                           <>
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>{installingMap[pkg.name]?.progress || 'Mengunduh...'}</span>
+                            <span>{installingMap[pkg.name]?.progress || 'Mengunduh…'}</span>
                           </>
                         ) : pkg.installed ? (
                           <>
-                            <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                            <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
                             <span>Terpasang</span>
                           </>
                         ) : (
-                          <>
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Install Core</span>
-                          </>
+                          <span>Install Core</span>
                         )}
                       </button>
                     </div>
@@ -1176,12 +1490,41 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
           </div>
         )}
       </div>
+
+      {/* ── SLIDE-OVER DETAIL INSPECTOR DRAWER ────────────────────────────── */}
+      <LibraryInspectorDrawer
+        lib={selectedArduinoLib}
+        installedPkg={selectedInstalledPkg}
+        isInstalling={Boolean(selectedArduinoLib && installingLib === selectedArduinoLib.name)}
+        isUninstalling={Boolean(selectedArduinoLib && uninstallingMap[selectedArduinoLib.name])}
+        headerFile={selectedMeta?.headerFile || ''}
+        known={selectedMeta?.known}
+        matchingExample={selectedExample}
+        onClose={() => setSelectedLibName(null)}
+        onInstall={() => selectedArduinoLib && handleToggleLibraryBlock(selectedArduinoLib, true)}
+        onUninstall={() => selectedArduinoLib && handleToggleLibraryBlock(selectedArduinoLib, false)}
+        onOpenBlocks={() => {
+          if (selectedArduinoLib) {
+            const name = selectedArduinoLib.name;
+            setSelectedLibName(null);
+            openLibraryBlocks(name);
+          }
+        }}
+        onOpenSimExample={
+          selectedExample
+            ? () => {
+                setSelectedLibName(null);
+                handleOpenTemplate(selectedExample.name, 'simulator');
+              }
+            : undefined
+        }
+      />
     </div>
   );
 };
 
 /* ============================================================================
-   CLAYMORPHISM LIBRARY MANAGER MODAL (when opened from TopMenuBar / CommandPalette)
+   REFINED LIBRARY MANAGER MODAL (opened from TopMenuBar / CommandPalette)
    ============================================================================ */
 export interface LibraryManagerModalProps {
   isOpen: boolean;
@@ -1198,7 +1541,7 @@ export interface LibraryManagerModalProps {
   installingLib: string | null;
   uninstallingMap: Record<string, boolean>;
   projectsList: any[];
-  findKnownLibrary: (name: string) => { mainHeader?: string; methods?: any[] } | undefined;
+  findKnownLibrary: (name: string) => { mainHeader?: string; methods?: any[]; colour?: string } | undefined;
   handleToggleLibraryBlock: (lib: any, install: boolean) => void;
   openLibraryBlocks: (libName: string) => void;
   handleOpenTemplate: (templateName: string, destination?: 'ide' | 'simulator' | 'stay') => void;
@@ -1226,18 +1569,26 @@ export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({
 }) => {
   const isLight = themeMode === 'light';
   const installedCount = (packagesArduino || []).filter((p: any) => p.installed).length;
+  const [selectedModalLib, setSelectedModalLib] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setSelectedModalLib(null);
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        if (selectedModalLib) {
+          setSelectedModalLib(null);
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, selectedModalLib]);
 
   const allItems = useMemo(() => mergeArduinoCatalog(packagesArduino || []), [packagesArduino]);
 
@@ -1271,187 +1622,153 @@ export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          key="clay-lib-modal-backdrop"
+          key="rl-lib-modal-backdrop"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: 0.16 }}
           onClick={onClose}
-          className={`clay-lib-root clay-lib-modal-backdrop ${
-            isLight ? 'clay-lib-light' : 'clay-lib-dark'
-          }`}
+          className={`rl-lib-root rl-modal-backdrop ${isLight ? 'rl-lib-light' : 'rl-lib-dark'}`}
           role="dialog"
           aria-modal="true"
-          aria-labelledby="clay-lib-modal-title"
+          aria-labelledby="rl-lib-modal-title"
         >
           <motion.div
-            key="clay-lib-modal-window"
-            initial={{ opacity: 0, scale: 0.93, y: 16 }}
+            key="rl-lib-modal-window"
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 12 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 28, mass: 0.85 }}
+            exit={{ opacity: 0, scale: 0.97, y: 8 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="clay-lib-modal-window"
+            className="rl-modal-window"
           >
-            {/* Header */}
-            <div
-              className="flex items-start sm:items-center justify-between gap-4 px-5 sm:px-7 pt-5 pb-4 shrink-0"
-              style={{
-                borderBottom: isLight
-                  ? '1px solid rgba(148, 163, 184, 0.22)'
-                  : '1px solid rgba(255, 255, 255, 0.07)',
-              }}
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div
-                  className="w-12 h-12 rounded-[18px] flex items-center justify-center text-white shrink-0"
-                  style={{
-                    background: 'var(--accent-gradient, linear-gradient(145deg, #38bdf8, #0284c7))',
-                    boxShadow:
-                      '0 10px 20px -6px rgba(var(--accent-rgb, 14, 165, 233), 0.45), inset 3px 4px 8px rgba(255,255,255,0.42)',
-                  }}
-                >
-                  <Package className="w-6 h-6" strokeWidth={2.2} />
+            {/* Modal Header */}
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-[var(--lib-border)] bg-[var(--lib-surface)] shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h3
+                    id="rl-lib-modal-title"
+                    className="text-[16px] font-bold tracking-tight text-[var(--lib-text)]"
+                  >
+                    Library &amp; Komponen
+                  </h3>
+                  <span className="rl-chip">
+                    {installedCount} Terpasang · {allItems.length} Modul
+                  </span>
                 </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3
-                      id="clay-lib-modal-title"
-                      className={`text-lg font-extrabold tracking-tight ${
-                        isLight ? 'text-slate-900' : 'text-white'
-                      }`}
-                    >
-                      Arduino &amp; IoT Library Manager
-                    </h3>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold ${
-                        isLight
-                          ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                          : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                      }`}
-                    >
-                      {installedCount} Aktif di Toolbox
-                    </span>
-                  </div>
-                  <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                    Pasang library komponen agar blok visual Blockly &amp; header C++ langsung tersedia.
-                  </p>
-                </div>
+                <p className="text-[12px] text-[var(--lib-text-muted)] mt-0.5">
+                  Pasang pustaka sensor, layar, dan aktuator agar blok visual Blockly &amp; header C++ langsung aktif.
+                </p>
               </div>
-
               <button
                 type="button"
                 onClick={onClose}
-                className="clay-lib-btn clay-lib-btn-soft !p-2.5 !rounded-2xl shrink-0"
                 aria-label="Tutup Library Manager"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--lib-text-muted)] hover:text-[var(--lib-text)] hover:bg-[var(--lib-surface-subtle)] transition cursor-pointer shrink-0"
               >
-                <X className="w-4 h-4" strokeWidth={2.4} />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Search & Filters */}
-            <div className="px-5 sm:px-7 pt-4 pb-2 flex flex-col md:flex-row md:items-center gap-3 shrink-0">
-              <div className="clay-lib-search md:w-80 shrink-0">
-                <Search
-                  className={`w-4 h-4 ml-3.5 shrink-0 ${
-                    isLight ? 'text-slate-500' : 'text-slate-400'
-                  }`}
-                />
+            {/* Modal Search & Category Bar */}
+            <div className="px-6 py-3 border-b border-[var(--lib-border)] bg-[var(--lib-surface)] flex flex-wrap items-center gap-3 shrink-0">
+              <div className="rl-lib-search w-full sm:w-72 shrink-0">
+                <Search className="w-4 h-4 text-[var(--lib-text-muted)] shrink-0" />
                 <input
                   type="text"
                   value={libSearchQuery}
                   onChange={(e) => setLibSearchQuery(e.target.value)}
-                  aria-label="Cari library" placeholder="Cari DHT11, OLED, Servo, Blynk, RFID..."
-                  className={`w-full bg-transparent px-2.5 py-2.5 text-xs font-semibold outline-none ${
-                    isLight
-                      ? 'text-slate-800 placeholder-slate-400'
-                      : 'text-slate-100 placeholder-slate-500'
-                  }`}
+                  aria-label="Cari library"
+                  placeholder="Cari DHT11, OLED, Servo, Blynk…"
+                  className="w-full bg-transparent text-[12.5px] text-[var(--lib-text)] placeholder:text-[var(--lib-text-muted)] outline-none"
                 />
                 {libSearchQuery && (
                   <button
                     type="button"
                     onClick={() => setLibSearchQuery('')}
-                    className="mr-2.5 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="p-0.5 text-[var(--lib-text-muted)] hover:text-[var(--lib-text)] cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 flex-1">
+              <div className="flex items-center gap-1 overflow-x-auto flex-1">
                 {(['Semua', 'Sensor', 'Display', 'IoT', 'Aktuator'] as const).map((cat) => (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setLibCategoryFilter(cat)}
-                    className={`clay-lib-pill ${libCategoryFilter === cat ? 'is-active' : ''}`}
+                    className={`rl-lib-cat-pill ${libCategoryFilter === cat ? 'is-active' : ''}`}
                   >
                     {cat === 'IoT' ? 'IoT & Cloud' : cat}
                   </button>
                 ))}
+              </div>
+
+              <div className="rl-lib-segment !p-[2px] shrink-0">
                 <button
                   type="button"
-                  onClick={() =>
-                    setLibStatusFilter(libStatusFilter === 'installed' ? 'all' : 'installed')
-                  }
-                  className={`clay-lib-pill ml-auto ${
-                    libStatusFilter === 'installed' ? 'is-emerald' : ''
+                  onClick={() => setLibStatusFilter('all')}
+                  className={`rl-lib-segment-btn !py-1 !px-2.5 !text-[12px] ${
+                    libStatusFilter === 'all' ? 'is-active' : ''
                   }`}
                 >
-                  <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
-                  Terpasang ({installedCount})
+                  Semua
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLibStatusFilter('installed')}
+                  className={`rl-lib-segment-btn !py-1 !px-2.5 !text-[12px] ${
+                    libStatusFilter === 'installed' ? 'is-active' : ''
+                  }`}
+                >
+                  Terpasang
                 </button>
               </div>
             </div>
 
-            {/* Cards Grid */}
-            <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-4">
+            {/* Modal Cards Grid */}
+            <div className="flex-1 overflow-y-auto px-6 py-5">
               {isSearchingLibs && (
-                <div className="text-center py-4 text-xs text-slate-400">
-                  Mencari pustaka di indeks Arduino...
+                <div className="text-center py-3 text-[12px] text-[var(--lib-text-muted)]">
+                  Mencari pustaka di indeks Arduino…
                 </div>
               )}
 
               {filtered.length === 0 ? (
                 <div className="text-center py-14 space-y-2">
-                  <Package className="w-9 h-9 mx-auto text-slate-400 opacity-45" />
-                  <p className={`text-sm font-bold ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>
+                  <Package className="w-9 h-9 mx-auto text-[var(--lib-text-muted)] opacity-45" />
+                  <p className="text-[14px] font-bold text-[var(--lib-text)]">
                     Tidak ada library yang cocok dengan &ldquo;{libSearchQuery}&rdquo;
                   </p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-[12px] text-[var(--lib-text-muted)]">
                     Coba kata kunci lain atau pilih kategori Semua.
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filtered.map((lib) => {
                     const installedPkg = (packagesArduino || []).find(
-                      (p: any) =>
-                        p.name.toLowerCase() === lib.name.toLowerCase() && p.installed
+                      (p: any) => p.name.toLowerCase() === lib.name.toLowerCase() && p.installed
                     );
-                    const known = findKnownLibrary(lib.name);
-                    const headerFile = lib.name === 'DHT sensor library' ? 'DHT.h' : known?.mainHeader ||
-                      installedPkg?.headers?.[0] ||
-                      `${lib.name.replace(/\s+/g, '_')}.h`;
-                    const methodCount = lib.name === 'DHT sensor library' ? 3 : lib.name === 'LiquidCrystal_I2C' ? 4 : known?.methods?.length || installedPkg?.parsedApi?.methods?.length || 0;
+                    const { headerFile, methodCount } = resolveLibraryMeta(lib, installedPkg, findKnownLibrary);
                     const matchingExample = projectsList.find(
-                      (p) =>
-                        ((p as any).libraryName || '').toLowerCase() ===
-                        lib.name.toLowerCase()
+                      (p) => ((p as any).libraryName || '').toLowerCase() === lib.name.toLowerCase()
                     );
-
                     return (
                       <ArduinoLibraryCard
                         key={lib.name}
                         lib={lib}
-                        isLight={isLight}
+                        viewMode="grid"
+                        isSelected={selectedModalLib === lib.name}
                         installedPkg={installedPkg}
                         isInstalling={installingLib === lib.name}
                         isUninstalling={Boolean(uninstallingMap[lib.name])}
                         headerFile={headerFile}
                         methodCount={methodCount}
                         matchingExample={matchingExample}
+                        onSelect={() => setSelectedModalLib(lib.name)}
                         onInstall={() => handleToggleLibraryBlock(lib, true)}
                         onUninstall={() => handleToggleLibraryBlock(lib, false)}
                         onOpenBlocks={() => {
@@ -1473,34 +1790,70 @@ export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({
               )}
             </div>
 
-            {/* Footer */}
-            <div
-              className="px-5 sm:px-7 py-3.5 flex items-center justify-between gap-3 shrink-0"
-              style={{
-                borderTop: isLight
-                  ? '1px solid rgba(148, 163, 184, 0.22)'
-                  : '1px solid rgba(255, 255, 255, 0.07)',
-                background: isLight
-                  ? 'rgba(255, 255, 255, 0.45)'
-                  : 'rgba(10, 14, 24, 0.45)',
-              }}
-            >
-              <span className={`text-xs font-medium ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                Pustaka yang terpasang langsung tersedia sebagai blok visual di panel kiri Blockly.
+            {/* Modal Footer */}
+            <div className="px-6 py-3.5 border-t border-[var(--lib-border)] bg-[var(--lib-surface)] flex items-center justify-between gap-3 shrink-0">
+              <span className="text-[12px] text-[var(--lib-text-muted)]">
+                Library yang terpasang langsung tersedia sebagai blok visual di panel kiri Blockly.
               </span>
-              <button
-                type="button"
-                onClick={onClose}
-                className="clay-lib-btn clay-lib-btn-primary !py-2 !px-5"
-              >
+              <button type="button" onClick={onClose} className="rl-btn rl-btn-primary !px-5">
                 Selesai
               </button>
             </div>
           </motion.div>
+
+          {/* Detail Inspector Drawer inside Modal */}
+          {(() => {
+            const modalLibObj = selectedModalLib
+              ? allItems.find((i) => i.name === selectedModalLib) || null
+              : null;
+            const modalInstalled = modalLibObj
+              ? (packagesArduino || []).find(
+                  (p: any) => p.name.toLowerCase() === modalLibObj.name.toLowerCase() && p.installed
+                )
+              : null;
+            const modalMeta = modalLibObj
+              ? resolveLibraryMeta(modalLibObj, modalInstalled, findKnownLibrary)
+              : null;
+            const modalExample = modalLibObj
+              ? projectsList.find(
+                  (p) => ((p as any).libraryName || '').toLowerCase() === modalLibObj.name.toLowerCase()
+                )
+              : null;
+            return (
+              <LibraryInspectorDrawer
+                lib={modalLibObj}
+                installedPkg={modalInstalled}
+                isInstalling={Boolean(modalLibObj && installingLib === modalLibObj.name)}
+                isUninstalling={Boolean(modalLibObj && uninstallingMap[modalLibObj.name])}
+                headerFile={modalMeta?.headerFile || ''}
+                known={modalMeta?.known}
+                matchingExample={modalExample}
+                onClose={() => setSelectedModalLib(null)}
+                onInstall={() => modalLibObj && handleToggleLibraryBlock(modalLibObj, true)}
+                onUninstall={() => modalLibObj && handleToggleLibraryBlock(modalLibObj, false)}
+                onOpenBlocks={() => {
+                  if (modalLibObj) {
+                    const name = modalLibObj.name;
+                    setSelectedModalLib(null);
+                    onClose();
+                    openLibraryBlocks(name);
+                  }
+                }}
+                onOpenSimExample={
+                  modalExample
+                    ? () => {
+                        setSelectedModalLib(null);
+                        onClose();
+                        handleOpenTemplate(modalExample.name, 'simulator');
+                      }
+                    : undefined
+                }
+              />
+            );
+          })()}
         </motion.div>
       )}
     </AnimatePresence>,
     document.body
   );
 };
-
