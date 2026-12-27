@@ -136,6 +136,7 @@ import {
   testCustomBridgePort,
 } from './services/webSerialService';
 import type { BridgeDiagnostics } from './services/webSerialService';
+import { sharedLiveController } from './services/liveModeService';
 
 // const DEFAULT_FILES = {};
 
@@ -8918,6 +8919,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     if (isHardwareActionRef.current) {
       return;
     }
+    if ((action === 'upload' || action === 'flash-firmware') && sharedLiveController.getSnapshot().connected) {
+      await sharedLiveController.disconnect();
+    }
     // ── Trial Gate: block upload if trial expired ──
     if (action === 'upload' && trialStatus.isExpired) {
       setPaywallFeature('Upload');
@@ -10436,6 +10440,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                               libraryFocus={libraryFocus}
                               codeType={board === 'BBC micro:bit' || isPythonSourceFile(activeFile) ? 'python' : 'arduino'}
                               board={board}
+                              port={port}
+                              isLocalBridgeOnline={isLocalBridgeOnline}
+                              onPortSelected={(selectedPort) => setPort(selectedPort)}
                               microbitExtensionScope={pxtScope}
                               onOpenPxt={canOpenPxtWorkspace ? dependency => setPxtWorkspace({ scope: pxtScope, dependency }) : undefined}
                               microbitModules={getMicrobitModules(files)}

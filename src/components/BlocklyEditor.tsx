@@ -2,6 +2,8 @@ import { getMicrobitDriverNames } from '../services/microbitModules';
 import { kitronikServo16Python } from '../services/microbitPxtNative';
 import { MicrobitExtensions, readMicrobitExtensions, type MicrobitExtensionId } from './MicrobitExtensions';
 import { BlocklyPreview } from './learning/BlocklyPreview';
+import { LiveModeBar } from './LiveModeBar';
+import { extractLiveCommandFromBlock, sharedLiveController } from '../services/liveModeService';
 import React, { useEffect, useRef, useCallback } from 'react';
 import * as Blockly from 'blockly';
 import 'blockly/blocks';
@@ -2145,6 +2147,9 @@ interface BlocklyEditorProps {
   libraryFocus?: string;
   codeType: 'arduino' | 'python';
   board?: string;
+  port?: string;
+  isLocalBridgeOnline?: boolean;
+  onPortSelected?: (port: string) => void;
   onCodeChange: (code: string, otherCode?: string) => void;
   onCollapse?: () => void;
   installedLibraries?: (string | { name: string; parsedApi?: any; headers?: string[]; isCustom?: boolean; mainHeader?: string; className?: string })[];
@@ -2819,6 +2824,9 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
   codeType,
   libraryFocus,
   board = '',
+  port = 'none',
+  isLocalBridgeOnline = false,
+  onPortSelected,
   onCodeChange,
 
   installedLibraries = [],
@@ -2852,6 +2860,14 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
 
   const onRobotPlansExtractedRef = useRef(onRobotPlansExtracted);
   onRobotPlansExtractedRef.current = onRobotPlansExtracted;
+
+  const [liveAutoTrigger, setLiveAutoTrigger] = React.useState(true);
+  const liveActiveRef = useRef(false);
+  const liveAutoTriggerRef = useRef(true);
+  liveAutoTriggerRef.current = liveAutoTrigger;
+  const handleLiveActiveChange = useCallback((active: boolean) => {
+    liveActiveRef.current = active;
+  }, []);
 
   const robotHwRef = useRef<RobotHardwareConfig>(
     robotHardwareConfig || createDefaultRobotHardwareConfig()
@@ -5389,6 +5405,27 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
       const role = block.outputConnection ? 'Pasang di lubang nilai pada blok lain.' : block.previousConnection ? 'Sambungkan dalam urutan perintah.' : 'Mulailah susunan program dari blok ini.';
       setBlockHelp([block.toString(75), tooltip, role, slots.length ? 'Isian: ' + slots.join(', ') : ''].filter(Boolean).join(' · '));
     });
+    // Live Mode: immediately send digitalWrite / analogWrite / Servo / Tone / Read commands
+    // when a block is dropped, clicked, or its field value is changed while Live Mode is active.
+    workspace.addChangeListener((event: any) => {
+      if (!liveActiveRef.current || !liveAutoTriggerRef.current) return;
+      if (event.isUiEvent && event.type !== Blockly.Events.CLICK && event.type !== Blockly.Events.BLOCK_DRAG) return;
+      let targetBlockId: string | undefined;
+      if (event.type === Blockly.Events.BLOCK_CHANGE && event.element === 'field') {
+        targetBlockId = event.blockId;
+      } else if (event.type === Blockly.Events.CLICK && event.blockId) {
+        targetBlockId = event.blockId;
+      } else if (event.type === Blockly.Events.BLOCK_DRAG && event.isStart === false && event.blockId) {
+        targetBlockId = event.blockId;
+      }
+      if (!targetBlockId) return;
+      const block = workspace.getBlockById(targetBlockId);
+      if (!block) return;
+      const cmd = extractLiveCommandFromBlock(block, boardRef.current);
+      if (cmd) {
+        sharedLiveController.sendCommand(cmd);
+      }
+    });
     workspace.addChangeListener(updateCode);
     workspace.addChangeListener(handleWorkspaceXmlChange);
     workspace.addChangeListener((e: any) => {
@@ -7342,6 +7379,18 @@ export const BlocklyEditor: React.FC<BlocklyEditorProps> = ({
             <button type="button" onClick={() => setExtensionsOpen(true)} className="rounded-lg border border-sky-500/50 px-2 py-1 text-xs font-semibold">
               + Ekstensi
             </button>
+          )}
+          {!compact && (
+            <LiveModeBar
+              board={board}
+              port={port}
+              bridgeOnline={isLocalBridgeOnline}
+              isLight={isLight}
+              autoTrigger={liveAutoTrigger}
+              setAutoTrigger={setLiveAutoTrigger}
+              onActiveChange={handleLiveActiveChange}
+              onPortSelected={onPortSelected}
+            />
           )}
           <button type="button" onClick={openBlockGuide} className="rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-900">Kamus blok</button>
           {!isSyncWithBlocks && onSyncToCode && (
