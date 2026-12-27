@@ -1,4 +1,5 @@
-import {Plus,Minus,Layers,MousePointer2,Move,RotateCw,Scaling,SlidersHorizontal,Home,Scan,Lock,Unlock,Eye,EyeOff,FolderOpen,Undo2,Redo2,BoxSelect} from 'lucide-react'
+import {Plus,Minus,Layers,MousePointer2,Move,RotateCw,Scaling,SlidersHorizontal,Home,Scan,Lock,Unlock,Eye,EyeOff,FolderOpen,Undo2,Redo2,BoxSelect,Sparkles} from 'lucide-react'
+import {ScultaCadPanel} from './ScultaCadPanel'
 import {wireExample,booleanBox,climate,shapes,scene,scenes,copies,type Piece} from './designKit'
 import './Design.css'
 import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js'
@@ -224,6 +225,7 @@ export default function Lab3D(p:Props){
  const [refId,reference]=useState('')
  const [open,inspect]=useState(false)
  const [panel,showPanel]=useState(false)
+ const [scultaOpen,setScultaOpen]=useState(false)
  const wiringMode=p.workspace==='Wiring',monitor=p.workspace==='Simulate',coding=p.workspace==='Code'
  const [layers,setLayers]=useState(false)
  const [hidden,hide]=useState<string[]>([])
@@ -402,6 +404,82 @@ export default function Lab3D(p:Props){
    }
    showPanel(false)
   }catch{notice('Ekspor gagal. Coba simpan JSON.')}
+ }
+ async function insertScultaStl(name:string,stlBytes:Uint8Array,sourcePipe:string){
+  try{
+    const {STLLoader}=await import('three/examples/jsm/loaders/STLLoader.js')
+    const ab=stlBytes.buffer.slice(stlBytes.byteOffset,stlBytes.byteOffset+stlBytes.byteLength) as ArrayBuffer
+    const geo=new STLLoader().parse(ab)
+    geo.rotateX(-Math.PI/2);geo.scale(.001,.001,.001);geo.computeBoundingBox()
+    const center=geo.boundingBox!.getCenter(new T.Vector3())
+    geo.translate(-center.x,-geo.boundingBox!.min.y,-center.z)
+    const vertices=Array.from(geo.getAttribute('position').array,Number)
+    const spanX=Math.max(.08,geo.boundingBox!.max.x-geo.boundingBox!.min.x)
+    geo.dispose()
+    if(vertices.length<9||vertices.length>90000||vertices.length%9){
+      notice('Model Sculta melebihi batas 10.000 segitiga untuk kanvas web. Kurangi detail segmen (segs) lalu coba lagi.')
+      return
+    }
+    const offsetCount=items.filter(o=>o.k==='customMesh').length
+    const placeX=offsetCount===0?0:Number(((offsetCount%4)*Math.max(.12,spanX+.04)).toFixed(3))
+    const placeZ=offsetCount===0?0:Number((Math.floor(offsetCount/4)*.14).toFixed(3))
+    const id='piece-'+crypto.randomUUID()
+    set(old=>[...old,{id,k:'customMesh',alias:name.slice(0,60),vertices,scultaPipe:sourcePipe,x:placeX,y:plane,z:placeZ,r:0}])
+    mark([]);pick(id);inspect(false)
+    setTimeout(()=>sceneRef.current?.view('Fokus'),120)
+  }catch{notice('Gagal memuat hasil mesh Sculta ke kanvas 3D.')}
+ }
+ async function importAny3DFile(file:File){
+  const lower=file.name.toLowerCase()
+  if(lower.endsWith('.stl')){await importSTL(file);return}
+  try{
+    if(file.size>10000000)throw Error('Ukuran file maksimal 10 MB.')
+    const data=await file.arrayBuffer()
+    let rootObj:T.Object3D
+    if(lower.endsWith('.3mf')){
+      const {ThreeMFLoader}=await import('three/examples/jsm/loaders/3MFLoader.js')
+      rootObj=new ThreeMFLoader().parse(data)
+      rootObj.rotation.x=-Math.PI/2
+    }else if(lower.endsWith('.glb')||lower.endsWith('.gltf')){
+      const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js')
+      const gltf=await new Promise<any>((res,rej)=>new GLTFLoader().parse(data,'',res,rej))
+      rootObj=gltf.scene
+    }else{
+      throw Error('Format tidak didukung. Gunakan .STL, .3MF, atau .GLB.')
+    }
+    rootObj.updateMatrixWorld(true)
+    const collected:number[]=[]
+    const tmpV=new T.Vector3()
+    rootObj.traverse((node:any)=>{
+      if(!node.isMesh||!node.geometry)return
+      const g=node.geometry.index?node.geometry.toNonIndexed():node.geometry
+      const pos=g.getAttribute('position')
+      if(!pos)return
+      for(let i=0;i<pos.count;i++){
+        tmpV.fromBufferAttribute(pos,i).applyMatrix4(node.matrixWorld)
+        collected.push(tmpV.x,tmpV.y,tmpV.z)
+        if(collected.length>90000)break
+      }
+    })
+    if(collected.length<9)throw Error('Model tidak memiliki geometri segitiga.')
+    if(collected.length>90000)throw Error('Model terlalu padat (>10.000 segitiga). Sederhanakan dulu di slicer/Blender sebelum impor.')
+    // Auto-detect mm vs meter scale from bounding extent
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity
+    for(let i=0;i<collected.length;i+=3){
+      const x=collected[i],y=collected[i+1],z=collected[i+2]
+      if(x<minX)minX=x;if(x>maxX)maxX=x
+      if(y<minY)minY=y;if(y>maxY)maxY=y
+      if(z<minZ)minZ=z;if(z>maxZ)maxZ=z
+    }
+    const maxDim=Math.max(maxX-minX,maxY-minY,maxZ-minZ)
+    const factor=maxDim>5?0.001:1
+    const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2
+    const vertices=collected.map((v,i)=>Number(((i%3===0?v-cx:i%3===1?v-minY:v-cz)*factor).toFixed(5)))
+    const id='piece-'+crypto.randomUUID()
+    set(old=>[...old,{id,k:'customMesh',alias:file.name.slice(0,60),vertices,x:0,y:plane,z:0,r:0}])
+    mark([]);pick(id);showPanel(false)
+    setTimeout(()=>sceneRef.current?.view('Fokus'),120)
+  }catch(err:any){notice(err?.message||'Gagal mengimpor file 3D.')}
  }
  async function importSTL(file:File){
   try{
@@ -868,6 +946,7 @@ export default function Lab3D(p:Props){
    <button aria-pressed={show} onClick={()=>showAll(!show)}>Kabel · {runs.length}</button></>:
    <button aria-pressed={mount} onClick={()=>setMount(!mount)}>{mount?'Tempel permukaan':'Bidang kerja'}</button>}
   {plane!==0&&<button onClick={()=>heightPlane(0)}>Y {tidy(plane*100)} cm · Kembali ke lantai</button>}
+  <button aria-pressed={scultaOpen} onClick={()=>setScultaOpen(v=>!v)} title="AI CAD Studio (Sculta WASM + RoboLab AI)"><Sparkles/>AI CAD</button>
  </>}
  {monitor&&<>
   <b>{p.running?'Berjalan':'Tekan Run untuk mulai'}</b>
@@ -1139,7 +1218,7 @@ export default function Lab3D(p:Props){
    <strong>File desain</strong>
    <div><button onClick={()=>replaceDesign('legacy')}>Salin desain lama</button>
     <label>Buka JSON <input type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];if(f)void loadFile(f);e.target.value=''}}/></label>
-    <label>Impor STL (mm) <input type="file" accept=".stl" onChange={e=>{const f=e.target.files?.[0];if(f)void importSTL(f);e.target.value=''}}/></label>
+    <label>Impor 3D (STL / 3MF / GLB) <input type="file" accept=".stl,.3mf,.glb,.gltf" onChange={e=>{const f=e.target.files?.[0];if(f)void importAny3DFile(f);e.target.value=''}}/></label>
     {['JSON','STL','GLB','PNG'].map(f=><button key={f} onClick={()=>void output(f)}>Ekspor {f}</button>)}
    </div>
    <small>JSON menyimpan tata letak dan kabel 3D. Kode dan komponen rangkaian tetap di Circuit. STL (mm) dan GLB memuat model tanpa kabel.</small>
@@ -1147,5 +1226,16 @@ export default function Lab3D(p:Props){
    <button onClick={()=>showPanel(false)}>Tutup</button>
 
  </section></div>}
+ <ScultaCadPanel
+  isOpen={scultaOpen}
+  onClose={()=>setScultaOpen(false)}
+  isLight={p.light}
+  sceneComponents={Array.from(new Set([
+   ...(p.board.toLowerCase().includes('esp32')?['esp32']:p.board.toLowerCase().includes('esp8266')||p.board.toLowerCase().includes('nodemcu')?['nodemcu']:p.board.toLowerCase().includes('uno')?['uno']:[]),
+   ...visible.map(o=>o.k)
+  ]))}
+  onInsertStl={(name,bytes,pipe)=>void insertScultaStl(name,bytes,pipe)}
+  onImportFile={(file)=>void importAny3DFile(file)}
+ />
  </div>
 }

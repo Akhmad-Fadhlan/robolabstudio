@@ -1,5 +1,5 @@
 import type {Unit} from './labPower'
-export type Piece=Unit & {sx?:number,sy?:number,sz?:number,rx?:number,rz?:number,tint?:string,group?:string,locked?:boolean,alias?:string,opacity?:number,vertices?:number[]}
+export type Piece=Unit & {sx?:number,sy?:number,sz?:number,rx?:number,rz?:number,tint?:string,group?:string,locked?:boolean,alias?:string,opacity?:number,vertices?:number[],scultaPipe?:string}
 export const shapes:Record<string,string>={
  cube:'Box',cylinder:'Cylinder',ball:'Sphere',cone:'Cone',ring:'Torus',tube:'Tube',hexagon:'Hexagon',wedge:'Wedge',plate:'Pelat berlubang',gear:'Gear',wheel:'Roda',chair:'Kursi',sofa:'Sofa',shelf:'Rak buku',street:'Jalan',tree:'Pohon',pole:'Lampu jalan',belt:'Konveyor',barrier:'Palang parkir'
 }
