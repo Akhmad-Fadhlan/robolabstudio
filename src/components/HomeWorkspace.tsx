@@ -1,3 +1,4 @@
+import Billing from './Billing'
 import ProgramInquiry from './ProgramInquiry'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Box, Code2, Cpu, FolderOpen, Play, Search, Star, X, Command } from 'lucide-react'
@@ -83,6 +84,7 @@ export default function HomeWorkspace({projects,language,dark,color,user,account
       <div className="hw-row">
         <h1>{tr('Halo','Hello')}{user?.trim()?', '+user.trim().split(/\s+/)[0]:''}!</h1>
         <div className="hw-tools">
+          <Billing/>
           <ProgramInquiry id={language==='id'}/>
           <button onClick={commands} aria-label={tr('Palet perintah','Command palette')}><Command/></button>
           <button onClick={folder}><FolderOpen/>{tr('Buka folder','Open folder')}</button>

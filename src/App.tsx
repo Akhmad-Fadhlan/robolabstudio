@@ -1,3 +1,4 @@
+import {billing} from './components/Billing';
 import Classroom from './components/Classroom';
 import './StudioUX.css';
 import { MicrobitPxtWorkspace } from './components/MicrobitPxtWorkspace';
@@ -3705,6 +3706,21 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     try{localStorage.setItem('robolab_theme_mode', themeMode);
     localStorage.setItem('robolab_theme_color', themeColor)}catch{reportError(true)}
   }, [themeMode, themeColor]);
+
+  const [license,setLicense]=useState({id:'',expires:0})
+  useEffect(()=>{
+    const id=authUser?.id
+    if(!id)return
+    let live=true
+    const refresh=()=>billing('status').then(a=>{
+      if(live)setLicense({id,expires:a.expires?Date.parse(a.expires):0})
+    }).catch(()=>{})
+    void refresh()
+    const timer=setInterval(refresh,300000)
+    window.addEventListener('focus',refresh)
+    window.addEventListener('rl-license',refresh)
+    return ()=>{live=false;clearInterval(timer);window.removeEventListener('focus',refresh);window.removeEventListener('rl-license',refresh)}
+  },[authUser?.id])
 
   // ── Trial Status Init ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -8924,12 +8940,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     if ((action === 'upload' || action === 'flash-firmware') && sharedLiveController.getSnapshot().connected) {
       await sharedLiveController.disconnect();
     }
-    // ── Trial Gate: block upload if trial expired ──
-    if (action === 'upload' && trialStatus.isExpired) {
-      setPaywallFeature('Upload');
-      setShowPaywallModal(true);
-      return;
-    }
 
     const microbitModules = board === 'BBC micro:bit' ? getMicrobitModules(files) : {};
     const isPython = board === 'BBC micro:bit' || isPythonSourceFile(activeFile);
@@ -9259,12 +9269,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
   };
 
   const handleRunCode = (customCode?: string | React.MouseEvent) => {
-    // ── Trial Gate: block simulator if trial expired ──
-    if (trialStatus.isExpired) {
-      setPaywallFeature('Simulator');
-      setShowPaywallModal(true);
-      return;
-    }
     const isSimWorkspace = currentTab === 'simulator' || isSimulatorExpanded;
     const codeStr = typeof customCode === 'string'
       ? customCode
@@ -9432,9 +9436,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     if (isRunningRef.current) {
       completeRobotRun();
       setActiveRobotHighlight(null);
-    } else if (trialStatus.isExpired) {
-      setPaywallFeature('Simulator');
-      setShowPaywallModal(true);
     } else {
       if (simSyncStatuses[simActiveFile] === false) {
         const parsed = parseRobotPlansFromCode(simFiles[simActiveFile] || '', robotHardwareConfig.sensorCount);
@@ -9557,7 +9558,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
 
   const handleSendChat = async (customPrompt?: string, includeProject = true) => {
     // ── Trial Gate: block AI if trial expired ──
-    if (trialStatus.isExpired) {
+    if (trialStatus.isExpired && !(license.id===authUser?.id && license.expires>Date.now())) {
       setPaywallFeature('AI');
       setShowPaywallModal(true);
       return;
@@ -10191,9 +10192,9 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       />
 
       {pxtWorkspace && <MicrobitPxtWorkspace key={pxtWorkspace.scope} scope={pxtWorkspace.scope}
-        dependency={pxtWorkspace.dependency} onClose={() => setPxtWorkspace(null)} uploadBlocked={trialStatus.isExpired}
+        dependency={pxtWorkspace.dependency} onClose={() => setPxtWorkspace(null)} uploadBlocked={false}
         onUpload={async (compile, reportProgress) => {
-          if (trialStatus.isExpired || isHardwareActionRef.current) throw new Error('Upload board sedang tidak tersedia.');
+          if (isHardwareActionRef.current) throw new Error('Upload board sedang tidak tersedia.');
           isHardwareActionRef.current = true;
           try {
             if (isSerialConnected) {
@@ -13002,8 +13003,6 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                 </p>
                 {[
                   { icon: '🤖', name: 'AI Assistant', desc: 'Smart code analysis & error fixing' },
-                  { icon: '🖥️', name: 'Hardware Simulator', desc: 'Virtual circuit simulation' },
-                  { icon: '⬆️', name: 'Upload to Board', desc: 'Compile & flash firmware' },
                 ].map(f => (
                   <div key={f.name} className="flex items-center gap-3">
                     <span className="text-base">{f.icon}</span>
@@ -13021,7 +13020,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                 style={{ background: themeMode === 'light' ? 'rgba(245,158,11,0.08)' : 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.2)' }}>
                 <Clock className="w-4 h-4 text-amber-400 flex-shrink-0" />
                 <p className="text-xs text-amber-400">
-                  You have used RoboLab Studio for <strong>{trialStatus.daysUsed} days</strong>. Upgrade to unlock all features permanently.
+                  You have used RoboLab Studio for <strong>{trialStatus.daysUsed} days</strong>. Basic editing, simulation and hardware upload remain free.
                 </p>
               </div>
 
@@ -13030,7 +13029,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
                 <button
                   onClick={() => {
                     // Contact via email for upgrade info
-                    window.open('mailto:hamilulquranizayn@gmail.com?subject=RoboLab Studio Pro - Upgrade Request&body=Hi, I would like to upgrade to RoboLab Studio Pro. My device ID is: ' + (localStorage.getItem('rl_device_id') || 'unknown'), '_blank');
+                    window.open('mailto:hamilulquranizayn@gmail.com?subject=RoboLab Studio Pro - Upgrade Request&body=Hi, I would like to upgrade to RoboLab Studio Pro.', '_blank');
                   }}
                   className="w-full py-3 rounded-2xl text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.02] cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}

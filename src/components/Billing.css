@@ -1,0 +1,13 @@
+.hw dialog.rb-panel{width:min(94vw,780px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;color:var(--ink);text-align:left;font-size:14px;overflow-wrap:anywhere}
+.hw .rb-panel fieldset{border:none;padding:0;min-width:0}
+.rb-panel :is(p,details,h3,pre,form){margin:12px 0}
+.rb-panel details,.rb-panel pre,.rb-stats div{border:1px solid var(--edge);border-radius:14px;padding:14px;white-space:normal}
+.rb-panel pre{white-space:pre-wrap;user-select:text}
+.rb-panel summary{cursor:pointer;font-weight:650}
+.hw .rb-panel label{display:grid;width:100%;justify-content:stretch;box-shadow:none;color:var(--muted);margin:6px 0}
+.hw .rb-panel input{color:var(--ink);min-height:26px}
+.rb-panel form button{margin:5px}
+.rb-panel .rb-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.rb-stats div{background:color-mix(in srgb,var(--pop) 9%,var(--tile))}
+.rb-stats strong{display:block;font-size:19px;color:var(--ink)}
+.rb-panel [role=status]:not(:empty){position:sticky;top:0;padding:10px;background:var(--ink);color:var(--tile);border-radius:12px;z-index:1}
