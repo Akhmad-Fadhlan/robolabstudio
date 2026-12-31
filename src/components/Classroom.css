@@ -1,0 +1,30 @@
+dialog.rl-class{--ink:#182a40;--paper:#fff;--edge:#d6e1ed;--dim:#50647b;--tint:color-mix(in srgb,var(--accent-primary,#0891b2) 13%,var(--paper));background:var(--paper);color:var(--ink);margin:auto;padding:18px;border:1px solid var(--edge);border-radius:22px;width:min(1040px,96vw);height:min(790px,94dvh);max-height:94dvh;overflow:auto;overscroll-behavior:contain;box-shadow:0 18px 60px #00153640;font:14px/1.55 system-ui;overflow-wrap:anywhere;color-scheme:light}
+dialog.rl-class[data-dark=true]{--ink:#f2f6ff;--paper:#172337;--dim:#c3d2e5;--edge:#415570;color-scheme:dark}
+.rl-class::backdrop{background:#08172e99}
+.rl-class header,.rl-class .rc-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.rl-class header{position:sticky;top:-18px;background:var(--paper);padding:10px 0;z-index:2;border-bottom:1px solid var(--edge)}
+.rl-class header strong{font-size:18px;margin-right:auto}
+.rl-class [role=status]:not(:empty){position:sticky;top:50px;padding:10px;background:var(--ink);color:var(--paper);border-radius:10px;z-index:1}
+.rl-class fieldset{display:grid;grid-template-columns:230px minmax(0,1fr);border:0;padding:0;gap:22px;min-width:0}
+.rl-class :is(aside,section,article){display:block;min-width:0;position:static;width:auto;height:auto;overflow:visible}
+.rl-class h2,.rl-class h3{margin:12px 0;font-weight:750;font-size:18px}
+.rl-class h2{font-size:24px}
+.rl-class p,.rl-class details{margin:12px 0}
+.rl-class small{display:block;color:var(--dim);font-weight:500;font-size:13px}
+.rl-class :is(button,input,textarea,summary){background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:12px;font:inherit;padding:9px 12px;white-space:normal;max-width:100%}
+.rl-class :is(button,summary){font-weight:650;cursor:pointer;min-height:43px;box-shadow:0 2px 5px #0025450b}
+.rl-class :is(button:hover,button[aria-pressed=true],summary:hover){background:var(--tint);border-color:var(--accent-primary,#0891b2)}
+.rl-class button[aria-pressed=true]{box-shadow:inset 4px 0 var(--accent-primary,#0891b2)}
+.rl-class button:disabled{opacity:.6;cursor:default}
+.rl-class aside button,.rl-class .rc-card{display:block;width:100%;text-align:left;margin:8px 0}
+.rl-class label{display:block;margin:10px 0;font-weight:600}
+.rl-class input:not([type=checkbox]),.rl-class textarea{display:block;width:100%;font-weight:400;margin-top:4px}
+.rl-class input[type=checkbox]{accent-color:var(--accent-primary);width:17px;height:17px}
+.rl-class form>button{background:var(--ink);color:var(--paper)}
+.rl-class article{padding:15px;border:1px solid var(--edge);border-radius:16px;margin-top:14px}
+.rl-class pre,.rl-class .rc-table{overflow:auto;max-height:45vh;margin-top:10px}
+.rl-class pre{background:var(--tint);padding:10px}
+.rl-class table{width:100%;border-collapse:collapse}
+.rl-class td{border:1px solid var(--edge);padding:10px;min-width:110px}
+.rl-class tr:first-child{background:var(--tint);font-weight:bold}
+@media(max-width:700px){.rl-class fieldset{grid-template-columns:minmax(0,1fr);gap:5px}dialog.rl-class{padding:10px}.rl-class header{top:-10px}.rl-class header strong{font-size:15px}.rl-class :is(input,textarea){font-size:16px}}

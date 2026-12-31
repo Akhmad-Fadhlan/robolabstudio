@@ -1,3 +1,4 @@
+import Classroom from './components/Classroom';
 import './StudioUX.css';
 import { MicrobitPxtWorkspace } from './components/MicrobitPxtWorkspace';
 import { uploadPxtHex } from './services/microbitPxtFirmware';
@@ -5925,6 +5926,7 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
     { text: 'Ketik "help" untuk melihat daftar perintah tersedia.', type: 'output' }
   ]);
 
+  const [classOpen,setClassOpen]=useState(false);
   const snapshot=()=>({files,activeFile,board,xmls:workspaceXmls,sync:syncStatuses});
   type Copy=ReturnType<typeof snapshot>&{name:string,id:string,star:boolean};
   const [copies,setCopies]=useState<Copy[]>(()=>draft.load('copies')||[]);
@@ -10208,7 +10210,14 @@ function App({ authUser, onSignOut }: { authUser?: AuthUser; onSignOut?: () => v
       <div className="flex min-h-0 flex-1 flex-col-reverse gap-1.5 p-1 sm:p-1.5 md:flex-row md:gap-2 md:p-2 2xl:gap-3 2xl:p-3 relative z-10">
         
         {/* A. LEFT NAVIGATION SIDEBAR (narrow layout) */}
-        <Sidebar launch={launchSimulation} 
+        {classOpen&&<Classroom key={authUser?.id} user={authUser?.id||''} dark={themeMode!=='light'} current={snapshot()} close={()=>setClassOpen(false)}
+          restore={(c,title)=>{
+            if(!backup())throw Error('Penyimpanan penuh. Simpan cadangan sebelum membuka proyek.');
+            if(isRunningRef.current)handleStopCode();
+            setFiles(c.files);setSavedFiles({});setFilePaths({});setProjectPath('');setBoard(c.board);setProjectName(title);
+            setWorkspaceXmls(c.xmls);setSyncStatuses(c.sync);setActiveFile(c.activeFile);setLearningLessonLoadedCount(n=>n+1);setCurrentTab('ide');
+          }}/>}
+        <Sidebar onClassroom={()=>setClassOpen(true)} launch={launchSimulation} 
           currentTab={currentTab}
           setCurrentTab={setCurrentTab}
           workspaceMode={workspaceMode}

@@ -70,7 +70,7 @@
     display:flex; flex-direction:column; justify-content:center; gap:4px; padding:6px 0;
     font-size:clamp(10px,2.9vw,12px); min-width:0;
   }
-  .rl-nav.rl-nav>button:is(.rl-toggle,[data-nav=docs],[data-nav=settings],[data-nav=packages]) { display:none }
+  .rl-nav.rl-nav>button:is(.rl-toggle,[data-nav=classroom],[data-nav=docs],[data-nav=settings],[data-nav=packages]) { display:none }
   .rl-nav.rl-nav>[data-nav=more] { display:flex }
   .rl-nav.rl-nav .rl-pop { inset:auto 8px calc(80px + env(safe-area-inset-bottom)); width:auto; max-height:55dvh }
   .studio-topbar .studio-strip button { min-height:44px; min-width:44px }

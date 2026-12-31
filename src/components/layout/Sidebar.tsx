@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Home, Blocks, CircuitBoard, FolderOpen, GraduationCap, Settings, HelpCircle, MoreHorizontal, PanelLeft, Bot, Box } from 'lucide-react';
+import { School, Home, Blocks, CircuitBoard, FolderOpen, GraduationCap, Settings, HelpCircle, MoreHorizontal, PanelLeft, Bot, Box } from 'lucide-react';
 import type { LangCode } from '../../i18n';
 import { t } from '../../i18n';
 
 interface SidebarProps {
+  onClassroom?:()=>void;
   launch: (mode: "circuit" | "robot" | "greenhouse") => void;
   currentTab: string;
   setCurrentTab: (tab: 'home' | 'ide' | 'learning' | 'packages' | 'settings' | 'simulator') => void;
@@ -23,7 +24,7 @@ import './Navigation.css';
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab, setCurrentTab, setShowExplorer, language = 'id',
-  onOpenSettings, onOpenHelp, themeMode, launch
+  onClassroom, onOpenSettings, onOpenHelp, themeMode, launch
 }) => {
   const id = language === 'id';
   const sb = (key: string) => t(language, 'sidebar', key);
@@ -51,6 +52,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   },[panel]);
   const actions = [
     {key:'packages', icon:Blocks, label:sb('navLibrary'), run:()=>setCurrentTab('packages')},
+    {key:'classroom', icon:School, label:'Classroom', run:onClassroom},
     {key:'docs', icon:HelpCircle, label:id?'Panduan':'Docs', run:onOpenHelp},
     {key:'settings', icon:Settings, label:sb('settings'), run:onOpenSettings}
   ];
