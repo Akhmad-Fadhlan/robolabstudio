@@ -1,0 +1,13 @@
+.hw dialog.rl-offer{width:min(94vw,610px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;text-align:left}
+.hw .rl-offer p,.hw .rl-offer summary{font-size:14px;line-height:1.5;color:var(--muted);margin:12px 0;overflow-wrap:anywhere}
+.hw .rl-offer summary{cursor:pointer;font-weight:650}
+.hw .rl-rates,.hw .rl-fields{display:grid;gap:7px}
+.hw .rl-rates button{justify-content:space-between;flex-wrap:wrap;text-align:left;line-height:1.4}
+.hw .rl-rates button[aria-pressed=true]{color:var(--ink);background:var(--tile);border-color:var(--pop);box-shadow:inset 4px 0 var(--pop)}
+.hw .rl-offer label{display:grid;justify-content:stretch;min-width:0}
+.hw .rl-offer textarea,.hw .rl-offer input{font:inherit;font-weight:400;min-width:0;width:100%;resize:vertical;color:var(--ink);background:var(--tile)}
+.hw .rl-offer textarea:focus-visible{outline:2px solid var(--pop)}
+.hw .rl-offer .rl-contact{background:var(--ink);color:var(--tile)}
+.hw .rl-offer button:disabled{opacity:.5;cursor:not-allowed}
+.hw .rl-offer [role=alert]{color:var(--ink);font-weight:bold}
+@media(max-width:520px){.hw .rl-offer .rl-rates button{display:grid;justify-content:stretch;gap:2px}.hw .rl-offer .hw-tools button{flex:1 1 140px}}

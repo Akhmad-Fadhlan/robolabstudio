@@ -1,3 +1,4 @@
+import ProgramInquiry from './ProgramInquiry'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Box, Code2, Cpu, FolderOpen, Play, Search, Star, X, Command } from 'lucide-react'
 import './HomeWorkspace.css'
@@ -82,6 +83,7 @@ export default function HomeWorkspace({projects,language,dark,color,user,account
       <div className="hw-row">
         <h1>{tr('Halo','Hello')}{user?.trim()?', '+user.trim().split(/\s+/)[0]:''}!</h1>
         <div className="hw-tools">
+          <ProgramInquiry id={language==='id'}/>
           <button onClick={commands} aria-label={tr('Palet perintah','Command palette')}><Command/></button>
           <button onClick={folder}><FolderOpen/>{tr('Buka folder','Open folder')}</button>
           <button className="hw-primary" onClick={resume}><Code2/>{tr('Buka editor','Open editor')}</button>
